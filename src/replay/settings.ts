@@ -7,6 +7,7 @@
 import type { Effort, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { settingOf } from '../config/record.ts';
+import { listed } from '../review/markdown.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import type { ReviewRole } from '../review/vocabulary.ts';
 import { assembleRoles, type AssembledRole } from '../roles/assemble.ts';
@@ -79,6 +80,17 @@ export function replayedRole({ rolesRoot, platform, ...worker }: ReplayedWorker 
   if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${rolesRoot} assembles no ${worker.role} role`);
   return { assembled, settings: replaySettings({ ...worker, resolved: resolvePolicy(readPolicy(rolesRoot), roles, worker.adapter, {}, platform) }) };
 }
+
+/** The settings that the flags of a replay can name. */
+const namedSettings = ['model', 'effort'] as const;
+export type NamedSetting = (typeof namedSettings)[number];
+
+/** The settings that the flags of a replay named. */
+export const settingsNamed = (options: Pick<ReplayedWorker, NamedSetting>): NamedSetting[] => namedSettings.filter((name) => options[name] !== undefined);
+
+/** What a replayed worker runs on, as the log says it, with the settings that the flags named. */
+export const runsOnWords = (runtime: string, { model, effort }: ReplaySettings, named: readonly NamedSetting[]): string =>
+  `${runtime} ${model} at effort ${effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}`;
 
 /** Say which directories a replayed worker finds first on its PATH, so the operator sees why its preflight or its shell finds a tool; nothing when there are none. */
 export function logToolsPath({ toolsPath }: ReplaySettings, log: (line: string) => void): void {

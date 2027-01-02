@@ -25,7 +25,6 @@ import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { isInside } from '../paths.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
-import { listed } from '../review/markdown.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
 import { checkMergeRank, mergeRankOutputSchema, type MergeRankOutput } from '../review/schemas.ts';
@@ -43,7 +42,7 @@ import { replayPlaces } from './places.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsNamed, type NamedSetting, type ReplaySettings } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the accepted ranking, its indexes resolved to the ids of the candidates, in the order of the report. */
@@ -105,7 +104,7 @@ export interface MergeRankFacts {
   /** Where the settings that no flag named come from: the recorded launch, or the policy of the roles. */
   readonly settingsFrom: ReplaySettings['from'];
   /** The settings that a flag named. */
-  readonly named: readonly ('model' | 'effort')[];
+  readonly named: readonly NamedSetting[];
   readonly roles: string;
   readonly sameAsRecorded: SameAsRecorded;
   /** The candidates on the working list. */
@@ -186,7 +185,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const verdicts = new Map(input.map(({ candidate, resolution }) => [candidate.id, resolution.verdict]));
   const factsOf = (ranking: readonly RankedFinding[]): RankingFacts => rankingFacts(ranking, (id) => verdicts.get(id)!);
   const recordedWorkers = settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === role);
-  const named = (['model', 'effort'] as const).filter((name) => options[name] !== undefined);
+  const named = settingsNamed(options);
   const facts: MergeRankFacts = {
     run: state.id,
     runtime: adapter.name,
@@ -206,7 +205,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
 
   log(`replaying the merge-rank of run ${state.id}: ${String(input.length)} candidates, read up to sequence ${String(state.lastSequence)}, before its ranking`);
   log(`the recorded ranking, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(facts.recorded.ranking)}`);
-  log(`the worker runs on ${adapter.name} ${settings.model} at effort ${settings.effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
+  log(`the worker runs on ${runsOnWords(adapter.name, settings, named)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
   logToolsPath(settings, log);
   log(sameAsRecordedLine(options.rolesRoot, same));
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
