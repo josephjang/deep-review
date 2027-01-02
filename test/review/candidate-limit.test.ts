@@ -212,11 +212,11 @@ describe('the approval (PD2)', () => {
 });
 
 describe('`report --stats` (R6)', () => {
-  const rows = (state: RunState): string[] => lines(statsText(state, statistics)).filter((line) => /^\| (Angle|[A-Z]+|Sweep) \|/.test(line) && line.split('|').length === 6);
+  const rows = (state: RunState): string[] => lines(statsText(state, statistics)).filter((line) => /^\| (Search|[A-Z]+|Sweep) \|/.test(line) && line.split('|').length === 6);
 
   it('gives the number of the candidates of each search, and marks the ones at the limit', () => {
     const shown = rows(run({ SCAN: 12, DESIGN: 11, SWEEP: 12 }));
-    assert.equal(shown[0], '| Angle | Ran | Candidates | Lead from SCAN |');
+    assert.equal(shown[0], '| Search | Ran | Candidates | Lead from SCAN |');
     assert.ok(shown.includes('| SCAN | run (as the triage) | 12 (the limit) | - |'), shown.join('\n'));
     assert.ok(shown.includes('| RIPPLE | run | 1 | the callers of parse() |'));
     assert.ok(shown.includes('| DESIGN | run | 11 | none |'));

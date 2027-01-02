@@ -61,7 +61,7 @@ function searchRows(review: ReviewState): string[] {
 const roleSpendWords = (spend: Spend): string => `${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`;
 
 /**
- * The line under the angles of a run that assesses the risk of its change
+ * The line under the searches of a run that assesses the risk of its change
  * (R10, M6 of the risk of a change): whether the assessor answered, or why
  * not, as `shownFailure` gives it, with its wall seconds and its cost, which
  * the row of the finders' phase counts together with the finders'; none for
@@ -164,14 +164,14 @@ function citedRunsPart(review: ReviewState): string[] {
   return [...lines, '', 'The runs the validations of the editing workers cite, by whether the worker\'s record holds each:', '', '| Phase | Found | Not found |', '|---|---|---|', ...rows];
 }
 
-/** The Markdown of `report --stats`: the statistics with what the valuer spent, the angles with what the assessor spent (`roleSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
+/** The Markdown of `report --stats`: the statistics with what the valuer spent, the searches with what the assessor spent (`roleSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
 export function renderStats(state: RunState, statistics: ReportInput['statistics'], spent: Readonly<Record<'assessor' | 'valuer', Spend>>): string[] {
   const review = state.review;
   if (review === null) throw new Error(`Run ${state.id} has no review to report on`);
   const parts = [
     [`# Statistics of run ${state.id}`],
     ['## Statistics', '', ...statisticsTable(review, statistics), ...valuerLine(review, spent.valuer)],
-    ['## Angles', '', '| Angle | Ran | Candidates | Lead from SCAN |', '|---|---|---|---|', ...searchRows(review), ...assessorLine(review, spent.assessor)],
+    ['## Searches', '', '| Search | Ran | Candidates | Lead from SCAN |', '|---|---|---|---|', ...searchRows(review), ...assessorLine(review, spent.assessor)],
     ['## Roles', '', `Roles digest: ${review.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...(review.citedRuns ? [citedRunsPart(review)] : []),
