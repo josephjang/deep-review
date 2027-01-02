@@ -162,7 +162,7 @@ Three runs stop after a report: in the fix pass of one `review --pr 42 --fix`, i
 
 ### T2: The functions alone
 
-`test/review/report-choice.test.ts` tests `readableNow` and `readableNowWords` on runs that the test builds from events. It adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, a record that cannot be read, one finding in the singular, and a continued run that stops in a later answer pass.
+`test/review/report-choice.test.ts` tests `readableNow` on runs that the test builds from events. Two of these runs are an exception: the test completes by hand the state of a reopened fix pass, and that of a continued run in a later answer pass. It tests `readableNowWords` on values that it gives directly. The file adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, a record that cannot be read, one finding in the singular, and a continued run that works again in a later answer pass, whose later report is the one named.
 
 ### T3: Messages that stay
 
