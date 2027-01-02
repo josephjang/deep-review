@@ -180,7 +180,7 @@ The tests use five findings. Two are confirmed in part: the first candidate of o
 
 ### T2: The bytes of the other findings
 
-The existing tests of the exact text of the report, the forms, the JSON and the task of the writer pass without a change.
+The run that most of the tests share has a finding that is confirmed in part: one of its candidates is CONFIRMED, and no verifier examined the other. The expected texts of that finding change, and each other expected text stays. A comparison of the recorded reviews of this repository shows R10. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
 
 ### T3: The answer of the writer
 
