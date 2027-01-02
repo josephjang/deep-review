@@ -149,7 +149,7 @@ describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, 'a report\n');
     }
-    return { readable: readableNow({ root, evidence: { pathOf } } as unknown as Parameters<typeof readableNow>[0], state), copy, record: recordOf };
+    return { readable: readableNow({ root, evidence: { pathOf } }, state), copy, record: recordOf };
   };
   const findings = (t: TestContext, run: History | RunState): { count: number; decided: boolean } | null => {
     const { readable } = of(t, run);
