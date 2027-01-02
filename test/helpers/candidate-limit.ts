@@ -12,15 +12,15 @@ const searchOf = (payload: Record<string, unknown>): Search => (payload.phase ==
  * The history with the candidates of each search in `counts` filled up to
  * its number. The deduplication merges each one that this adds into a
  * candidate of the history, so the findings stay the same. One that the
- * sweep adds names the angle `sweepAngle`.
+ * sweep adds names the angle `DESIGN`.
  */
-export function withCandidates(history: History, counts: Readonly<Partial<Record<Search, number>>>, sweepAngle: Angle = 'DESIGN'): History {
+export function withCandidates(history: History, counts: Readonly<Partial<Record<Search, number>>>): History {
   const added: Record<'deduplication' | 'sweep-deduplication', string[]> = { deduplication: [], 'sweep-deduplication': [] };
   return rewritten(history, (kind, payload) => {
     if (kind === 'candidates.recorded') {
       const search = searchOf(payload);
       const recorded = payload.candidates as Record<string, unknown>[];
-      const more = Array.from({ length: Math.max(0, (counts[search] ?? 0) - recorded.length) }, (_, index) => candidate(`${search}-${String(recorded.length + index + 1)}`, search === sweepIdPrefix ? sweepAngle : search));
+      const more = Array.from({ length: Math.max(0, (counts[search] ?? 0) - recorded.length) }, (_, index) => candidate(`${search}-${String(recorded.length + index + 1)}`, search === sweepIdPrefix ? 'DESIGN' : search));
       added[search === sweepIdPrefix ? 'sweep-deduplication' : 'deduplication'].push(...more.map((entry) => entry.id as string));
       return { ...payload, candidates: [...recorded, ...more] };
     }
