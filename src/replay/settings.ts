@@ -44,9 +44,12 @@ interface ReplayedWorker {
  * another runtime, and for a run that recorded no launch of the role, they
  * are the role policy's for the runtime. A model or an effort that the
  * operator names replaces that one setting in either case, and the
- * directories of `tools.path` are the run's in each case.
+ * directories of `tools.path` are the run's in each case. An empty model,
+ * as an unset shell variable gives, and an effort that the runtime does not
+ * have are refused.
  */
 export function replaySettings({ resolved, role, adapter, state, recorded, model, effort: named }: ReplayedWorker & { readonly resolved: ResolvedPolicy }): ReplaySettings {
+  if (model === '') throw new ReplayRefusedError('The model named is empty; name one, or leave --model out to take the default');
   const policy = pinnedRole(resolved.roles, role);
   const launch = recorded?.runtime === adapter.name ? recorded : null;
   const source = launch ?? policy;
