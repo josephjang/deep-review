@@ -48,7 +48,7 @@ Principle 12 requires a real review. Check that workers from both tiers finish w
 
 ### RK1: Model access varies by account
 
-Operators who lack access can set `--strong-model` and `--fast-model` to available versions. The catalog alone cannot establish review quality or cost.
+Operators who lack access select available versions with `--strong-model` and `--fast-model` before starting a new review. An already configured review ignores model overrides on resume, and `--fresh` cannot bypass an active run, so operators who need different models abandon the blocked run with `deep-review abandon --reason <text>` and start a new review with the overrides; abandonment retains existing edits. The catalog alone cannot establish review quality or cost.
 
 ## Verification
 

@@ -112,8 +112,8 @@ describe('the committed roles/policy.json', () => {
     assert.deepEqual(resolved.models, { strong: 'gpt-6.3-astra', fast: 'gpt-6.2-sol' });
     assert.equal(resolved.runBudgetUsd, null);
     assert.ok(resolved.roles.every((role) => role.budgetUsd === null));
-    assert.equal(pinnedRole(resolved.roles, 'triage').model, 'gpt-6.3-astra');
-    assert.equal(pinnedRole(resolved.roles, 'finder-RIPPLE').model, 'gpt-6.2-sol');
+    assert.equal(pinnedRole(resolved.roles, 'triage').model, resolved.models.strong);
+    assert.equal(pinnedRole(resolved.roles, 'finder-RIPPLE').model, resolved.models.fast);
     assert.deepEqual(resolved.codex, { windowsSandbox: 'none' }, 'on Windows the run pins the policy\'s sandbox');
     assert.deepEqual(resolvePolicy(committed, roles, codexAdapter, {}, 'linux'), { ...resolved, codex: null }, 'off Windows only the sandbox differs: the run pins none');
   });
