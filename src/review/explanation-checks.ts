@@ -896,13 +896,14 @@ type FindingEntryV4 = WriterOutputV4['findings'][number];
  * The explanation of one finding of an answer of version 4 checked: what
  * version 3 holds it to, `major` as there; one sentence of what
  * deep-review would do; the text of its decision against the decision;
- * and `unconfirmed` exactly when its verdict records why it is not
- * confirmed. Every text of the explanation is held
- * to no verdict of the review but `unconfirmed`, whose subject is why a
- * PLAUSIBLE verdict is not CONFIRMED, and beside which the review shows
- * the verdict of the ledger (TD8 of the review in the writer's words).
- * Every text it posts, `unconfirmed` and the reason of an unexplained
- * finding too, is held to no escaped line break.
+ * and `unconfirmed` exactly when its PLAUSIBLE verdict records why it is
+ * not confirmed or the finding is confirmed in part. Every text of the
+ * explanation is held to no verdict of the review but `unconfirmed`,
+ * whose subject is why a PLAUSIBLE verdict is not CONFIRMED, or which
+ * part of a finding confirmed in part is not and why, and beside which
+ * the review shows the verdict of the ledger (TD8 of the review in the
+ * writer's words). Every text it posts, `unconfirmed` and the reason of an
+ * unexplained finding too, is held to no escaped line break.
  */
 function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCount: AnswerCheckInput['lineCount'], major: boolean, facts: DecisionFacts): CheckedPart<FindingExplanationV4> {
   const entry = singleEntry(id, entries);

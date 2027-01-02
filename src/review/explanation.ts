@@ -106,9 +106,10 @@ export type ShortAccepted = WriterOutputV6['short']['accepted'][number];
 /**
  * A finding the writer explained in an answer of version 4 (R2, R3 of the
  * review in the writer's words): the parts of version 3 but its decision,
- * and one sentence of what deep-review would do, why a PLAUSIBLE verdict
- * is not confirmed or null, and the fix in full or the question, the
- * other null.
+ * and one sentence of what deep-review would do; `unconfirmed`, why a
+ * PLAUSIBLE verdict whose verifier recorded why is not confirmed, or
+ * which part of a finding confirmed in part is not and why, null for each
+ * other finding; and the fix in full or the question, the other null.
  */
 export interface ExplainedFindingV4 {
   readonly id: string;
