@@ -102,7 +102,7 @@ The check of the answer holds the writer to the same list, and its failure text 
 
 Three places tell a person which fixes stand on a finding that is not confirmed. A person reads them to decide on a merge, and a fix with no mark there reads as a fix of a confirmed finding.
 
-The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`.
+The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`. The new line also names a fix that a setting left and that an origin recorded before the post brings back (R4). The line `Fixes on a PLAUSIBLE verdict` does not name such a fix, so it keeps its text (R11).
 
 ### R9: The setting `counted` shows a fix of a finding that is confirmed in part
 
