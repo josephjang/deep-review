@@ -1,6 +1,9 @@
 /**
  * Copying the ledger of a recorded run, which a replay reads and never
- * writes, whether its run finished, was killed or is still writing.
+ * writes, whether its run finished, was killed or is still writing. Every
+ * replay that reads a run with `readRecordedRun` reads such a copy. The
+ * verifiers' replay does not: it opens the checkpoint that it is given, and
+ * tells its operator to give it a copy.
  */
 import { copyFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
