@@ -25,7 +25,7 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
-import { capitalized, counted } from '../review/markdown.ts';
+import { capitalized, counted, inlineText } from '../review/markdown.ts';
 import { contributionOf, taskFor, unitOutputSchema } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
 import { maxCandidates } from '../review/schemas.ts';
@@ -200,7 +200,7 @@ function checksLines(runtime: string, { roles, stopped }: NonNullable<SweepRepla
     `${capitalized(checkersWords(runtime, roles))}.`,
     '',
     `Of the role prompts of these workers, ${rolePrompts.join(', and ')}. A role prompt that differs can change the verdicts of the replayed side alone.`,
-    ...(stopped === null ? [] : ['', `The checks stopped before their end, so some replayed candidates have no verdict: ${stopped}`]),
+    ...(stopped === null ? [] : ['', `The checks stopped before their end, so some replayed candidates have no verdict: ${inlineText(stopped)}`]),
   ];
 }
 

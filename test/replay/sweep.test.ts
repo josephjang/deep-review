@@ -215,6 +215,16 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.match(text(output, comparisonFileName), /^The checks stopped before their end, so some replayed candidates have no verdict: the deduplication worker /m);
   });
 
+  it('keeps the reason why the checks stopped on one line of the comparison, and as the engine gave it in the facts', async () => {
+    const output = newDirectory('stopped-lines');
+    const { facts } = await replay({ ...sweepScript, 'deduplication:sweep-deduplication': { output: { groups: 'none' } } }, { output, verify: true });
+
+    const stopped = facts.checks!.stopped!;
+    assert.match(stopped, /does not match the output schema: [^\n]+\n\s+\S/, 'the error of the schema spans lines');
+    const sentence = text(output, comparisonFileName).split('\n').find((line) => line.startsWith('The checks stopped before their end'));
+    assert.equal(sentence, `The checks stopped before their end, so some replayed candidates have no verdict: ${stopped.split(/\s*\n\s*/).join(' ')}`);
+  });
+
   it('ends the checks with an error that is no failure of a worker once the workers in flight have ended, and keeps what the sweep gave', async () => {
     const output = newDirectory('error');
     const log = (line: string): void => {
