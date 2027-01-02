@@ -11,6 +11,7 @@ import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
 import { comparisonFileName, decisionsFileName, factsFileName, readRecordedRun, replayDecider, reviewFileName, type DeciderReplayFacts, type DeciderReplayOptions, type DeciderReplayOutcome } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
+import { closingSentence } from '../../src/review/prompts.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
@@ -377,6 +378,28 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.deepEqual(factsOf(output).sameAsRecorded, { rolePrompt: false, task: true, scopeBlock: true });
     assert.match(read(output, comparisonFileName), /^The role prompt of the replay is not the recorded one, its task, .*, is the recorded one, and its scope block, .*, is the recorded one, apart from the paths\.$/m);
     assert.ok(lines.includes(`the role prompt of ${roles} is not the one the recorded worker was sent, the task with its findings is the same, and the scope block, its paths aside, is the same`), lines.join('\n'));
+  });
+
+  it('says that the task or the scope block is not the recorded one when the recorded one has one more paragraph at its start or its end', async () => {
+    const rows = recordedRows();
+    const decider = rows.find((row) => row.kind === 'worker.launched' && (JSON.parse(row.payload) as WorkerLaunch).label!.startsWith('decider '))!;
+    const launch = JSON.parse(decider.payload) as WorkerLaunch;
+    const recordedPrompt = box.checkpoint.evidence.read(launch.prompt).toString('utf8');
+    const paragraph = 'One more paragraph that an older engine wrote.';
+    const phaseLine = '\nPhase: decision\n\n';
+    const scopeHeading = '\n\n## Scope\n\nRepository: ';
+    const closing = `\n\n${closingSentence}\n`;
+    for (const [name, anchor, longer, same] of [
+      ['task-start', phaseLine, `${phaseLine}${paragraph}\n\n`, { task: false, scopeBlock: true }],
+      ['task-end', scopeHeading, `\n\n${paragraph}${scopeHeading}`, { task: false, scopeBlock: true }],
+      ['block-end', closing, `\n\n${paragraph}${closing}`, { task: true, scopeBlock: false }],
+    ] as const) {
+      assert.equal(recordedPrompt.split(anchor).length, 2, `${name}: the prompt has the anchor once`);
+      const prompt = box.checkpoint.evidence.put(Buffer.from(recordedPrompt.replace(anchor, () => longer)));
+      const output = newDirectory(name);
+      await replay({ checkpoint: checkpointOf(rows.map((row) => (row === decider ? { ...row, payload: JSON.stringify({ ...launch, prompt }) } : row))), output, printTask: true });
+      assert.deepEqual(factsOf(output).sameAsRecorded, { rolePrompt: true, ...same }, name);
+    }
   });
 
   it('says that the recorded decider was told of a refusal, and compares the task with the one of the decider before it', async () => {

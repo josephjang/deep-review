@@ -10,8 +10,9 @@ import { collectArtifactReferences } from '../evidence/references.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { treePath } from '../related/trees.ts';
 import { counted, factsTable } from '../review/markdown.ts';
+import { closingSentence } from '../review/prompts.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
+import { replayPrompt, repositoryAnchor, splitRoleText, type PromptRewrite } from './prompt.ts';
 
 /** Which parts of the prompt of a replay are to the byte the ones the recorded worker was sent. The scope block is compared with its paths moved to the places of the replay, and one that cannot be read from the recorded prompt counts as not the same. */
 export interface SameAsRecorded {
@@ -38,15 +39,26 @@ export function sameAsRecorded({ prompt, task, scopeBlock, recorded, state, evid
   const blobs = collectArtifactReferences(state.scope).map((reference) => ({ sha256: reference.sha256, path: evidence.pathOf(reference) }));
   return {
     rolePrompt: splitRoleText(recordedPrompt).roleText === splitRoleText(prompt).roleText,
-    task: recordedPrompt.includes(task),
-    scopeBlock: holdsBlock(recordedPrompt, scopeBlock, { scratch: recorded.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => treePath(output, state.id, place) }),
+    task: holdsTask(recordedPrompt, prompt, task),
+    scopeBlock: endsWithBlock(recordedPrompt, scopeBlock, { scratch: recorded.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => treePath(output, state.id, place) }),
   };
 }
 
-/** Whether a recorded prompt, moved to the places of the replay, holds the scope block `block`. One that cannot be moved does not, and it stops no replay, since the worker is not sent it. */
-function holdsBlock(recordedPrompt: string, block: string, places: PromptRewrite): boolean {
+/**
+ * Whether the task section of a recorded prompt holds `task` and no other
+ * text, from its start to the repository line of the scope block, as the
+ * one of `prompt` does. What frames the task is compared with it, so a text
+ * that only one of the two has at an end of its task makes them differ.
+ */
+function holdsTask(recordedPrompt: string, prompt: string, task: string): boolean {
+  const section = splitRoleText(prompt).task;
+  return splitRoleText(recordedPrompt).task.startsWith(`${section.slice(0, section.indexOf(task) + task.length)}\n${repositoryAnchor}`);
+}
+
+/** Whether a recorded prompt, moved to the places of the replay, ends with the scope block `block` and the closing sentence, as `composeWorkerPrompt` joins them. One that cannot be moved does not, and it stops no replay, since the worker is not sent it. */
+function endsWithBlock(recordedPrompt: string, block: string, places: PromptRewrite): boolean {
   try {
-    return replayPrompt(recordedPrompt, places).includes(block);
+    return replayPrompt(recordedPrompt, places).endsWith(`\n\n${block}\n\n${closingSentence}\n`);
   } catch (error) {
     if (error instanceof ReplayRefusedError) return false;
     throw error;
