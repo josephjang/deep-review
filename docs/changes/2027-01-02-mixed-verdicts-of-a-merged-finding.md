@@ -78,7 +78,7 @@ For a candidate that no verifier examined, no reason says which part of the find
 
 The values beside the title and the line of the verdict say `CONFIRMED in part`. A fold below the verdict says what is not CONFIRMED, and why. It gives the places of the candidates by their verdict, and the text of the writer. When the writer gave no text, the fold has the recorded words of each verifier, under the label that this form already uses for them.
 
-A finding that the review leaves as is has the words `CONFIRMED in part` and no fold, because its block is in a fold already. A PLAUSIBLE finding that the review leaves as is has no reason there today either. The review asks for no fix of it, and the mark alone stops the wrong belief. A restored question in that list keeps its reason inside the item, as today.
+A finding that the review leaves as is has the words `CONFIRMED in part` and no fold, because its block is in a fold already. A PLAUSIBLE finding that the review leaves as is has no reason there today either. The review asks for no fix of it, and the mark alone stops the wrong belief. A restored question in that list keeps its reason inside the item, as today. A person can also record an origin before the post that brings back a fix that a setting left. The review then asks for that fix, so the reader decides on it. When its finding is confirmed in part, the item says which part is not confirmed and why, as the item of a restored question does. A restored fix on a PLAUSIBLE verdict keeps its text (R11).
 
 ### R5: The form `requests` of the posted review says which fact is not confirmed
 
@@ -224,7 +224,7 @@ Of the 97 PLAUSIBLE verdicts of the other angles in PD13, 16 have the kind `choi
 
 The tests give one finding the verdicts of five cases. In two cases it is confirmed in part: in one the first candidate is PLAUSIBLE, and in the other it is CONFIRMED. In the third case it is mixed with only the kind `choice`. In the fourth case it is merged with one verdict, and in the fifth it is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
 
-More tests cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict with no kind for each angle, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence and the order of the patches to read first. They also read the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
+More tests cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict with no kind for each angle, a finding left as is, a fix that an origin brings back before the post, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence and the order of the patches to read first. They also read the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
 
 ### T2: The bytes of the other findings
 
@@ -238,7 +238,7 @@ The task gives the verdict, the candidates and the instruction for a finding tha
 
 ## Verification
 
-On 2027-01-02, `npm run check` passed at the head of this change, with 5,833 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
+On 2027-01-02, `npm run check` passed at the head of this change, with 5,833 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts`, `test/review/merged-verdicts-restored.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
 
 For T2, a script gave each surface of the recorded reviews with the code before this change and with the code after it. The surfaces are the block of each finding, the brief, the JSON, the task of the writer and the posted review. In the 45 recorded reviews of this repository, with 934 findings, only the block of a mixed finding changed in the report. Each other surface changed only in a review with a finding that is confirmed in part, and no JSON changed. The same script gave the same result for 37 recorded reviews of other repositories, with 1,032 findings. The author keeps these reviews and the script outside the repository.
 
