@@ -76,8 +76,8 @@ Table 1. The words of the entry.
 |---|---|---|
 | The report, one search | The review pass for this kind of problem returned 12 candidates, which is its limit. There can be more: {names}. | |
 | The report, more searches | The review pass for each of these kinds of problem returned 12 candidates, which is its limit. There can be more: {names}. | |
-| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 한도인 결함 후보 12건에 도달했습니다. 이런 문제가 더 있을 수 있습니다: {names}. |
-| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 각각 한도인 결함 후보 12건에 도달했습니다. 이런 문제가 더 있을 수 있습니다: {names}. |
+| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 한도인 결함 후보 12건에 도달했습니다. 문제가 더 있을 수 있습니다: {names}. |
+| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 각각 한도인 결함 후보 12건에 도달했습니다. 문제가 더 있을 수 있습니다: {names}. |
 | `requests`, the shortest form | Kinds of problem for which the search reached its limit of possible defects, so there can be more: {n}. | 탐색이 결함 후보 한도에 도달해서 더 있을 수 있는 문제의 종류: {n}개. |
 | `report`, the label | Searches that reached their limit of candidates, so there can be more | 후보 한도에 도달해서 문제가 더 있을 수 있는 탐색 |
 | `report`, the second fact | Limit for each search: 12. | 탐색마다의 한도: 12. |
