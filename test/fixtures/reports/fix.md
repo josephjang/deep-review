@@ -11,7 +11,7 @@ deep-review's fix run run-1 has 2 findings. It fixed 1 in your working tree. It 
 Before a merge: 1 document out of date and 3 patches to commit. The edits of this run made no check fail, and the run left no work unfinished.
 
 1. **`README.md` is out of date.** Parse no longer throws on null (a fixer). The documentation step did not run: an engine before the documentation step configured this run. If you do nothing, the document stays out of date.
-2. **Review the 3 uncommitted patches, then commit them.** If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`.
+2. **Review the 3 uncommitted patches, then commit them.** Read first patch 2, the fix of finding 1, which deep-review confirmed only in part. If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`.
 
 Ask your agent with the deep-review skill to run a command, or type it at a terminal as the end of the report shows. `deep-review report --run run-1 --finding <number>` prints any finding.
 
@@ -29,7 +29,9 @@ The footguns review pass did not run, and a later pass looked for what it would 
 
 | Finding | The fix | How its fixer reports checking it | Patch |
 |---|---|---|---|
-| [1](#finding-1), Major | fix: Guard the null in parse | a new test fails on the code before the fix | 2 |
+| [1](#finding-1), Major, confirmed in part | fix: Guard the null in parse | a new test fails on the code before the fix | 2 |
+
+A finding confirmed in part has a part that deep-review did not confirm, which `report --finding <number>` gives.
 
 ## Findings
 
@@ -39,9 +41,11 @@ A finding's severity is read from three values that its reason names, each with 
 
 ### 1. null dereference
 
-Fixed. Major, CONFIRMED.
+Fixed. Major, CONFIRMED in part.
 
 - Where: src/a.ts:4 (RIPPLE-1; merged into it: SWEEP-2 at src/a.ts:7)
+- Verdict of RIPPLE-1: CONFIRMED. The evidence below is the evidence of this candidate.
+- Verdict of SWEEP-2: PLAUSIBLE. No verifier examined it, since its verifier failed twice. It says: SWEEP-2 summary
 - Reason: same root cause at lines 4 and 7
 - Evidence: line 4 dereferences null
 - Fix: applied; guarded the null before its use

@@ -28,7 +28,7 @@ import { ReviewRefusedError } from './errors.ts';
 import { acquireRunLock, acquireStartLock } from './lock.ts';
 import { inlineText } from './markdown.ts';
 import { latestFirst, readableRuns, runIdOf } from './runs.ts';
-import { rankedFindings } from './state.ts';
+import { confirmedInPart, rankedFindings } from './state.ts';
 import { gitContent } from './content.ts';
 import { compareExpected, expectedTree, worktreeReader, type ExpectedFile, type ExpectedMatch } from './tree.ts';
 import type { EditingPhase } from './vocabulary.ts';
@@ -164,7 +164,7 @@ function namedFindings(run: RunState, revision: TreeRevised): string {
   const answer = revision.phase === 'answer' ? 'answer to ' : '';
   return revision.change.findings.map((id) => {
     const entry = findings.get(id);
-    return `${answer}${entry === undefined ? id : `${id} (${entry.primary.angle}, ${entry.resolution.verdict})`}`;
+    return `${answer}${entry === undefined ? id : `${id} (${entry.primary.angle}, ${entry.resolution.verdict}${confirmedInPart(entry) === null ? '' : ' in part'})`}`;
   }).join(', ');
 }
 

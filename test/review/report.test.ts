@@ -26,7 +26,7 @@ describe('renderReport', () => {
     const report = renderReport(reported().fold(), reportInput);
     for (const heading of ['# The uncommitted change on 22222222', '## What needs you', '## Before you merge', '## What deep-review would fix', '## Findings', '## What the review covered', '## Refuted at verification', '## About this run']) assert.ok(report.includes(`\n${heading}\n`) || report.startsWith(`${heading}\n`), heading);
     assert.match(report, /^## Findings\n\nA finding's severity is read from three values that its reason names, each with the fact that gives it\. [^\n]*\n\n<a id="finding-1"><\/a>$/m, 'the values a reason names are defined before the first finding');
-    assert.match(report, /^### 1\. null dereference\n\nLeft as is\. Major, CONFIRMED\.\n\n- Where: src\/a\.ts:4 \(RIPPLE-1; merged into it: SWEEP-2 at src\/a\.ts:7\)$/m);
+    assert.match(report, /^### 1\. null dereference\n\nLeft as is\. Major, CONFIRMED in part\.\n\n- Where: src\/a\.ts:4 \(RIPPLE-1; merged into it: SWEEP-2 at src\/a\.ts:7\)\n- Verdict of RIPPLE-1: CONFIRMED\. The evidence below is the evidence of this candidate\.\n- Verdict of SWEEP-2: PLAUSIBLE\. No verifier examined it, since its verifier failed twice\. It says: SWEEP-2 summary$/m);
     assert.match(report, /^### 2\. extract the helper\n\nLeft as is\. Minor, PLAUSIBLE, which no verifier examined\.\n\n- Where: C:\\elsewhere\\b\.ts:9 \(unlocated: C:\\elsewhere\\b\.ts:9; unverified\) \(SWEEP-1\)$/m);
     assert.match(report, /^- Evidence: none; the verifier of this group failed twice$/m);
     // The pass that did not run and the findings no verifier examined are gaps of the brief, in plain words (R10 of the report for the person); the notes keep why, the group and its phase, as the brief does not.
@@ -326,9 +326,11 @@ describe('the block of each finding (R6 of the report for the person; R8 of the 
   it('gives a fix its decision, its plan, the options it rejected, the rule it goes against and the commands that review it', () => {
     const fixed = block(render(decidedOf(reported(), [departing, { ...decisions[1], leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } }]).fold()), 1);
     assert.ok(fixed.includes([
-      'To fix against a written rule when the fix pass runs. Major, CONFIRMED.',
+      'To fix against a written rule when the fix pass runs. Major, CONFIRMED in part.',
       '',
       '- Where: src/a.ts:4 (RIPPLE-1; merged into it: SWEEP-2 at src/a.ts:7)',
+      '- Verdict of RIPPLE-1: CONFIRMED. The evidence below is the evidence of this candidate.',
+      '- Verdict of SWEEP-2: PLAUSIBLE. No verifier examined it, since its verifier failed twice. It says: SWEEP-2 summary',
       '- Reason: same root cause at lines 4 and 7',
       '- Evidence: line 4 dereferences null',
       '- Decision: fix: parse reads the null on an empty input, at lines 4 and 7',

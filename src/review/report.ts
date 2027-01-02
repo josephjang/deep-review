@@ -28,7 +28,7 @@ import { baseWorktreeLines, fixBlockLines, fixHeaderLine, fixLimitations, fixSec
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { matchRepositoryPath, type RepoLookup } from './locations.ts';
 import { capitalized, codeSpan, counted, findingAnchor, inlineText, listed, localPathWords, quoted, sentenceText } from './markdown.ts';
-import { findingNumbers, ranAgain, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { confirmedInPart, findingNumbers, mixedVerdicts, ranAgain, rankedFindings, refuted, type ReportFinding, type Resolved } from './state.ts';
 import { layerWords } from '../config/settings.ts';
 import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-report.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
@@ -137,10 +137,30 @@ const statusWords: Readonly<Record<FindingStatus, string>> = {
 };
 
 /**
+ * The verdict of one candidate of a mixed finding, as a line of its block
+ * (R2, R3 of the unconfirmed part of a merged finding): for a PLAUSIBLE one
+ * the kind and the words of its verifier's reason; that no verifier
+ * examined it, with its summary, since no reason says what it is about;
+ * or, for a verdict with no kind, its evidence alone, where its verifier
+ * wrote the reason, also when its angle says that a choice remains (PD13).
+ * `shown` says that the evidence, the runs and the basis of the block are
+ * this candidate's (`mergedResolution`).
+ */
+function candidateVerdictLine({ candidate, resolution }: Resolved, shown: boolean, said: (text: string) => string): string {
+  const verdict = `Verdict of ${candidate.id}: ${resolution.verdict}.`;
+  if (resolution.verdict === 'CONFIRMED') return shown ? `${verdict} The evidence below is the evidence of this candidate.` : verdict;
+  if (resolution.unverified) return `${verdict} No verifier examined it, since its verifier failed twice. It says: ${said(candidate.summary)}`;
+  if (resolution.unconfirmed === null) return `${verdict} Its evidence: ${said(resolution.evidence!)}`;
+  return `${verdict} ${resolution.unconfirmed.kind === 'fact' ? 'A fact is not settled' : 'The problem is there, and a choice remains'}: ${said(resolution.unconfirmed.text)}`;
+}
+
+/**
  * A finding's block under Findings (R6 of the report for the person): the
  * anchor by its number, the heading with the number and the first sentence
  * of its summary, the line of its status, its severity and the verdict as
- * the verifier gave it, then each field that has content: where, the
+ * the verifier gave it, in part for a finding with an unconfirmed fact
+ * beside a CONFIRMED candidate, then each field that has content: where,
+ * the verdict of each candidate of a mixed finding, the
  * summary when it says more, the reason and the evidence of the verifier
  * with how it was established and the runs it cites (`citedRunLines`),
  * the decision (decision-report.ts), the review value of a finding that the
@@ -152,12 +172,14 @@ const statusWords: Readonly<Record<FindingStatus, string>> = {
 function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFinding, decision: RecordedDecision | null, numbers: ReadonlyMap<string, number>, scratch: readonly string[]): string[] {
   const review = state.review!;
   const { primary, members, resolution } = entry;
+  const mixed = mixedVerdicts(entry);
   const own = finding.number;
   const said = (text: string): string => inlineText(quoted(text, { numbers, own, scratch }));
   const merged = members.length === 0 ? '' : `; merged into it: ${members.map((member) => `${member.id} at ${shortLocation(member)}${marks(member, false)}`).join(', ')}`;
   const value = reviewValueField(state, finding.id, entry.finding.severity, said);
   const fields = [
     `Where: ${shortLocation(primary)}${marks(primary, resolution.unverified)} (${finding.id}${merged})`,
+    ...(mixed === null ? [] : entry.candidates.map((resolved) => candidateVerdictLine(resolved, resolved === mixed.confirmed[0], said))),
     ...(firstSentence(entry.finding.summary) === inlineText(entry.finding.summary).trim() ? [] : [`Summary: ${said(entry.finding.summary)}`]),
     `Reason: ${said(entry.finding.reason)}`,
     `Evidence: ${resolution.evidence === null ? 'none; the verifier of this group failed twice' : said(resolution.evidence)}`,
@@ -171,7 +193,7 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
     '',
     `### ${String(own)}. ${said(firstSentence(entry.finding.summary))}`,
     '',
-    `${statusWords[finding.status]}. ${capitalized(finding.severity)}, ${resolution.verdict}${resolution.unverified ? ', which no verifier examined' : ''}.`,
+    `${statusWords[finding.status]}. ${capitalized(finding.severity)}, ${resolution.verdict}${confirmedInPart(entry) === null ? '' : ' in part'}${resolution.unverified ? ', which no verifier examined' : ''}.`,
     '',
     ...fields.map((field) => `- ${field}`),
   ];

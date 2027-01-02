@@ -29,6 +29,7 @@ function finding(primary: CandidateState, verdict: Verdict = 'CONFIRMED', member
     members,
     resolution: { verdict, unverified, evidence: unverified ? null : 'evidence', basis: null, runs: [], unconfirmed: null },
     choices: [primary, ...members].map((candidate) => ({ id: candidate.id, choice: null })),
+    candidates: [],
   };
 }
 

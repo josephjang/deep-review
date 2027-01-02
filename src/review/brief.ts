@@ -28,7 +28,7 @@ import { findingOutcomes, lastFixAnswer, scratchSpellings, type FindingOutcome, 
 import { capitalized, checkAnchor, codeSpan, counted, findingAnchor, findingWords, inlineText, listed, paragraphText, quoted, sentenceText, tableCell } from './markdown.ts';
 import { answerCommand, lastMomentWords, needsCountLine, needsOf, shownDecisions, shownUnfinished, type BriefNeed, type NeedDeparture, type NeedQuestion, type NeedsFacts } from './needs.ts';
 import { shortRunId } from './runs.ts';
-import { findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
+import { confirmedInPart, findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
 import { droppedByOperator } from './survey-report.ts';
 import { relatedGapFacts, relatedGapText, type RelatedGapFacts } from '../related/gaps.ts';
 import { parseUnitLabel } from './labels.ts';
@@ -166,6 +166,8 @@ export interface BriefFinding {
   readonly severity: Severity;
   /** The verdict as the verifier gave it; a finding that survived verification is never refuted. */
   readonly verdict: 'CONFIRMED' | 'PLAUSIBLE';
+  /** Whether a candidate of a CONFIRMED finding leaves an unconfirmed fact (`confirmedInPart`). */
+  readonly inPart: boolean;
   readonly status: FindingStatus;
   /** The first sentence of its summary, as the finder wrote it. */
   readonly summary: string;
@@ -205,6 +207,8 @@ export interface BriefFix {
   readonly finding: number | null;
   readonly severity: Severity | null;
   readonly plausible: boolean;
+  /** Whether its finding is confirmed in part (R8 of the unconfirmed part of a merged finding). */
+  readonly inPart: boolean;
   readonly againstRule: boolean;
   readonly subject: string;
   readonly kinds: readonly ValidationMethod[];
@@ -540,6 +544,13 @@ function needsFactsOf(context: BriefContext, questions: readonly BriefQuestion[]
     return [{ finding: number(id), why: `a person recorded ${whose} after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? 'a new review of the pull request with `--fix` gets that origin' : 'a new review does not get that origin'}`, answer: false }];
   });
   const plausible = new Set(findings.filter((finding) => finding.verdict === 'PLAUSIBLE').map((finding) => finding.id));
+  const inPart = new Set(findings.filter((finding) => finding.inPart).map((finding) => finding.id));
+  // A patch whose every finding is confirmed or confirmed in part comes after the others, so it takes no patch's place (R8 of the unconfirmed part of a merged finding).
+  const readNext = fix === null ? [] : fix.revisions.flatMap((revision, index) => {
+    if (index < committed || revision.source.kind !== 'fix' || revision.change.findings.some((id) => plausible.has(id))) return [];
+    const part = revision.change.findings.filter((id) => inPart.has(id)).map(number);
+    return part.length === 0 ? [] : [`patch ${String(index + 1)}, the fix of ${findingWords(part)}, which deep-review confirmed only in part`];
+  });
   const readFirst = fix === null ? [] : fix.revisions.flatMap((revision, index) => {
     if (index < committed) return [];
     if (revision.source.kind === 'attempt') return answeredLater(fix, revision) ? [`patch ${String(index + 1)}, edits of a fixer that did not finish, which a later fixer of the same work completed`] : [];
@@ -577,7 +588,7 @@ function needsFactsOf(context: BriefContext, questions: readonly BriefQuestion[]
     documents: context.documents,
     departures: openDepartures.map((departure) => ({ finding: departure.finding, rule: departure.rule, source: departure.source, reason: departure.fact, fate: departureFate(departure) })),
     questions: questions.filter((question) => question.answer === null).map((question) => needQuestionOf(question, fix !== null)),
-    uncommitted: fix === null || uncommitted === 0 ? null : { patches: uncommitted, readFirst },
+    uncommitted: fix === null || uncommitted === 0 ? null : { patches: uncommitted, readFirst: [...readFirst, ...readNext] },
     toFix: fix === null ? findings.filter(isPlanned).length : 0,
     numbers: context.numbers,
     scratch: context.scratch,
@@ -664,7 +675,7 @@ function fixesOf(context: BriefContext, findings: readonly BriefFinding[]): Brie
       const decision = decided.get(finding.id)!;
       const standing = standingAnswer(review, finding.id);
       const plan = decision.decision === 'fix' ? decision.fix.approach : decision.decision === 'ask' && standing?.answer.kind === 'option' ? decision.ask.options[standing.answer.option]!.option : '';
-      return { finding: finding.number, severity: finding.severity, plausible: finding.verdict === 'PLAUSIBLE', againstRule: finding.status === 'planned-against-rule', subject: firstSentence(plan), kinds: [], patches: [] };
+      return { finding: finding.number, severity: finding.severity, plausible: finding.verdict === 'PLAUSIBLE', inPart: finding.inPart, againstRule: finding.status === 'planned-against-rule', subject: firstSentence(plan), kinds: [], patches: [] };
     });
   }
   const fixed = findings.filter((finding) => finding.status === 'fixed' || finding.status === 'fixed-against-rule' || appliedDefault(context, finding)).map((finding) => {
@@ -673,6 +684,7 @@ function fixesOf(context: BriefContext, findings: readonly BriefFinding[]): Brie
       finding: finding.number,
       severity: finding.severity,
       plausible: finding.verdict === 'PLAUSIBLE',
+      inPart: finding.inPart,
       againstRule: finding.status === 'fixed-against-rule',
       subject: answer === null ? '' : answer.message?.subject ?? firstSentence(answer.note),
       kinds: validationKindsOf((answer?.validation ?? []).map((entry) => entry.method)),
@@ -683,6 +695,7 @@ function fixesOf(context: BriefContext, findings: readonly BriefFinding[]): Brie
     finding: null,
     severity: null,
     plausible: false,
+    inPart: false,
     againstRule: false,
     subject: item.message?.subject ?? firstSentence(item.note),
     kinds: validationKindsOf(item.validation.map((entry) => entry.method)),
@@ -861,6 +874,7 @@ export function briefOf(state: RunState): Brief {
     merged: entry.members.map((member) => member.id),
     severity: entry.finding.severity,
     verdict: entry.resolution.verdict === 'CONFIRMED' ? 'CONFIRMED' : 'PLAUSIBLE',
+    inPart: confirmedInPart(entry) !== null,
     status: findingStatusOf(context, entry.finding.id, decision),
     summary: firstSentence(entry.finding.summary),
     origin: originOf(review, entry.finding.id),
@@ -1125,7 +1139,7 @@ function fixesPart(brief: Brief, form: BriefForm): string[] {
   const said = (text: string, own: number | null): string => tableCell(inlineText(quoted(text, { numbers: brief.numbers, own, scratch: brief.scratch })));
   // A row of a finding still a question is the default a fixer applied, which the question's answer may change.
   const asked = new Set(brief.findings.filter((finding) => finding.status === 'question').map((finding) => finding.number));
-  const marks = (fix: BriefFix): string => [...(fix.againstRule ? ['against a written rule'] : []), ...(fix.finding !== null && asked.has(fix.finding) ? ['the default of a question'] : []), ...(fix.plausible ? ['plausible'] : [])].map((mark) => `, ${mark}`).join('');
+  const marks = (fix: BriefFix): string => [...(fix.againstRule ? ['against a written rule'] : []), ...(fix.finding !== null && asked.has(fix.finding) ? ['the default of a question'] : []), ...(fix.plausible ? ['plausible'] : []), ...(fix.inPart ? ['confirmed in part'] : [])].map((mark) => `, ${mark}`).join('');
   const name = (fix: BriefFix): string => (fix.finding === null ? 'Documentation' : `${form === 'report' ? `[${String(fix.finding)}](#${findingAnchor(fix.finding)})` : String(fix.finding)}, ${capitalized(fix.severity!)}${marks(fix)}`);
   const shown = brief.fixes.slice(0, shownFixes);
   const others = brief.fixes.slice(shownFixes);
@@ -1136,8 +1150,11 @@ function fixesPart(brief: Brief, form: BriefForm): string[] {
   const table = planned
     ? ['| Finding | The planned fix |', '|---|---|', ...shown.map((fix) => `| ${name(fix)} | ${said(fix.subject, fix.finding)} |`), ...(others.length === 0 ? [] : [`| ${String(others.length)} more: ${othersName} | ${otherMarks} |`])]
     : ['| Finding | The fix | How its fixer reports checking it | Patch |', '|---|---|---|---|', ...shown.map((fix) => `| ${name(fix)} | ${said(fix.subject, fix.finding)} | ${validationWords(fix.kinds)} | ${fix.patches.length === 0 ? 'none' : fix.patches.join(', ')} |`), ...(others.length === 0 ? [] : [`| ${String(others.length)} more: ${othersName} | ${otherMarks} | | |`])];
-  const plausible = brief.fixes.some((fix) => fix.plausible) ? ['', 'A plausible finding is one that the verifier did not confirm.'] : [];
-  return [...lines, ...table, ...plausible];
+  const meanings = [
+    ...(brief.fixes.some((fix) => fix.plausible) ? ['A plausible finding is one that the verifier did not confirm.'] : []),
+    ...(brief.fixes.some((fix) => fix.inPart) ? ['A finding confirmed in part has a part that deep-review did not confirm, which `report --finding <number>` gives.'] : []),
+  ];
+  return [...lines, ...table, ...(meanings.length === 0 ? [] : ['', meanings.join(' ')])];
 }
 
 /**
