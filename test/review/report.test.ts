@@ -147,7 +147,7 @@ describe('renderReport', () => {
     assert.ok(report.includes(' 1 file too large to freeze, which no worker was given: big.bin.'), 'a gap of the brief (R10 of the brief of a run)');
   });
 
-  it('names the same review passes as run in the report and in the Angles table of report --stats', () => {
+  it('names the same review passes as run in the report and in the Searches table of report --stats', () => {
     const state = reported().fold();
     const skipped = { ...state, review: { ...state.review!, anglesNotRun: { ...state.review!.anglesNotRun, DESIGN: 'timeout' } } };
     for (const run of [state, skipped]) {
@@ -255,7 +255,7 @@ describe('renderReport', () => {
       assert.ok(report.startsWith('# The uncommitted change on 22222222\n\ndeep-review recorded no account of this change'), report.slice(0, 200));
       const parts = ['## What needs you\n', '## Before you merge\n', '## What deep-review would fix\n', '## Findings\n', '## What the review covered\n', '## Refuted at verification\n', '## About this run\n'].map((marker) => report.indexOf(`\n${marker}`));
       assert.ok(parts.every((position, index) => position > 0 && (index === 0 || parts[index - 1]! < position)), JSON.stringify(parts));
-      assert.doesNotMatch(report, /^## (Decisions|Fixes|Changed files|Notes of the run|The run|Statistics|Angles)$/m);
+      assert.doesNotMatch(report, /^## (Decisions|Fixes|Changed files|Notes of the run|The run|Statistics|Searches)$/m);
     });
 
     it('puts an anchor before each finding, and each link of the brief points at one', () => {
