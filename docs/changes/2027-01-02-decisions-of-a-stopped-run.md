@@ -148,7 +148,7 @@ The run can hold answers and fixes that came after that report. The message says
 
 ## Verification
 
-The checks ran on Linux on 2027-01-02. This section names a commit by its subject. The code is in the commit "fix(review): say what can be read of a stopped run".
+The checks ran on Linux on 2027-01-02. This section names a commit by its subject. The first version of the code is in the commit "fix(review): say what can be read of a stopped run", and T3 to T5 give the checks of that version. Later commits changed the words about an earlier report, made a record that a file error makes unreadable count as missing, and added cases to the unit tests. T1 and T2 describe the tests after these commits.
 
 ### T1: The real command on the fake runtime
 
