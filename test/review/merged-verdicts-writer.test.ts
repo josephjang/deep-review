@@ -75,6 +75,17 @@ describe('a finding that is confirmed in part in the task of the writer (R7)', (
     assert.match(task, /^- `unconfirmed`: .*RIPPLE-1/m);
   });
 
+  it('quotes in the short texts the words that the review shows for the findings confirmed in part', () => {
+    const shown = (state: RunState): string => /The review shows the words (.*)$/m.exec(taskOf(state, 'requests'))![1]!;
+    const state = mergedRun('requests');
+    const sentence = (forms: string): string => ` beside the title, and the sentence ${forms} after your text for a part that no verifier examined.`;
+    assert.equal(shown(verdicts('confirmed', 'fact', state)), '"one part not confirmed" beside the title.');
+    assert.equal(shown(verdicts('confirmed', 'unexamined', state)), `"one part not confirmed"${sentence('"deep-review did not examine one part of this finding."')}`);
+    assert.equal(shown(withThirdCandidate(verdicts('confirmed', 'fact', state), 'unexamined')), `"some parts not confirmed"${sentence('"deep-review did not examine one part of this finding."')}`);
+    assert.equal(shown(withThirdCandidate(verdicts('confirmed', 'unexamined', state), 'unexamined')), `"some parts not confirmed"${sentence('"deep-review did not examine some parts of this finding."')}`);
+    assert.equal(shown(withThirdCandidate(verdicts('confirmed', 'unexamined', mergedRun('requests', 'ko')), 'fact')), `"일부 미확인"${sentence('"이 지적 사항의 일부를 검토하지 않았습니다."')}`);
+  });
+
   it('tells the writer what is confirmed of a finding left as is, and asks for no text of it', () => {
     const left = mergedRun('report', 'en', [{ ...originDecisions[1]!, id: 'RIPPLE-1' }, originDecisions[1]!]);
     const task = taskOf(verdicts('fact', 'confirmed', left));

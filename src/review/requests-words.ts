@@ -133,8 +133,9 @@ export interface RequestsWords {
   readonly findingTitle: string;
   readonly findingName: string;
   readonly checked: Readonly<Record<Checked, string>>;
-  readonly partNotConfirmed: string;
-  readonly partNotExamined: string;
+  /** What is open of a finding that is confirmed in part, by how many of its candidates are not confirmed, and by how many no verifier examined. No form for several gives a number, since 2 candidates can leave one fact open (R5 of the unconfirmed part of a merged finding). */
+  readonly partNotConfirmed: Counted;
+  readonly partNotExamined: Counted;
   readonly needs: Readonly<Record<NeedLine, string>>;
   readonly choiceLabel: string;
   readonly requestLabel: string;
@@ -353,8 +354,8 @@ const english: RequestsWords = {
     confirmed: 'confirmed',
     'not-confirmed': 'not confirmed',
   },
-  partNotConfirmed: 'one part not confirmed',
-  partNotExamined: 'deep-review did not examine one part of this finding.',
+  partNotConfirmed: { one: 'one part not confirmed', other: 'some parts not confirmed' },
+  partNotExamined: { one: 'deep-review did not examine one part of this finding.', other: 'deep-review did not examine some parts of this finding.' },
   needs: {
     answer: 'This question waits for an answer.',
     'accept-or-reject': 'This fix goes against a written rule. An engineer accepts it or rejects it.',
@@ -561,8 +562,8 @@ const korean: RequestsWords = {
     confirmed: '확인함',
     'not-confirmed': '미확인',
   },
-  partNotConfirmed: '일부 미확인',
-  partNotExamined: '이 지적 사항의 일부를 검토하지 않았습니다.',
+  partNotConfirmed: same('일부 미확인'),
+  partNotExamined: same('이 지적 사항의 일부를 검토하지 않았습니다.'),
   needs: {
     answer: '미답변 질문입니다.',
     'accept-or-reject': '이 수정은 적힌 규칙과 다릅니다. 엔지니어가 수락하거나 거부합니다.',

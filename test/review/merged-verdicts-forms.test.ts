@@ -158,8 +158,8 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
 
 describe('a finding that is confirmed in part in the form `requests` (R5, R6)', () => {
   const expected = {
-    en: { name: 'Finding 1', checked: 'confirmed in the code', part: 'one part not confirmed', label: '**Not confirmed.**', recorded: 'Recorded during the review: ', noVerifier: 'deep-review did not examine one part of this finding.' },
-    ko: { name: '지적 사항 1', checked: '코드에서 확인함', part: '일부 미확인', label: '**미확인.**', recorded: '리뷰 중에 기록한 내용: ', noVerifier: '이 지적 사항의 일부를 검토하지 않았습니다.' },
+    en: { name: 'Finding 1', checked: 'confirmed in the code', part: 'one part not confirmed', parts: 'some parts not confirmed', label: '**Not confirmed.**', recorded: 'Recorded during the review: ', noVerifier: 'deep-review did not examine one part of this finding.', noVerifierOfSome: 'deep-review did not examine some parts of this finding.' },
+    ko: { name: '지적 사항 1', checked: '코드에서 확인함', part: '일부 미확인', parts: '일부 미확인', label: '**미확인.**', recorded: '리뷰 중에 기록한 내용: ', noVerifier: '이 지적 사항의 일부를 검토하지 않았습니다.', noVerifierOfSome: '이 지적 사항의 일부를 검토하지 않았습니다.' },
   } as const;
   const written = 'Does a caller give an empty file?';
   const answerWith = (unconfirmed: string | null): WriterAnswer => shortAnswer({ findings: [{ ...shortFix, fix: { ...shortFix.fix!, departure: null }, unconfirmed }] });
@@ -189,6 +189,18 @@ describe('a finding that is confirmed in part in the form `requests` (R5, R6)', 
       assert.equal(part('unexamined'), `${recorded(factOf('SWEEP-2'), summaryOf('SWEEP-3'))} ${words.noVerifier}`);
       assert.equal(part('unexamined', answerWith(written)), `${words.label} ${written} ${words.noVerifier}`);
       assert.equal(partOf(verdicts(run(), 'confirmed', 'unexamined')), `${recorded(summaryOf('SWEEP-2'))} ${words.noVerifier}`);
+    });
+
+    it(`says that some parts are open, with no number, when more than one is, in ${language}`, () => {
+      const stateOf = (merged: CandidateVerdict, third: CandidateVerdict): RunState => withThirdCandidate(verdicts(run(), 'confirmed', merged), third);
+      const first = (part: string): string => `**${words.name}** (major, ${words.checked}, ${part})`;
+      assert.equal(commentOf(stateOf('fact', 'fact'))[0], first(words.parts), 'two facts');
+      assert.equal(commentOf(stateOf('unexamined', 'unexamined'))[0], first(words.parts), 'two candidates that no verifier examined');
+      assert.equal(partOf(stateOf('unexamined', 'unexamined')), `${recorded(summaryOf('SWEEP-2'), summaryOf('SWEEP-3'))} ${words.noVerifierOfSome}`);
+      assert.equal(partOf(stateOf('unexamined', 'unexamined'), answerWith(written)), `${words.label} ${written} ${words.noVerifierOfSome}`);
+      // The first line counts each open part, and the sentence only those that no verifier examined.
+      assert.equal(commentOf(stateOf('fact', 'unexamined'))[0], first(words.parts), 'a fact and a candidate that no verifier examined');
+      assert.equal(commentOf(stateOf('fact', 'choice'))[0], first(words.part), 'a choice is no open part');
     });
 
     it(`changes nothing for a mixed finding with only a choice, for one verdict and for a finding that is not merged, in ${language} (R6, R11)`, () => {
