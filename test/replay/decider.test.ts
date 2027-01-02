@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { Checkpoint, evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
+import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import { Ledger, ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
 import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
@@ -13,6 +13,7 @@ import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
+import { writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
@@ -51,23 +52,10 @@ describe('replayDecider', { timeout: 600_000 }, () => {
   /** The recorded run's ledger rows, in order. */
   const recordedRows = (): EventRow[] => box.checkpoint.ledger.events(runId);
 
-  /**
-   * A checkpoint holding the recorded run as `rows` gives it, written row by
-   * row as a ledger of another engine would hold it, beside a copy of the
-   * recorded blobs.
-   */
+  /** A closed checkpoint that holds the recorded run as `rows` gives it, with its blobs. */
   function checkpointOf(rows: readonly EventRow[]): string {
     const root = newDirectory('checkpoint');
-    const ledger = Ledger.open(root);
-    try {
-      ledger.write((tx) => {
-        tx.createRun({ id: runId, createdAt: rows[0]!.recordedAt });
-        for (const { runId: id, kind, version, payload, recordedAt, engine } of rows) tx.insertEvent({ runId: id, kind, version, payload, recordedAt, engine });
-      });
-    } finally {
-      ledger.close();
-    }
-    cpSync(join(box.checkpoint.root, evidenceDirectoryName), join(root, evidenceDirectoryName), { recursive: true });
+    writeRecordedCheckpoint(root, rows, box.checkpoint.root);
     return root;
   }
 

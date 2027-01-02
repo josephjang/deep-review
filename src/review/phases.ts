@@ -860,7 +860,7 @@ function orderedLeads(leads: readonly Lead[]): Lead[] {
 }
 
 /** The findings of a merge-rank answer, its indexes resolved to the ids of the working list it numbered, in the engine's order (`rankedFindings`). */
-function orderedRanking(review: ReviewState, output: MergeRankOutput, input: readonly Resolved[]): RankedFinding[] {
+export function orderedRanking(review: ReviewState, output: MergeRankOutput, input: readonly Resolved[]): RankedFinding[] {
   const findings = output.findings.map((finding): RankedFinding => ({
     id: input[finding.primary]!.candidate.id,
     members: finding.members.map((member) => input[member]!.candidate.id),
