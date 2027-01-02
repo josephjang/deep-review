@@ -65,12 +65,12 @@ A run can stop between the record of the findings and the record of the decision
 A run with a report can start to work again. This occurs when a fix pass continues a read-only review, when an answer pass starts, and when a command opens a fix pass again. The report of the run is then no longer current. The messages of R1 and R2 give the path of that report, and they do not name `status --json`. This is an example with an invented run and path:
 
 ```text
-action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before this step, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
+action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before it worked again, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
 ```
 
 The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were. In an answer pass and in a fix pass that continues a read-only review, `status --json` fails on the missing record too. In a fix pass that a command opened again, `status --json` works and still gives the findings and the decisions, but the messages do not say so. This is a known limit: the engine never deletes a record, so it occurs only in a damaged store. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
 
-The words call it a report before this step, and no more. The answers of a person and the edits of a fixer can be newer than that report.
+The words say that the run wrote the report before it worked again, and no more. The answers of a person and the edits of a fixer can be newer than that report. The words name no step, because an abandoned run has none and the refusals of `report` do not name the step of a blocked run.
 
 ### R5: Each other run keeps its messages byte for byte
 
@@ -144,7 +144,7 @@ The run can still add facts after the decisions, such as the explanation and the
 
 ### RK3: A person takes an earlier report for the present state
 
-The run can hold answers and fixes that came after that report. The message says that the run wrote it before this step. Each message also says that the run is blocked, or that it has no current report.
+The run can hold answers and fixes that came after that report. The message says that the run wrote it before it worked again. Each message also says that the run is blocked, or that it has no current report.
 
 ## Verification
 

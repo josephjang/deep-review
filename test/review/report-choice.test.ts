@@ -222,7 +222,7 @@ describe('readableNowWords (R1 to R4 of the decisions of a stopped run)', () => 
   });
 
   it('names the earlier report by its path alone, with no command', () => {
-    assert.equal(readableNowWords({ kind: 'earlier-report', run, path: '/c/reports/2027-01-02-00000001.md' }), '. Run 00000001 wrote a report before this step, and that report can be read now: /c/reports/2027-01-02-00000001.md');
+    assert.equal(readableNowWords({ kind: 'earlier-report', run, path: '/c/reports/2027-01-02-00000001.md' }), '. Run 00000001 wrote a report before it worked again, and that report can be read now: /c/reports/2027-01-02-00000001.md');
   });
 });
 
