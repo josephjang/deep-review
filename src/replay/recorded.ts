@@ -41,14 +41,15 @@ export const isReplayable = (group: RecordedGroup): group is ReplayableGroup => 
 export const groupKey = (group: Pick<RecordedGroup, 'phase' | 'id'>): string => `${group.phase}:${group.id}`;
 
 /**
- * The launch of `RecordedGroup.launch` among a group's launches, in launch
- * order. It reads the prompts and not the failures the fold holds for the
- * group, since a re-entry of the phase clears those of an answered group
- * too. A first attempt names no refusal, so when every prompt seems to name
- * one, a candidate's own text holds the section, and the first launch is
- * taken.
+ * The launch of `RecordedGroup.launch` among the launches of one unit, in
+ * launch order. The replay of the decider takes the prompt that it
+ * compares in the same way. It reads the prompts and not the failures the
+ * fold holds for the unit, since a re-entry of the phase clears those of
+ * an answered unit too. A first attempt names no refusal, so when every
+ * prompt seems to name one, a candidate's own text holds the section, and
+ * the first launch is taken.
  */
-function replayedLaunch(launches: readonly WorkerLaunch[], answeredBy: string | null, promptOf: (launch: WorkerLaunch) => string): WorkerLaunch | null {
+export function replayedLaunch(launches: readonly WorkerLaunch[], answeredBy: string | null, promptOf: (launch: WorkerLaunch) => string): WorkerLaunch | null {
   const answered = launches.findIndex((launch) => launch.workerId === answeredBy);
   const upToAnswer = answered === -1 ? launches : launches.slice(0, answered + 1);
   return upToAnswer.findLast((launch) => !namesRefusal(promptOf(launch))) ?? upToAnswer[0] ?? null;
