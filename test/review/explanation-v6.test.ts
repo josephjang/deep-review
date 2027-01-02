@@ -264,7 +264,7 @@ describe('the short texts of the writer', () => {
     ['a question with no question', inFinding('SWEEP-1', { ask: null }), 'short-finding SWEEP-1', /is decided ask and its entry of `short\.findings` gives no `ask`/],
     ['a question with a fix', (given) => inFinding('SWEEP-1', { fix: { ...given.findings[0]!.fix!, departure: null, choice: null } })(given), 'short-finding SWEEP-1', /gives `fix`, which only a finding decided fix has/],
     ['no fact not confirmed where one is due', inFinding('RIPPLE-1', { unconfirmed: null }), 'short-finding RIPPLE-1', /does not say why its PLAUSIBLE verdict is not confirmed/],
-    ['a fact not confirmed where none is due', inFinding('SWEEP-1', { unconfirmed: 'Is it?' }), 'short-finding SWEEP-1', /gives `unconfirmed`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has/],
+    ['a fact not confirmed where none is due', inFinding('SWEEP-1', { unconfirmed: 'Is it?' }), 'short-finding SWEEP-1', /gives `unconfirmed`, which only a finding whose PLAUSIBLE verdict records why has/],
     ['no departure of a fix against a rule', rippleFix({ departure: null }), 'short-finding RIPPLE-1', /departs from a written rule, and its entry/],
     ['no choice where one is open', rippleFix({ choice: null }), 'short-finding RIPPLE-1', /has a choice that no decision settled/],
     ['an empty condition', rippleFix({ done: ' ' }), 'short-finding RIPPLE-1', /the condition `done` of RIPPLE-1 is empty/],
@@ -318,15 +318,16 @@ describe('the short texts of the writer', () => {
   });
 
   it('ask a finding that is confirmed in part which part of it is not confirmed (R7 of the unconfirmed part of a merged finding)', () => {
-    const failuresOf = (unconfirmed: string | null): readonly string[] => checkWrittenAnswer(answer(inFinding('RIPPLE-1', { unconfirmed })), {
+    const failuresOf = (unconfirmed: string | null, id = 'RIPPLE-1'): readonly string[] => checkWrittenAnswer(answer(inFinding(id, { unconfirmed })), {
       ...{ ids: ['RIPPLE-1', 'SWEEP-1'], lineCount: () => 12, left: ['SWEEP-2'], unconfirmed: 1 },
       report: { major: ['RIPPLE-1'], asks: ['SWEEP-1'], refuted: [] },
       core: { commits: null, files: ['src/a.ts'], candidates: [], held: [{ condition: 'public-interface', what: null, files: [] }], judge: 'assessor' },
       decided: new Map([['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: 'in-part' }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: null }]]),
       short: { accepted: ['SWEEP-2'], openChoices: new Set(['RIPPLE-1']), unconfirmed: 1, removed: new Set() },
-    }).short!.findings.get('RIPPLE-1')!.failures;
+    }).short!.findings.get(id)!.failures;
     assert.deepEqual(failuresOf(null), ['the entry of RIPPLE-1 in `short.findings` does not say in `unconfirmed` which part of it is not confirmed']);
     assert.deepEqual(failuresOf('Does an import job give an empty file to `parse()`?'), []);
+    assert.deepEqual(failuresOf('Is it?', 'SWEEP-1'), ['the entry of SWEEP-1 in `short.findings` gives `unconfirmed`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has']);
   });
 
   it('need no entry for a finding, and no item for a condition, that the same answer cannot explain from the code', () => {

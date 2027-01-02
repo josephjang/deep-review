@@ -170,7 +170,10 @@ describe('the checks of the writer\'s answer of version 4', () => {
       explained.unconfirmed = 'It stays PLAUSIBLE, not CONFIRMED, since no test reaches the empty input.';
     });
     assert.deepEqual(failing(said, input(plausible)), {}, 'a verdict word in unconfirmed passes');
-    assert.deepEqual(failing(said), { 'finding RIPPLE-1': ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has'] });
+    assert.deepEqual(failing(said), { 'finding RIPPLE-1': ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why has'] });
+    // The task of the next writer asks a finding confirmed in part for this text too, so the rule names it only in a run that has one (R11 of the unconfirmed part of a merged finding).
+    const inPart: Record<string, DecisionFacts> = { 'SWEEP-1': { ...askFacts, unconfirmed: 'in-part' } };
+    assert.deepEqual(failing(said, input(inPart))['finding RIPPLE-1'], ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has']);
   });
 
   it('holds every new text of a finding to no verdict of the review and to being said', () => {

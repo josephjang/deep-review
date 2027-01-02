@@ -892,6 +892,18 @@ function decisionTextFailures(id: string, fix: WriterFix | null, ask: WriterAsk 
 type FindingEntryV4 = WriterOutputV4['findings'][number];
 
 /**
+ * The findings that have an `unconfirmed`, as the failure of a text that is
+ * not due names them. A finding that is confirmed in part is one of them
+ * only in a run that has such a finding to explain, so the failures of each
+ * other run keep their words (R11 of the unconfirmed part of a merged
+ * finding).
+ */
+function unconfirmedHolders(decided: ReadonlyMap<string, DecisionFacts>): string {
+  const inPart = [...decided.values()].some((facts) => facts.unconfirmed === 'in-part');
+  return `a finding whose PLAUSIBLE verdict records why${inPart ? ', or a finding that is CONFIRMED in part,' : ''}`;
+}
+
+/**
  * The explanation of one finding of an answer of version 4 checked: what
  * version 3 holds it to, `major` as there; one sentence of what
  * deep-review would do; the text of its decision against the decision;
@@ -904,7 +916,7 @@ type FindingEntryV4 = WriterOutputV4['findings'][number];
  * writer's words). Every text it posts, `unconfirmed` and the reason of an
  * unexplained finding too, is held to no escaped line break.
  */
-function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCount: AnswerCheckInput['lineCount'], major: boolean, facts: DecisionFacts): CheckedPart<FindingExplanationV4> {
+function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCount: AnswerCheckInput['lineCount'], major: boolean, facts: DecisionFacts, holders: string): CheckedPart<FindingExplanationV4> {
   const entry = singleEntry(id, entries);
   if ('settled' in entry) {
     const { settled } = entry;
@@ -932,7 +944,7 @@ function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCoun
     ...decisionTextFailures(id, fix, ask, facts),
     ...(facts.unconfirmed !== null && (unconfirmed === null || blank(unconfirmed)) ? [facts.unconfirmed === 'in-part' ? `${id} is CONFIRMED in part, and the explanation does not say in \`unconfirmed\` which part is not confirmed and why` : `${id} has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why`] : []),
     ...(facts.unconfirmed === null && unconfirmed !== null && blank(unconfirmed) ? [`${id} gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed`] : []),
-    ...(facts.unconfirmed === null && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`] : []),
+    ...(facts.unconfirmed === null && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only ${holders} has`] : []),
     ...verdictFailures(`the explanation of ${id}`, [title, problem, action, postedDiagram ?? '', postedChecked ?? '', ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...escapedBreakFailures(`the explanation of ${id}`, [title, problem, action, postedChecked ?? '', unconfirmed ?? '', ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...diagramFailuresOf(`the diagram of ${id}`, postedDiagram),
@@ -1041,7 +1053,7 @@ function dueFailures(due: boolean, text: string | null, missing: string, extra: 
  * the verdict, the decision and the open choices need them; and the
  * numbers of the options as the decision records them.
  */
-function checkShortFinding(id: string, entries: readonly ShortFinding[], facts: DecisionFacts, openChoice: boolean): CheckedPart<ShortFinding> {
+function checkShortFinding(id: string, entries: readonly ShortFinding[], facts: DecisionFacts, openChoice: boolean, holders: string): CheckedPart<ShortFinding> {
   if (entries.length === 0) return { value: null, failures: [`\`short.findings\` has no entry for ${id}`] };
   if (entries.length > 1) return { value: null, failures: [`\`short.findings\` has ${String(entries.length)} entries for ${id}, and a finding has one`] };
   const entry = entries[0]!;
@@ -1052,7 +1064,7 @@ function checkShortFinding(id: string, entries: readonly ShortFinding[], facts: 
     failures: [
       ...(decided.due === null ? [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives no \`${decided.dueName}\``] : []),
       ...(decided.other === null ? [] : [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives \`${decided.otherName}\`, which only a finding decided ${decided.otherName} has`]),
-      ...dueFailures(facts.unconfirmed !== null, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.unconfirmed === 'in-part' ? 'in \`unconfirmed\` which part of it is not confirmed' : 'why its PLAUSIBLE verdict is not confirmed, which its verifier recorded'}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`),
+      ...dueFailures(facts.unconfirmed !== null, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.unconfirmed === 'in-part' ? 'in \`unconfirmed\` which part of it is not confirmed' : 'why its PLAUSIBLE verdict is not confirmed, which its verifier recorded'}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only ${holders} has`),
       ...(facts.decision !== 'fix' || fix === null ? [] : [
         ...dueFailures(facts.departs, fix.departure, `${id} departs from a written rule, and its entry of \`short.findings\` does not say the rule, the fact against it and what the fix does`, `${id} departs from no written rule, and its entry of \`short.findings\` gives a \`departure\``),
         ...dueFailures(openChoice, fix.choice, `${id} has a choice that no decision settled, and its entry of \`short.findings\` does not give it`, `${id} has no choice that the decision left open, and its entry of \`short.findings\` gives a \`choice\``),
@@ -1090,7 +1102,7 @@ function checkShort(output: WriterOutputV6, input: WrittenAnswerCheckInput, held
       change: { value: change, failures: [...shortTextFailures(shortTexts.change(change)), ...idsIn(change, input.core.candidates).map((id) => `\`short.change\` names ${id}, an id of this review; it is about the change as submitted, and names no finding or candidate`)] },
       look: { value: look, failures: checkShortLook(look, output.conditions, input, held.removed) },
       risk: { value: risk, failures: [...(risk.length === held.unconfirmed ? [] : [`\`short.risk\` has ${String(risk.length)} sentences, and the assessor did not confirm ${counted(held.unconfirmed, 'fact', 'facts')}; give one sentence for each, in their order, and no other`]), ...shortTextFailures(shortTexts.risk(risk))] },
-      findings: new Map(input.ids.map((id) => [id, unexplained.has(id) ? null : checkShortFinding(id, findings.filter((entry) => entry.id === id), factsOf(id), held.openChoices.has(id))])),
+      findings: new Map(input.ids.map((id) => [id, unexplained.has(id) ? null : checkShortFinding(id, findings.filter((entry) => entry.id === id), factsOf(id), held.openChoices.has(id), unconfirmedHolders(input.decided))])),
       accepted: new Map(held.accepted.map((id) => [id, checkShortAccepted(id, accepted, acceptedStrays)])),
     },
     strays: [...findings.map((entry) => entry.id).filter((id) => !input.ids.includes(id)), ...(held.accepted.length === 0 ? notAccepted : [])],
@@ -1134,7 +1146,7 @@ export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5 | Wri
     conditions: { value: conditions, failures: [...checkConditions(conditions, input.core.held, input.core.judge), ...conditions.flatMap((entry) => escapedBreakFailures(`the entry for ${entry.condition}`, [entry.explanation ?? '', entry.unexplained ?? '']))] },
     conclusion: { value: output.summary, failures: checkText('the summary', output.summary) },
     areas: { value: areas, failures: [...checkAreas(areas, input.ids, major), ...areas.flatMap((area, index) => escapedBreakFailures(`area ${String(index + 1)}`, [area.title, area.intro]))] },
-    findings: new Map(input.ids.map((id) => [id, checkFindingV4(id, entries.get(id)!, input.lineCount, major.includes(id), facts(id))])),
+    findings: new Map(input.ids.map((id) => [id, checkFindingV4(id, entries.get(id)!, input.lineCount, major.includes(id), facts(id), unconfirmedHolders(input.decided))])),
     left: { value: output.left, failures: checkLeft(output.left, input.left, input.ids) },
     refuted: { value: refuted, failures: [...checkRefuted(refuted, refutedIds), ...refuted.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output.notExamined, failures: checkText('what the review did not examine', output.notExamined) },
