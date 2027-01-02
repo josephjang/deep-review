@@ -2,7 +2,8 @@
  * Where a replay runs, where it writes and where it reads the frozen files
  * of the run, checked before any worker is paid for. The replays of
  * merge-rank, the decider, the writer, the assessor and the valuer take
- * their tree and their output directory from here.
+ * their tree and their output directory from here, and the first two also
+ * the frozen files.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -37,15 +38,16 @@ export function replayPlaces(state: RunState, options: { readonly tree: string; 
   return { tree, output };
 }
 
-/** The frozen files of the recorded checkpoint at `root`, which holds the run `runId`, as the replays of merge-rank and the decider read them. A checkpoint without the directory of these files is refused. */
-export function recordedEvidence(root: string, runId: string): EvidenceStore {
+/**
+ * The frozen files of the recorded checkpoint at `root`, for a replay of
+ * the run `runId` that writes to `output`. A replay only reads that
+ * checkpoint, so both cases in which it would write there are refused: a
+ * checkpoint without the directory of these files, which the store makes
+ * when there is none, and an output directory inside the checkpoint.
+ */
+export function recordedEvidence(root: string, runId: string, output: string): EvidenceStore {
   const frozen = join(root, evidenceDirectoryName);
-  // The store makes its directory when there is none, and a replay makes nothing in the recorded checkpoint.
   if (!existsSync(frozen)) throw new ReplayRefusedError(`${root} holds no directory ${evidenceDirectoryName}, so the files that run ${runId} froze cannot be read; give the whole checkpoint directory of the run, not its ledger alone`);
+  if (isInside(root, resolve(output))) throw new ReplayRefusedError(`The output directory ${resolve(output)} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
   return new EvidenceStore(frozen);
-}
-
-/** Refuse an output directory inside the recorded checkpoint at `root`, which a replay only reads, as the replays of merge-rank and the decider do. */
-export function refuseInsideCheckpoint(root: string, output: string): void {
-  if (isInside(root, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
 }

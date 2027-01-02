@@ -60,7 +60,7 @@ import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDe
 import { ReplayRefusedError } from './errors.ts';
 import { atDecisions, foldPrefix, foldThroughDecisions } from './fold-prefix.ts';
 import { snapshotLedger } from './ledger-copy.ts';
-import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places.ts';
+import { recordedEvidence, replayPlaces } from './places.ts';
 import { replayedLaunch } from './recorded.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -468,9 +468,9 @@ export interface DeciderReplayOutcome {
 /**
  * Replay the decider of a recorded run. In order: read the run up to its
  * decision and refuse one that never reached it; refuse a checkpoint
- * without the files that the run froze; refuse a tree that is not the
- * reviewed commit, unchanged, and an output directory that is inside it,
- * holds anything, or is inside the recorded checkpoint, which is only read;
+ * without the files that the run froze, and an output directory inside the
+ * checkpoint, which is only read; refuse a tree that is not the reviewed
+ * commit, unchanged, and an output directory inside it or holding anything;
  * build the first attempt's prompt with the roles given; then, unless only
  * printing the task, launch up to `maxReplayAttempts` deciders, the second
  * told what the check refused the first for, and from an accepted answer
@@ -486,10 +486,9 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const recorded = readRecordedRun(root, options.run);
   const state = foldBeforeDecisions(recorded);
   const scope = state.scope!;
-  const evidence = recordedEvidence(root, state.id);
+  const evidence = recordedEvidence(root, state.id, options.output);
 
   const { tree, output } = replayPlaces(state, options, 'where the decider would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
-  refuseInsideCheckpoint(root, output);
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
