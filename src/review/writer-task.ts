@@ -19,7 +19,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
 import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
 import { shortAsks } from './short-asks.ts';
-import { confirmedInPart, findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, withoutKind, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
+import { confirmedInPart, findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
 import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
 
@@ -136,12 +136,12 @@ function candidateLines(candidate: CandidateState, primary: boolean, clean: (tex
 }
 
 /** What the verdicts of the candidates of a finding that is confirmed in part establish, as one line of its data (R7 of the unconfirmed part of a merged finding): each candidate by its id, under what the writer may state of it. */
-function partLine({ confirmed, unconfirmed, choices }: MixedVerdicts): string {
+function partLine({ confirmed, unconfirmed, choices, choicesByAngle }: MixedVerdicts): string {
   const named = (label: string, candidates: readonly Resolved[]): string[] => (candidates.length === 0 ? [] : [`${label}: ${idList(candidates.map(({ candidate }) => candidate.id))}`]);
   return `    what its candidates establish: ${[
     ...named('confirmed', confirmed),
-    ...named('the problem is there, and a choice remains', choices.filter((resolved) => !withoutKind(resolved))),
-    ...named('PLAUSIBLE, and its evidence says why', choices.filter(withoutKind)),
+    ...named('the problem is there, and a choice remains', choices),
+    ...named('PLAUSIBLE, and its evidence says why', choicesByAngle),
     ...named('not confirmed', unconfirmed),
   ].join('; ')}`;
 }

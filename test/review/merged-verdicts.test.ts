@@ -55,20 +55,21 @@ describe('the candidates of a finding by what their verdicts establish (PD1, PD2
     for (const [primary, merged, expected] of cases) {
       const entry = entryOf(verdicts(primary, merged));
       const mixed = mixedVerdicts(entry);
-      assert.deepEqual(mixed === null ? null : { confirmed: ids(mixed.confirmed), unconfirmed: ids(mixed.unconfirmed), choices: ids(mixed.choices) }, expected, `${primary}, ${merged}`);
+      assert.deepEqual(mixed === null ? null : { confirmed: ids(mixed.confirmed), unconfirmed: ids(mixed.unconfirmed), choices: ids(mixed.choices), choicesByAngle: ids(mixed.choicesByAngle) }, expected === null ? null : { ...expected, choicesByAngle: [] }, `${primary}, ${merged}`);
       assert.equal(confirmedInPart(entry) !== null, expected !== null && expected.unconfirmed.length > 0, `${primary}, ${merged}`);
     }
     assert.equal(mixedVerdicts(entryOf(withNothingMerged(verdicts('confirmed', 'fact')))), null, 'a finding that is not merged');
   });
 
-  it('reads a verdict with no kind by the class of its angle, and no other verdict', () => {
-    const places = (merged: CandidateVerdict, angle: Angle): { readonly unconfirmed: string[]; readonly choices: string[] } => {
+  it('reads a verdict with no kind by the class of its angle, apart from the recorded choices, and no other verdict', () => {
+    const places = (merged: CandidateVerdict, angle: Angle): { readonly unconfirmed: string[]; readonly choices: string[]; readonly choicesByAngle: string[] } => {
       const mixed = mixedVerdicts(entryOf(withAngle(verdicts('confirmed', merged), 'SWEEP-2', angle)))!;
-      return { unconfirmed: ids(mixed.unconfirmed), choices: ids(mixed.choices) };
+      return { unconfirmed: ids(mixed.unconfirmed), choices: ids(mixed.choices), choicesByAngle: ids(mixed.choicesByAngle) };
     };
-    const [asFact, asChoice] = [{ unconfirmed: ['SWEEP-2'], choices: [] }, { unconfirmed: [], choices: ['SWEEP-2'] }];
+    const none = { unconfirmed: [], choices: [], choicesByAngle: [] };
+    const [asFact, asChoice, asChoiceByAngle] = [{ ...none, unconfirmed: ['SWEEP-2'] }, { ...none, choices: ['SWEEP-2'] }, { ...none, choicesByAngle: ['SWEEP-2'] }];
     for (const angle of angles) {
-      assert.deepEqual(places('no-kind', angle), ['DESIGN', 'DUPLICATION', 'ALTITUDE'].includes(angle) ? asChoice : asFact, `${angle}, no kind`);
+      assert.deepEqual(places('no-kind', angle), ['DESIGN', 'DUPLICATION', 'ALTITUDE'].includes(angle) ? asChoiceByAngle : asFact, `${angle}, no kind`);
       assert.deepEqual(places('fact', angle), asFact, `${angle}, the kind fact`);
       assert.deepEqual(places('choice', angle), asChoice, `${angle}, the kind choice`);
       assert.deepEqual(places('unexamined', angle), asFact, `${angle}, no verifier`);

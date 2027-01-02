@@ -152,13 +152,17 @@ export interface ReportFinding {
  * The candidates of a mixed finding, by what the verdict of each
  * establishes, each group in the order of the finding (the terms and PD1
  * of the unconfirmed part of a merged finding). `unconfirmed` holds those
- * that leave an unconfirmed fact, and `choices` those whose problem is
- * there and leaves a choice (`leavesChoice`).
+ * that leave an unconfirmed fact, and `choices` those whose verifier
+ * recorded that the problem is there and leaves a choice.
+ * `choicesByAngle` holds those whose verdict records no kind and whose
+ * angle alone says that a choice remains (PD13): they give no mark, and no
+ * text may say of them that the problem is there, since no record does.
  */
 export interface MixedVerdicts {
   readonly confirmed: readonly Resolved[];
   readonly unconfirmed: readonly Resolved[];
   readonly choices: readonly Resolved[];
+  readonly choicesByAngle: readonly Resolved[];
 }
 
 /**
@@ -181,10 +185,12 @@ export function mixedVerdicts({ candidates }: Pick<ReportFinding, 'candidates'>)
   const confirmed = candidates.filter(({ resolution }) => resolution.verdict === 'CONFIRMED');
   if (confirmed.length === 0 || confirmed.length === candidates.length) return null;
   const others = candidates.filter(({ resolution }) => resolution.verdict !== 'CONFIRMED');
+  const leaving = others.filter(leavesChoice);
   return {
     confirmed,
     unconfirmed: others.filter((resolved) => !leavesChoice(resolved)),
-    choices: others.filter(leavesChoice),
+    choices: leaving.filter((resolved) => !withoutKind(resolved)),
+    choicesByAngle: leaving.filter(withoutKind),
   };
 }
 
