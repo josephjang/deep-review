@@ -189,7 +189,7 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.match(readFileSync(join(output, promptFileName(1)), 'utf8'), /^One more sentence of the rubric\.$/m);
   });
 
-  it('refuses a run it cannot replay, an effort the runtime does not have, a tree that differs and an output directory inside it, before it writes anything', async () => {
+  it('refuses a run it cannot replay, an effort the runtime does not have, a tree that differs and an output directory inside it or inside the recorded checkpoint, before it writes anything', async () => {
     const refuses = async (change: Partial<MergeRankReplayOptions>, message: RegExp): Promise<void> => {
       const output = newDirectory('refusal');
       await assert.rejects(replay({}, { output, ...change }), (error: unknown) => error instanceof ReplayRefusedError && message.test(error.message), message.source);
@@ -202,6 +202,11 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     await refuses({ tree: resolve(import.meta.dirname) }, /is not the tree run/);
     await assert.rejects(replay({}, { output: join(box.repo, 'out') }), (error: unknown) => error instanceof ReplayRefusedError && /^The output directory .* is inside the tree /.test(error.message));
     assert.ok(!existsSync(join(box.repo, 'out')));
+    const recorded = directoryContents(recordedRoot);
+    const inside = join(recordedRoot, 'replays', 'out');
+    await assert.rejects(replay({ 'merge-rank': { output: replayedAnswer } }, { output: inside }), (error: unknown) => error instanceof ReplayRefusedError && error.message.startsWith(`The output directory ${inside} is inside the recorded checkpoint ${recordedRoot}, `));
+    assert.ok(!existsSync(join(recordedRoot, 'replays')));
+    assert.deepEqual(directoryContents(recordedRoot), recorded);
   });
 
   it('reads the run up to its ranking, so an event after it that this engine cannot read does not matter', () => {

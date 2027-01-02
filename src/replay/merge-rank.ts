@@ -23,6 +23,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
+import { isInside } from '../paths.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
@@ -148,11 +149,12 @@ export interface MergeRankReplayOutcome {
  * Replay the merge-rank of a recorded run. In order: read the run up to its
  * ranking and refuse one that `foldBeforeRanking` refuses; refuse a tree
  * that is not the reviewed commit, unchanged, and an output directory
- * inside it or holding anything; build the prompt with the roles given;
- * then, unless only printing the task, launch up to `maxReplayAttempts`
- * workers, and from an accepted answer write the ranking and the
- * comparison. The facts are written in each case: with no accepted answer
- * they hold those of the recorded ranking alone.
+ * inside it, holding anything, or inside the recorded checkpoint, which is
+ * only read; build the prompt with the roles given; then, unless only
+ * printing the task, launch up to `maxReplayAttempts` workers, and from an
+ * accepted answer write the ranking and the comparison. The facts are
+ * written in each case: with no accepted answer they hold those of the
+ * recorded ranking alone.
  */
 export async function replayMergeRank(options: MergeRankReplayOptions): Promise<MergeRankReplayOutcome> {
   const { log } = options;
@@ -163,6 +165,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
 
   const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
+  if (isInside(root, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
