@@ -9,7 +9,7 @@ import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/relat
 import { relatedGapFacts } from '../../src/related/gaps.ts';
 import { relatedReportSection } from '../../src/related/report.ts';
 import { namedCauses, relatedPermissions, resolvedCauses, visibilities } from '../../src/review/vocabulary.ts';
-import { relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV10, briefJsonV11, briefJsonV12, gapKinds, gapKindsV1, gapKindsV2, notReadCausesV11, relatedPermissionsV11, visibilitiesV11, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
+import { briefJson, relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV10, briefJsonV11, briefJsonV12, gapKinds, gapKindsV1, gapKindsV2, notReadCausesV11, relatedPermissionsV11, visibilitiesV11, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
 import { asV11, jsonOf } from '../helpers/brief-json.ts';
 import { answeredRun, checkedRun, onBranch } from '../helpers/base-checks-history.ts';
 import { answer, answerableDecisions, assessedReported, assessment, assessorFails, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
@@ -187,6 +187,17 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
   it('gives each fix the kinds of its validations and its patches, and a run that only reviewed what it would fix', () => {
     assert.deepEqual(jsonOf(decidedFixRun().fold(), local).fixes, [{ finding: 1, severity: 'major', plausible: false, againstRule: true, subject: 'fix: Guard the null', kinds: [], patches: [1] }]);
     assert.deepEqual(jsonOf(runs()[0]![1], local).fixes.map((fix) => [fix.finding, fix.patches]), [[1, []]]);
+  });
+
+  it('gives no field of a finding or of a fix that the version does not name, so a field the brief gains for a display does not reach it', () => {
+    for (const state of [runs()[0]![1], decidedFixRun().fold()]) {
+      const brief = briefOf(state);
+      const wider = { ...brief, findings: brief.findings.map((finding) => ({ ...finding, shown: 'a mark' })), fixes: brief.fixes.map((fix) => ({ ...fix, shown: 'a mark' })) };
+      const json = briefJson(wider, local, [], { ...state.review!, related: null });
+      assert.deepEqual(Object.keys(json.findings[0]!), ['number', 'id', 'merged', 'severity', 'verdict', 'status', 'summary', 'origin', 'demand', 'reviewValue']);
+      assert.deepEqual(Object.keys(json.fixes[0]!), ['finding', 'severity', 'plausible', 'againstRule', 'subject', 'kinds', 'patches']);
+      assert.deepEqual(json, jsonOf(state, local));
+    }
   });
 
   it('holds each document the run left out of date, with its facts and who reported each, and its reasons, and an item for it', () => {
