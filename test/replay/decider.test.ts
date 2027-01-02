@@ -341,6 +341,8 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     const other = await run({ runtime: 'codex', executableArgs: [fakeCodex], effort: 'medium' });
     assert.deepEqual([other.effort, other.settingsFrom, other.named], ['medium', 'policy', ['effort']]);
     assert.notEqual(other.model, recorded.model, 'the model is the one of the policy for that runtime');
+    assert.ok(other.log.endsWith(` on codex ${other.model} at effort medium (the effort as the flags give it), with the other settings as the roles' policy has it, since the run recorded no decider launch on this runtime`), other.log);
+    assert.equal(other.roleNote, 'The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with the effort that the flags named and the other settings of the roles\' policy, since the run recorded no decider launch on this runtime.');
   });
 
   it('refuses an effort that the runtime does not have, before it writes anything', async () => {
