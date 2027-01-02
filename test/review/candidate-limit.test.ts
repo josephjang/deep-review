@@ -13,7 +13,7 @@ import { atLimit, everySearch, fiveSearches, withCandidates, withNoOtherGap } fr
 import { inKorean } from '../helpers/minor-form.ts';
 import { dryRunOf, machine, renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
 import { partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
-import { approvingPullRequest, assessorAnswers, decisions, found, reported, reportInput, statistics, verified } from '../helpers/review-history.ts';
+import { approvingPullRequest, found, leftAlone, lowRisk, reported, reportInput, statistics, verified } from '../helpers/review-history.ts';
 import { statsText } from '../helpers/stats.ts';
 
 // A search at its limit (docs/changes/2027-01-03-search-at-its-limit.md): one entry of what the run did not examine names each search that returned as many candidates as the limit.
@@ -190,8 +190,7 @@ describe('the posted review in the form `report` (R4)', () => {
 });
 
 describe('the approval (PD2)', () => {
-  const leftAlone = decisions.map((decision) => ({ ...decision, decision: 'leave', fix: null, ask: null, leave: { reason: 'intended', supersededBy: null } }));
-  const approving = (counts: Partial<Record<Search, number>>): RunState => withCandidates(approvingPullRequest('clean', assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] }), leftAlone), counts).fold();
+  const approving = (counts: Partial<Record<Search, number>>): RunState => withCandidates(approvingPullRequest('clean', lowRisk, leftAlone), counts).fold();
   const outcomeOf = (state: RunState): ApprovalOutcome => approvalOf({ reviewed: state, run: state, policy: { policy: 'clean', layer: 'repository' }, author: 'octo-author', readAccount: () => 'acme-review-bot' });
 
   it('has the same outcome and conditions with a search at the limit', () => {
