@@ -78,9 +78,9 @@ export function heldOf(fix: FixState, round: 1 | 2, worktree: string, caseInsens
   };
 }
 
-/** The events folded onto the run as the ledger would fold them after its last event. */
-export function foldedWith(state: RunState, events: readonly NewEvent[]): RunState {
-  return events.reduce((current, event, index) => applyEvent(current, { sequence: state.lastSequence + index + 1, runId: state.id, kind: event.kind, version: event.version, payload: event.payload, recordedAt: new Date().toISOString(), engine: 'claims' }), state);
+/** The events folded onto the run as the ledger would fold them after its last event. They are folded in memory, with `engine` as their writer, and no ledger is written. */
+export function foldedWith(state: RunState, events: readonly NewEvent[], engine = 'claims'): RunState {
+  return events.reduce((current, event, index) => applyEvent(current, { sequence: state.lastSequence + index + 1, runId: state.id, kind: event.kind, version: event.version, payload: event.payload, recordedAt: new Date().toISOString(), engine }), state);
 }
 
 /**

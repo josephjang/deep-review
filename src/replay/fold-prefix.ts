@@ -1,4 +1,3 @@
-import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { InvalidHistoryError, UnknownEventError } from '../checkpoint/errors.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import type { RecordedRun } from './decider.ts';
@@ -23,11 +22,6 @@ export const atDecisions = 'before or at its decisions';
 export function foldThroughDecisions(run: RecordedRun): RunState | null {
   const at = run.events.findIndex((event) => event.kind === 'decisions.recorded');
   return at === -1 ? null : foldPrefix(run, run.events.slice(0, at + 1), atDecisions);
-}
-
-/** `state` with new events after it, in memory and through the fold's own rules, as the run would record them. No ledger is written. */
-export function withEvents(state: RunState, events: readonly NewEvent[], engine: string): RunState {
-  return events.reduce((folded, event) => applyEvent(folded, { ...event, sequence: folded.lastSequence + 1, runId: folded.id, recordedAt: new Date().toISOString(), engine }), state);
 }
 
 /** A run folded as far as this engine can read it. */

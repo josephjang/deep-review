@@ -38,6 +38,7 @@ import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefOf } from '../review/brief.ts';
+import { foldedWith } from '../review/claim-events.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
@@ -58,7 +59,7 @@ import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type Att
 import { comparedOrReason, sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
 import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDecisionComparison, type DecisionComparison, type DecisionFacts, type ReadFinding } from './decision-facts.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { atDecisions, foldPrefix, foldThroughDecisions, withEvents } from './fold-prefix.ts';
+import { atDecisions, foldPrefix, foldThroughDecisions } from './fold-prefix.ts';
 import { snapshotLedger } from './ledger-copy.ts';
 import { recordedEvidence, replayPlaces } from './places.ts';
 import { replayedLaunch } from './recorded.ts';
@@ -163,7 +164,7 @@ function decisionsOf(answer: unknown, findings: readonly ReportFinding[], carrie
 /** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding): version 4, with the match of each, in a run that carried earlier judgments (R23 of what a review asks), else version 3. */
 export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[], engine: string): RunState {
   const version = decisionsVersionOf({ carried: state.review?.carried ?? null });
-  return withEvents(state, [{ kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines } }], engine);
+  return foldedWith(state, [{ kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines } }], engine);
 }
 
 /** A choice a candidate's verifier left to the author. */

@@ -25,6 +25,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
+import { foldedWith } from '../review/claim-events.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { matchRepositoryPath, normalizeFileName, worktreeLookup } from '../review/locations.ts';
 import { capitalized, counted, idList, inlineText } from '../review/markdown.ts';
@@ -39,7 +40,7 @@ import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type Att
 import { comparedOrReason, recordOf, sameAsRecorded, sameAsRecordedLine, type NotCompared, type SameAsRecorded } from './comparison.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { foldOnward, foldPrefix, withEvents } from './fold-prefix.ts';
+import { foldOnward, foldPrefix } from './fold-prefix.ts';
 import { recordedEvidence, replayPlaces } from './places.ts';
 import { withRoleText } from './prompt.ts';
 import { makeFoldedReplayTrees } from './related.ts';
@@ -402,7 +403,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     outputSchema: unitOutputSchema(unit, review),
     promptOf: () => prompt,
     // The run with the new candidates in place of the recorded ones, as the phase would record them. This answer freezes no file, so nothing is written to the recorded store.
-    check: (_answer, receipt) => withEvents(state, contributionOf(unit, receipt, readerContext(state, tree, evidence, log)), options.engine),
+    check: (_answer, receipt) => foldedWith(state, contributionOf(unit, receipt, readerContext(state, tree, evidence, log)), options.engine),
     write,
   });
   const attempts = launched.map(attemptRecord);

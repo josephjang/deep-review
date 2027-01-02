@@ -12,6 +12,7 @@ import type { Spend, WorkerLaunch, WorktreeCheckV9 } from '../checkpoint/events.
 import type { RunState } from '../checkpoint/fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { noCheckSettings } from '../review/checks/discover.ts';
+import { foldedWith } from '../review/claim-events.ts';
 import { driftList } from '../review/controller.ts';
 import { drifted, findDrift, phaseCheck, worktreeChecked } from '../review/drift.ts';
 import { structuralCheckPrefix } from '../review/errors.ts';
@@ -28,7 +29,6 @@ import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import type { WorkerReceipt } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { attemptLine, attemptRecord, launchReplayWorker, type AttemptRecord, type Checked, type LaunchOptions } from './attempts.ts';
-import { withEvents } from './fold-prefix.ts';
 import { recordedEvidence } from './places.ts';
 import { replayCheckpointDirectoryName, treeDifferences } from './run.ts';
 import type { ReplaySettings } from './settings.ts';
@@ -132,7 +132,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
     const run = replay.createRun({ worktree: tree });
     let state: RunState = input.state;
     const record = (...events: NewEvent[]): void => {
-      state = withEvents(state, events, options.engine);
+      state = foldedWith(state, events, options.engine);
     };
     const recordTreeCheck = (payload: WorktreeCheckV9): void => {
       record({ kind: 'worktree.checked', version: writtenVersion('worktree.checked', [payload.phase], { moment: payload.moment }), payload });
