@@ -45,7 +45,7 @@ import { singleUnitKey } from '../review/vocabulary.ts';
 import { assembleRoles } from '../roles/assemble.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
-import { maxReplayAttempts, promptFileName, runAttempts, type Checked } from './attempts.ts';
+import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord } from './attempts.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
@@ -248,19 +248,6 @@ function recordedDeciderLaunch(state: RunState): WorkerLaunch | null {
   return launches.at(-1) ?? null;
 }
 
-/** One decider launch of the replay: its worker, what became of its answer, and what it spent. */
-export interface DeciderAttempt {
-  readonly attempt: number;
-  readonly workerId: string;
-  readonly outcome: Checked<unknown>['kind'];
-  /** What the check refused the answer for, or why the worker gave none; null for an accepted answer. */
-  readonly reason: string | null;
-  /** The wall time of the worker's process, in seconds. */
-  readonly seconds: number;
-  /** What the worker cost, or null on a runtime that reports none. */
-  readonly costUsd: number | null;
-}
-
 export interface DeciderReplayOptions {
   /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
   readonly checkpoint: string;
@@ -294,7 +281,7 @@ export interface DeciderReplayOptions {
 export interface DeciderReplayOutcome {
   readonly runId: string;
   /** The launches in order; none when the task was only printed. */
-  readonly attempts: readonly DeciderAttempt[];
+  readonly attempts: readonly AttemptRecord[];
   /** The accepted decisions in the ranking's order, each with its origin, or null when no answer was accepted or nothing was launched. */
   readonly decisions: readonly FoldedDecision[] | null;
   /** The path of the review written, or null when none was: no answer was accepted, nothing was launched, or the run reviewed no pull request. */
@@ -377,7 +364,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     check: (answer) => decisionsOf(answer, findings, state.review!.carried ?? []),
     write,
   });
-  const attempts = launched.map(({ attempt, workerId, checked, spend }): DeciderAttempt => ({ attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds: spend.seconds, costUsd: spend.costUsd }));
+  const attempts = launched.map(attemptRecord);
 
   const launch = {
     run: state.id,

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
-import { answerFileName, launchReplayWorker, runAttempts, type Attempts, type AttemptsInput } from '../../src/replay/attempts.ts';
+import { answerFileName, attemptRecord, launchReplayWorker, runAttempts, type Attempts, type AttemptsInput } from '../../src/replay/attempts.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
@@ -74,6 +74,16 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
     assert.deepEqual([spend.workers, spend.costUsd], [2, 0.75]);
     assert.deepEqual(JSON.parse(readFileSync(join(output, answerFileName(1)), 'utf8')), { answer: 'refuse' });
     assert.ok(toolsOf(seen()).split(',').includes('Bash'), toolsOf(seen()));
+  });
+
+  it('records each attempt with its outcome, what it spent, and a reason only when its answer was not accepted', async () => {
+    const { attempts } = await attemptsOf({ decider: [{ exit: 1 }, { output: { answer: 'ok' }, costUsd: 0.25 }] });
+    const [failed, accepted] = attempts.map(attemptRecord);
+
+    assert.deepEqual([failed!.attempt, failed!.outcome], [1, 'failed']);
+    assert.match(failed!.reason!, /^failed: /);
+    assert.deepEqual(accepted, { attempt: 2, workerId: attempts[1]!.workerId, outcome: 'accepted', reason: null, seconds: attempts[1]!.spend.seconds, costUsd: 0.25 });
+    assert.deepEqual(Object.keys(accepted!), ['attempt', 'workerId', 'outcome', 'reason', 'seconds', 'costUsd'], 'the order of the fields in facts.json');
   });
 
   it('launches no worker after an accepted answer, and has no accepted answer when the check refuses each one', async () => {
