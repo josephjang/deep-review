@@ -34,7 +34,7 @@ import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './compa
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
-import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places.ts';
+import { recordedEvidence, replayPlaces } from './places.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -138,25 +138,24 @@ export interface MergeRankReplayOutcome {
 /**
  * Replay the merge-rank of a recorded run. In order: read the run up to its
  * ranking and refuse one that `foldBeforeRanking` refuses; refuse a
- * checkpoint without the files that the run froze; refuse a tree
- * that does not hold the reviewed commit with the files as the run reviewed
- * them, the uncommitted changes of a run of those included, and an output
- * directory inside it, holding anything, or inside the recorded checkpoint,
- * which is only read; build the prompt with the roles given; then, unless
- * only printing the task, launch up to `maxReplayAttempts` workers, and
- * from an accepted answer write the ranking and the comparison. The facts
- * are written in each case: with no accepted answer they hold those of the
- * recorded ranking alone.
+ * checkpoint without the files that the run froze, and an output directory
+ * inside the checkpoint, which is only read; refuse a tree that does not
+ * hold the reviewed commit with the files as the run reviewed them, the
+ * uncommitted changes of a run of those included, and an output directory
+ * inside it or holding anything; build the prompt with the roles given;
+ * then, unless only printing the task, launch up to `maxReplayAttempts`
+ * workers, and from an accepted answer write the ranking and the
+ * comparison. The facts are written in each case: with no accepted answer
+ * they hold those of the recorded ranking alone.
  */
 export async function replayMergeRank(options: MergeRankReplayOptions): Promise<MergeRankReplayOutcome> {
   const { log } = options;
   const platform = options.platform ?? process.platform;
   const root = resolve(options.checkpoint);
   const { state, review, scope, ranking: recordedRanking, launch } = foldBeforeRanking(readRecordedRun(root, options.run));
-  const evidence = recordedEvidence(root, state.id);
+  const evidence = recordedEvidence(root, state.id, options.output);
 
   const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
-  refuseInsideCheckpoint(root, output);
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
