@@ -28,7 +28,7 @@ import { baseWorktreeLines, fixBlockLines, fixHeaderLine, fixLimitations, fixSec
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { matchRepositoryPath, type RepoLookup } from './locations.ts';
 import { capitalized, codeSpan, counted, findingAnchor, inlineText, listed, localPathWords, quoted, sentenceText } from './markdown.ts';
-import { confirmedInPart, findingNumbers, mixedVerdicts, ranAgain, rankedFindings, refuted, type ReportFinding, type Resolved } from './state.ts';
+import { findingNumbers, mergedVerdictWords, mixedVerdicts, ranAgain, rankedFindings, refuted, type ReportFinding, type Resolved } from './state.ts';
 import { layerWords } from '../config/settings.ts';
 import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-report.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
@@ -193,7 +193,7 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
     '',
     `### ${String(own)}. ${said(firstSentence(entry.finding.summary))}`,
     '',
-    `${statusWords[finding.status]}. ${capitalized(finding.severity)}, ${resolution.verdict}${confirmedInPart(entry) === null ? '' : ' in part'}${resolution.unverified ? ', which no verifier examined' : ''}.`,
+    `${statusWords[finding.status]}. ${capitalized(finding.severity)}, ${mergedVerdictWords(entry)}${resolution.unverified ? ', which no verifier examined' : ''}.`,
     '',
     ...fields.map((field) => `- ${field}`),
   ];

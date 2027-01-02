@@ -206,6 +206,16 @@ export function confirmedInPart(entry: Pick<ReportFinding, 'candidates'>): Mixed
 }
 
 /**
+ * The merged verdict of a finding in the English words of the report, the
+ * trailer of a commit and the task of the writer: `CONFIRMED in part` for
+ * one that is confirmed in part, and the verdict alone for each other one
+ * (PD3 of the unconfirmed part of a merged finding). A posted review has
+ * words of its own in each language, and the brief a mark of its own.
+ */
+export const mergedVerdictWords = (entry: Pick<ReportFinding, 'candidates' | 'resolution'>): string =>
+  `${entry.resolution.verdict}${confirmedInPart(entry) === null ? '' : ' in part'}`;
+
+/**
  * The merged resolution of a finding: CONFIRMED when any candidate is, unverified only when every candidate is;
  * the evidence of the first candidate, primary first, that carries the merged verdict, so a CONFIRMED finding
  * never shows a PLAUSIBLE member's 'Not CONFIRMED' line and keeps the confirming member's narrowed claim.
