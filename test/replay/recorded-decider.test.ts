@@ -126,4 +126,21 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     assert.ok(noDecisions!.startsWith(`Run ${box.run().id} recorded no decisions. Run ${box.run().id} holds ${rows[end + 1]!.kind}@99 at sequence `), noDecisions!);
     assert.ok(noDecisions!.endsWith(', after its decision phase first finished, which this engine cannot read. Only the deciders launched before the decision phase first finished are counted'), noDecisions!);
   });
+
+  it('gives the replay its settings when it was launched only after the decision phase was blocked', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    // The cost of merge-rank meets the run budget before any decider, and a higher budget resumes the run with the model that it pinned.
+    box.script({ ...reviewScript, 'merge-rank': { costUsd: 1000 } });
+    const blocked = await box.review('claude', { flags: { budgetUsd: 500, strongModel: 'pinned-model' } });
+    assert.ok(blocked.kind === 'blocked' && blocked.blocker.phase === 'decision' && blocked.blocker.code === 'budget', JSON.stringify(blocked));
+    assert.deepEqual(decidersOf(box), []);
+    reportText(await box.review('claude', { flags: { budgetUsd: 5000 } }));
+    assert.deepEqual(decidersOf(box).map(({ model }) => model), ['pinned-model']);
+
+    const { facts, lines } = await replayOf(box);
+
+    assert.deepEqual([facts.model, facts.settingsFrom, facts.recorded!.model], ['pinned-model', 'recorded', 'pinned-model']);
+    assert.match(facts.roleNote!, /of the recorded decider's launch\.$/);
+    assert.ok(lines.some((line) => line.endsWith(` on claude pinned-model at effort ${facts.effort}, as the run's decider ran`)), lines.join('\n'));
+  });
 });
