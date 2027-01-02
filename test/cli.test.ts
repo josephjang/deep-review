@@ -12,22 +12,20 @@ import { acquireRunLock, acquireStartLock } from '../src/review/lock.ts';
 import { shortRunId } from '../src/review/runs.ts';
 import { maxConcurrency, policyFileName } from '../src/review/policy.ts';
 import { caseInsensitiveFileSystem, claimsDirectoryFor, readClaims } from '../src/review/claims.ts';
-import { withoutVariables } from '../src/runtime/environment.ts';
 import { checkpointScratchKey } from '../src/runtime/scratch.ts';
 import { assessmentUnitKey, checkKinds, finderAngles } from '../src/review/vocabulary.ts';
 import { fixerAnswer } from './helpers/fake-runtime.ts';
-import { baseEnvironment, fakeClaude, fakeCodex, type Finished, node, until } from './helpers/launcher.ts';
+import { fakeCodex, type Finished, node, until } from './helpers/launcher.ts';
 import { commitAll, git, write } from './helpers/repository.ts';
-import { appending, fakeCheckCommand, otherEngine, ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
+import { appending, claudeReviewFlags, commandEnvironment, fakeCheckCommand, otherEngine, ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
 import { contextConfig, policyRemote, relatedSandbox } from './helpers/related-sandbox.ts';
 
 const cli = resolve(import.meta.dirname, '../src/cli.ts');
 
 describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
-  // The operator's configuration directory is the sandbox's, so no file of the person running the suite reaches a command (R2 of the configuration).
-  const environment = (box: ReviewSandbox): NodeJS.ProcessEnv => ({ ...withoutVariables(baseEnvironment, ['APPDATA', 'XDG_CONFIG_HOME'], process.platform), APPDATA: join(box.home, 'AppData', 'Roaming'), XDG_CONFIG_HOME: join(box.home, '.config'), FAKE_SCRIPT: box.scriptFile, FAKE_CHECKS: box.checksFile, HOME: box.home, USERPROFILE: box.home });
+  const environment = commandEnvironment;
   const run = (box: ReviewSandbox, ...args: string[]): Promise<Finished> => node([cli, ...args], { cwd: box.repo, env: environment(box) });
-  const claudeFlags = (box: ReviewSandbox, ...more: string[]): string[] => ['review', '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', box.rolesRoot, ...more];
+  const claudeFlags = claudeReviewFlags;
 
   it('prints the usage and exits 1 without a command, and 0 with --help', async (t) => {
 

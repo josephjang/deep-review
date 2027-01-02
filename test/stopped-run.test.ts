@@ -6,17 +6,16 @@
 // in its fix pass, an answer pass or a reopened fix pass.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { withoutVariables } from '../src/runtime/environment.ts';
 import { blockerActions, checkKinds } from '../src/review/vocabulary.ts';
 import { reportCopyPath } from '../src/review/report-copy.ts';
 import { shortRunId } from '../src/review/runs.ts';
 import { deciderAnswer } from './helpers/fake-runtime.ts';
 import { fixingReviewScript, reviewScript } from './helpers/fix-pass-fixture.ts';
-import { baseEnvironment, fakeClaude, type Finished, node } from './helpers/launcher.ts';
+import { type Finished, node } from './helpers/launcher.ts';
 import { pullRequestGh } from './helpers/replay-pull-request.ts';
-import { ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
+import { claudeReviewFlags, commandEnvironment, ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
 
 const cli = resolve(import.meta.dirname, '../src/cli.ts');
 /** What Claude Code says at a limit of the provider, which blocks the phase and degrades no unit. */
@@ -26,11 +25,8 @@ const noChecks = checkKinds.flatMap((kind) => ['--no-check', kind]);
 const lastLine = (text: string): string => text.trimEnd().split('\n').at(-1)!;
 
 describe('a run that stopped before its report', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
-  const run = (box: ReviewSandbox, args: readonly string[], more: NodeJS.ProcessEnv = {}): Promise<Finished> => {
-    const env = { ...withoutVariables(baseEnvironment, ['APPDATA', 'XDG_CONFIG_HOME'], process.platform), APPDATA: join(box.home, 'AppData', 'Roaming'), XDG_CONFIG_HOME: join(box.home, '.config'), FAKE_SCRIPT: box.scriptFile, FAKE_CHECKS: box.checksFile, HOME: box.home, USERPROFILE: box.home, ...more };
-    return node([cli, ...args], { cwd: box.repo, env });
-  };
-  const review = (box: ReviewSandbox, ...more: string[]): string[] => ['review', '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', box.rolesRoot, '--concurrency', '1', ...more];
+  const run = (box: ReviewSandbox, args: readonly string[], more: NodeJS.ProcessEnv = {}): Promise<Finished> => node([cli, ...args], { cwd: box.repo, env: { ...commandEnvironment(box), ...more } });
+  const review = (box: ReviewSandbox, ...more: string[]): string[] => claudeReviewFlags(box, '--concurrency', '1', ...more);
   /** A review of pull request 42 of the sandbox, with a fake `gh`. */
   const onPullRequest = (box: ReviewSandbox, ...more: string[]): { args: string[]; environment: NodeJS.ProcessEnv } => {
     const gh = pullRequestGh(box);
