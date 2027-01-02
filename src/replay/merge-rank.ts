@@ -29,13 +29,11 @@ import { treePath } from '../related/trees.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
-import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
 import { checkMergeRank, mergeRankOutputSchema, type MergeRankOutput } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { mergeRankInput } from '../review/state.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
-import { assembleRoles } from '../roles/assemble.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
@@ -47,7 +45,7 @@ import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts, type SameAsRecorded } from './ranking-facts.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
 import { treeDifferences, writeWhole } from './run.ts';
-import { logToolsPath, replaySettings, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the accepted ranking, its indexes resolved to the ids of the candidates, in the order of the report. */
@@ -182,10 +180,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
-  const roles = assembleRoles(options.rolesRoot);
-  const assembled = roles.find((candidate) => candidate.key === role);
-  if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
-  const settings = replaySettings({ resolved: resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), role, adapter, state, recorded: launch, model: options.model, effort: options.effort });
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: launch, model: options.model, effort: options.effort });
   const input = mergeRankInput(review);
   const task = taskFor(unit, review);
   const block = scopeBlockOf(state, scope, tree, evidence, output);

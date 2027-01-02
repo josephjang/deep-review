@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { replaySettings } from '../../src/replay/settings.ts';
+import { ReplayRefusedError } from '../../src/replay/errors.ts';
+import { replayedRole, replaySettings } from '../../src/replay/settings.ts';
 import { readPolicy, resolvePolicy } from '../../src/review/policy.ts';
-import { assembleRoles, repositoryRolesRoot } from '../../src/roles/assemble.ts';
+import { assembleRoles, fragmentsDirectoryName, manifestFileName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
 
 describe('replaySettings', () => {
@@ -22,5 +26,34 @@ describe('replaySettings', () => {
   it('has no directory for a run from before the settings, or with no configuration', () => {
     assert.deepEqual(toolsPathOf({ configuration: { codex: null, settings: null, fixSettings: null } }), []);
     assert.deepEqual(toolsPathOf(null), []);
+  });
+});
+
+describe('replayedRole', () => {
+  const adapter = defaultRuntimes().get('claude');
+  const worker = { role: 'decider', adapter, state: { review: null } as RunState, recorded: null, platform: 'linux' } as const;
+
+  it('gives the role as the directory assembles it, with the settings of its policy and those that the operator names', () => {
+    const rolesRoot = repositoryRolesRoot();
+    const resolved = resolvePolicy(readPolicy(rolesRoot), assembleRoles(rolesRoot), adapter, {}, 'linux');
+    const { assembled, settings } = replayedRole({ ...worker, rolesRoot, model: 'named-model' });
+    assert.deepEqual(assembled, assembleRoles(rolesRoot).find((role) => role.key === 'decider'));
+    assert.deepEqual(settings, replaySettings({ ...worker, resolved, model: 'named-model' }));
+    assert.deepEqual([settings.from, settings.model], ['policy', 'named-model']);
+  });
+
+  it('refuses a directory that assembles no such role, before it reads the policy', () => {
+    const rolesRoot = mkdtempSync(join(tmpdir(), 'deep-review-settings-'));
+    try {
+      cpSync(repositoryRolesRoot(), rolesRoot, { recursive: true });
+      const manifestFile = join(rolesRoot, manifestFileName);
+      const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as { roles: Record<string, readonly string[]> };
+      const { decider, ...others } = manifest.roles;
+      writeFileSync(manifestFile, JSON.stringify({ ...manifest, roles: others }));
+      for (const name of decider!) if (!Object.values(others).flat().includes(name)) rmSync(join(rolesRoot, fragmentsDirectoryName, name));
+      assert.throws(() => replayedRole({ ...worker, rolesRoot }), (error: unknown) => error instanceof ReplayRefusedError && error.message === `The roles directory ${rolesRoot} assembles no decider role`);
+    } finally {
+      rmSync(rolesRoot, { recursive: true, force: true });
+    }
   });
 });

@@ -32,14 +32,12 @@ import { changeShapeOf } from '../review/brief.ts';
 import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, writtenExplanationRecord, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { counted, listed } from '../review/markdown.ts';
-import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { writerOutputSchemaOf } from '../review/schemas.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import { hasCore, writerTask } from '../review/writer-task.ts';
-import { assembleRoles } from '../roles/assemble.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
@@ -50,7 +48,7 @@ import { ReplayRefusedError } from './errors.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { replayPlaces } from './places.ts';
 import { replayCheckpointDirectoryName, writeWhole } from './run.ts';
-import { logToolsPath, replaySettings, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
 
 /** The file of the output directory that holds what the measure reads. */
 export const writerFactsFileName = 'facts.json';
@@ -240,10 +238,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
-  const roles = assembleRoles(options.rolesRoot);
-  const assembled = roles.find((candidate) => candidate.key === role);
-  if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
-  const settings = replaySettings({ resolved: resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), role, adapter, state, recorded: recordedWriterLaunch(recorded) });
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: recordedWriterLaunch(recorded) });
   const machine = machineContextOf({ worktree: state.worktree, checkpoint: root, gitCommon: locateCheckpoint(tree).commonDir, engine: join(import.meta.dirname, '..'), workers: state.workers, environment: options.environment ?? process.env, platform });
   const language = options.language ?? reviewLanguage(review);
   const task = writerTask(state, { worktree: tree, evidence, machine, commitMessages: hasCore(version) ? changeMessagesOf(scope, tree) : null, version, language });
