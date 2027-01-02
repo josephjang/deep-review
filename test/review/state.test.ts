@@ -193,6 +193,7 @@ describe('mergedResolution and the ranking order', () => {
     finding: { id, members: [], severity, summary: 's', reason: 'r' },
     primary,
     members: [],
+    candidates: [{ candidate: primary, resolution: resolutionOf(primary)! }],
     resolution: resolutionOf(primary)!,
     choices: [{ id: primary.id, choice: null }],
   });

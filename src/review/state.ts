@@ -88,11 +88,17 @@ export interface Resolved {
   readonly resolution: Resolution;
 }
 
+/** A candidate with its resolution, as a list of one, or none while verification decided nothing about it. */
+function resolvedOf(candidate: CandidateState): Resolved[] {
+  const resolution = resolutionOf(candidate);
+  return resolution === null ? [] : [{ candidate, resolution }];
+}
+
 /** The candidates of a verification phase's working list that were verified and not refuted, in recorded order. */
 export function survivors(review: ReviewState, phase: VerificationPhase): Resolved[] {
   return workingList(review, phase)
-    .map((candidate) => ({ candidate, resolution: resolutionOf(candidate) }))
-    .filter((entry): entry is Resolved => entry.resolution !== null && entry.resolution.verdict !== 'REFUTED');
+    .flatMap(resolvedOf)
+    .filter(({ resolution }) => resolution.verdict !== 'REFUTED');
 }
 
 /** The candidates of a verification phase's working list a verifier refuted, with the evidence. */
@@ -124,6 +130,59 @@ export interface ReportFinding {
   readonly resolution: MergedResolution;
   /** Every candidate, primary first, with the choice its verifier left to the author or null, so no candidate's choice stands for another's (PD9 of the settled choice). */
   readonly choices: readonly CandidateChoice[];
+  /** Every candidate, primary first, with the resolution of its own verdict, which the merged one does not give (PD1 of the unconfirmed part of a merged finding). */
+  readonly candidates: readonly Resolved[];
+}
+
+/**
+ * The candidates of a mixed finding, by what the verdict of each
+ * establishes, each group in the order of the finding (the terms and PD1
+ * of the unconfirmed part of a merged finding). `unconfirmed` holds those
+ * that leave an unconfirmed fact, and `choices` those whose problem is
+ * there and leaves a choice (`leavesChoice`).
+ */
+export interface MixedVerdicts {
+  readonly confirmed: readonly Resolved[];
+  readonly unconfirmed: readonly Resolved[];
+  readonly choices: readonly Resolved[];
+}
+
+/**
+ * Whether a candidate that is not CONFIRMED leaves a choice, and not an
+ * unconfirmed fact (PD2, PD13 of the unconfirmed part of a merged finding).
+ * The kind that its verifier recorded says so. A verdict with no kind, as
+ * each run of no pull request records it, is read by the class of its
+ * angle: the rubric of the design angles gives PLAUSIBLE only when the
+ * problem is there. A candidate that no verifier examined was graded by no
+ * rubric, so it leaves an unconfirmed fact whatever its angle is.
+ */
+const leavesChoice = ({ candidate, resolution }: Resolved): boolean =>
+  !resolution.unverified && (resolution.unconfirmed === null ? angleClasses[candidate.angle] === 'design' : resolution.unconfirmed.kind === 'choice');
+
+/** Whether a PLAUSIBLE verdict records no kind of its reason, so its evidence alone says what keeps it from CONFIRMED. */
+export const withoutKind = ({ resolution }: Resolved): boolean => resolution.verdict === 'PLAUSIBLE' && !resolution.unverified && resolution.unconfirmed === null;
+
+/** The candidates of a finding by what their verdicts establish when one is CONFIRMED and another is not, or null for a finding whose candidates all have one verdict. */
+export function mixedVerdicts({ candidates }: Pick<ReportFinding, 'candidates'>): MixedVerdicts | null {
+  const confirmed = candidates.filter(({ resolution }) => resolution.verdict === 'CONFIRMED');
+  if (confirmed.length === 0 || confirmed.length === candidates.length) return null;
+  const others = candidates.filter(({ resolution }) => resolution.verdict !== 'CONFIRMED');
+  return {
+    confirmed,
+    unconfirmed: others.filter((resolved) => !leavesChoice(resolved)),
+    choices: others.filter(leavesChoice),
+  };
+}
+
+/**
+ * The candidates of a finding that is confirmed in part, or null for each
+ * other finding, one whose candidates differ only by a choice included
+ * (R6, PD2 of the unconfirmed part of a merged finding). Each surface that
+ * marks such a finding asks this, so all of them mark the same ones.
+ */
+export function confirmedInPart(entry: Pick<ReportFinding, 'candidates'>): MixedVerdicts | null {
+  const mixed = mixedVerdicts(entry);
+  return mixed === null || mixed.unconfirmed.length === 0 ? null : mixed;
 }
 
 /**
@@ -223,7 +282,7 @@ export function rankedFindings(review: ReviewState, findings: readonly RankedFin
     const members = finding.members.map((id) => review.candidates[id]);
     if (primary === undefined || members.some((member) => member === undefined)) throw new Error(`Ranking names a candidate the run never recorded: ${finding.id}`);
     const candidates = [primary, ...(members as CandidateState[])];
-    return { finding, primary, members: members as CandidateState[], resolution: mergedResolution(candidates), choices: candidateChoices(review, finding) };
+    return { finding, primary, members: members as CandidateState[], resolution: mergedResolution(candidates), choices: candidateChoices(review, finding), candidates: candidates.flatMap(resolvedOf) };
   });
   return resolved.sort(compareFindings);
 }
