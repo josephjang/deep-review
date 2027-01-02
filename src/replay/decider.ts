@@ -60,7 +60,7 @@ import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDe
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
 import { snapshotLedger } from './ledger-copy.ts';
-import { replayPlaces } from './places.ts';
+import { refuseInsideCheckpoint, replayPlaces } from './places.ts';
 import { replayedLaunch } from './recorded.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -380,7 +380,7 @@ export interface DeciderReplayOptions {
   readonly run: string;
   /** A checkout of the repository at the commit the run reviewed, holding no change: where the decider runs. */
   readonly tree: string;
-  /** A directory that is absent or empty, for the replay's files and its own checkpoint. */
+  /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
   readonly output: string;
   readonly runtime: string;
   readonly executable: string;
@@ -423,13 +423,14 @@ export interface DeciderReplayOutcome {
  * Replay the decider of a recorded run. In order: read the run up to its
  * decision and refuse one that never reached it; refuse a tree that is not
  * the reviewed commit, unchanged, and an output directory that is inside
- * it or holds anything; build the first attempt's prompt with the roles
- * given; then, unless only printing the task, launch up to
- * `maxReplayAttempts` deciders, the second told what the check refused the
- * first for, and from an accepted answer write the decisions, the review
- * and the comparison with the recorded decisions. The facts are written in
- * each case: with no accepted answer they hold the recorded decisions
- * alone. Each prompt and answer is written as it is made.
+ * it, holds anything, or is inside the recorded checkpoint, which is only
+ * read; build the first attempt's prompt with the roles given; then, unless
+ * only printing the task, launch up to `maxReplayAttempts` deciders, the
+ * second told what the check refused the first for, and from an accepted
+ * answer write the decisions, the review and the comparison with the
+ * recorded decisions. The facts are written in each case: with no accepted
+ * answer they hold the recorded decisions alone. Each prompt and answer is
+ * written as it is made.
  */
 export async function replayDecider(options: DeciderReplayOptions): Promise<DeciderReplayOutcome> {
   const { log } = options;
@@ -441,6 +442,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
 
   const { tree, output } = replayPlaces(state, options, 'where the decider would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
+  refuseInsideCheckpoint(root, output);
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);

@@ -23,7 +23,6 @@ import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
-import { isInside } from '../paths.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
@@ -38,7 +37,7 @@ import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './compa
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
-import { replayPlaces } from './places.ts';
+import { refuseInsideCheckpoint, replayPlaces } from './places.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -172,7 +171,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const evidence = new EvidenceStore(frozen);
 
   const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
-  if (isInside(root, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
+  refuseInsideCheckpoint(root, output);
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);

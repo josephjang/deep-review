@@ -33,3 +33,8 @@ export function replayPlaces(state: RunState, options: { readonly tree: string; 
   if (existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each replay a directory of its own`);
   return { tree, output };
 }
+
+/** Refuse an output directory inside the recorded checkpoint at `root`, which a replay only reads, as the replays of merge-rank and the decider do. */
+export function refuseInsideCheckpoint(root: string, output: string): void {
+  if (isInside(root, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
+}

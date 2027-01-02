@@ -532,6 +532,18 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     }
   });
 
+  it('refuses an output directory inside the recorded checkpoint, or the checkpoint itself, and writes nothing there', async () => {
+    const root = checkpointOf(recordedRows());
+    const before = directoryContents(root);
+    const inside = join(root, 'replays', 'out');
+    for (const printTask of [true, false]) {
+      await assert.rejects(replay({ checkpoint: root, output: inside, printTask }), { name: 'ReplayRefusedError', message: `The output directory ${inside} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint` });
+    }
+    await assert.rejects(replay({ checkpoint: root, output: root, printTask: true }), ReplayRefusedError);
+    assert.ok(!existsSync(join(root, 'replays')), 'no directory is made in the recorded checkpoint');
+    assert.deepEqual(directoryContents(root), before);
+  });
+
   it('refuses a tree that differs from the reviewed commit, and an output directory that holds anything', async () => {
     const added = join(box.repo, 'added.txt');
     writeFileSync(added, 'a change\n');
