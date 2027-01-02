@@ -64,7 +64,7 @@ The entry is one item of "What this review did not examine". It names each searc
 
 ### R5: The writer
 
-The writer is the worker that writes the text of the posted review. Its task has the entry in the list of what the review did not examine. The entry names each search with the words of Table 2. The task says that nobody knows if there are more candidates, and that the text must not say that the review missed one.
+The writer is the worker that writes the text of the posted review. Its task has the entry in the list of what the review did not examine. The entry names each search with the words of Table 2. The task says that nobody knows if there are more candidates, and that the text must not say that the review missed one. When the entry is the only one, the list takes the place of the sentence of the task that the review has no gap.
 
 ### R6: The statistics
 
@@ -166,6 +166,10 @@ The record of a run does not have the limit. Each version of the event `candidat
 
 A review can be explained by an engine before this change and posted by an engine with it. The writer then did not know of the entry, and its text can say that the review examined everything. The entry is below that text and is correct.
 
+### RK5: A body at its length limit leaves out one piece more
+
+The entry makes a posted body longer by one line. A body that was almost at its length limit then leaves out one piece more, such as the recorded decision of one finding. It gives the command that shows this piece. This occurred in 1 of 244 posted bodies of the recorded reviews.
+
 ## Test strategy
 
 ### T1: Each surface
@@ -176,8 +180,14 @@ The tests also read an approving review, a run in which one search failed, and a
 
 ### T2: The bytes of the other runs
 
-A script renders each surface of the recorded reviews with the code before this change and with the code after it. The text of a review with no search at the limit must be the same, `--stats` aside. In each other review, only the entry can differ, and in the form `report` also "Gaps: none".
+A script renders each surface of the recorded reviews with the code before this change and with the code after it. The text of a review with no search at the limit must be the same, `--stats` aside. In each other review, only the entry can differ, with 3 effects of it. These are "Gaps: none" in the form `report`, the sentence of R5 in the task of the writer, and the pieces of RK5.
 
 ## Verification
 
-No checks have run yet.
+`npm run check` and `npm run verify` pass with this change: 5988 tests pass, 0 fail, and 13 run only on Windows. The tests of this change are in `test/review/candidate-limit.test.ts`. To test them, 6 rules of the code were broken one at a time, such as the count by search. At least one of the tests failed each time.
+
+For T2, a script rendered 68 recorded reviews with the code before this change and with the code after it. Of these reviews, 28 have a search at the limit. The script compared 573 texts: each surface of T1, with the full posted bodies. In the 40 other reviews, each text is the same, byte for byte, `--stats` aside. In the 28 reviews, each text has the entry, and only the differences that T2 permits.
+
+2 tasks of the writer are not in the comparison, because the clone no longer has the commits of these 2 reviews. The author keeps the recorded reviews and the script outside the repository.
+
+No run with a model has used the new line in the task of the writer. Thus no check shows what a writer makes of it.
