@@ -40,6 +40,17 @@ describe('rankingFacts', () => {
     assert.deepEqual(facts.rubric.notRead.map(({ id, values }) => [id, values.effect.kind, values.reach.kind, values.recovery.kind]), [['B-3', 'not-read', 'not-read', 'not-read'], ['B-5', 'read', 'read', 'not-read']]);
   });
 
+  it('counts each critical under one origin, and one that the recovery lowers or leaves alone under the right one', () => {
+    const origins = {
+      fromTable: ['wrong always needs-fix', 'loss common unnoticed'],
+      raisedForUnnoticed: ['loss rare unnoticed'],
+      againstRubric: ['loss always self-fixed', 'wrong common needs-fix', 'none always unnoticed'],
+      notRead: ['', 'n/a always needs-fix', 'loss n/a needs-fix', 'loss always n/a'],
+    };
+    const criticals = Object.values(origins).flat().map((values, index) => finding(`A-${String(index + 1)}`, 'critical', values));
+    assert.deepEqual(rankingFacts(criticals, () => 'CONFIRMED').critical, { count: 10, fromTable: 2, raisedForUnnoticed: 1, againstRubric: 3, notRead: 4 });
+  });
+
   it('gives the findings with more than one candidate, and which hold both verdicts', () => {
     assert.deepEqual(facts.merged, {
       count: 2,
