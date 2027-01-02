@@ -127,6 +127,24 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     assert.ok(noDecisions!.endsWith(', after its decision phase first finished, which this engine cannot read. Only the deciders launched before the decision phase first finished are counted'), noDecisions!);
   });
 
+  it('gives one reason for an event before the decisions that this engine cannot read, which hides them and the later deciders', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    await blockTwice(box);
+    const [, second] = decidersOf(box);
+    box.script(reviewScript);
+    reportText(await box.review('claude'));
+    const rows = box.checkpoint.ledger.events(box.run().id);
+    const end = rows.findIndex(({ kind, payload }) => kind === 'phase.finished' && (JSON.parse(payload) as { phase: string }).phase === 'decision');
+    const unknown = rows.map((row, index) => (index === end + 1 ? { ...row, version: 99 } : row));
+
+    const { facts } = await replayOf(box, { checkpoint: checkpointOf(box, unknown), printTask: true });
+
+    assert.deepEqual(countedOf(facts), [second!.workerId, 2, 1]);
+    const [refusal, counted, ...others] = facts.recorded.noDecisions!.split('. ');
+    assert.ok(refusal!.startsWith(`Run ${box.run().id} holds ${rows[end + 1]!.kind}@99 at sequence `) && refusal!.endsWith(', before or at its decisions, which this engine cannot read'), refusal!);
+    assert.deepEqual([counted, others], ['Only the deciders launched before the decision phase first finished are counted', []]);
+  });
+
   it('gives the replay its settings when it was launched only after the decision phase was blocked', async (t) => {
     const box = ReviewSandbox.forTest(t);
     // The cost of merge-rank meets the run budget before any decider, and a higher budget resumes the run with the model that it pinned.
