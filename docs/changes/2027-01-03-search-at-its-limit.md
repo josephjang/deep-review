@@ -50,7 +50,7 @@ When at least one search of the run is at the limit, the list of what the run di
 
 ### R2: The count comes from the record
 
-The count of a search is the number of candidates that the ledger has from it, before the deduplication. A search with no recorded answer has no count, and it is not at the limit. Thus the report of an older run has the entry too, and nobody must run a review again.
+The count of a search is the number of candidates that the ledger has from it, before the deduplication. A candidate of the sweep also names an angle, and it counts for the sweep only. A search with no recorded answer has no count, and it is not at the limit. Thus the report of an older run has the entry too, and nobody must run a review again.
 
 ### R3: The report and its JSON form
 
@@ -170,7 +170,7 @@ A review can be explained by an engine before this change and posted by an engin
 
 ### T1: Each surface
 
-The tests give a run no search at the limit, one, several, and the sweep alone. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names, for each single search and for the 5 searches of the largest recorded case. The tests also read an approving review, a run that stopped before its sweep and a run of the first version of the event.
+The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names, for each single search and for the 5 searches of the largest recorded case. The tests also read an approving review, a run that stopped before its sweep and a run of the first version of the event.
 
 ### T2: The bytes of the other runs
 
