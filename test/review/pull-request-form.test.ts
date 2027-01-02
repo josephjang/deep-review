@@ -341,6 +341,15 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     ].join('\n'));
   });
 
+  it('says that a candidate has no place in the repository where it has none, for a refuted one and for one of a finding that is confirmed in part', () => {
+    const state = runWithUnexaminedMember().fold();
+    const { candidates } = state.review!;
+    const unlocated = Object.fromEntries(['RIPPLE-2', 'SWEEP-2'].map((id) => [id, { ...candidates[id]!, located: false, file: null, line: null }]));
+    const form = formOf({ ...state, review: { ...state.review!, candidates: { ...candidates, ...unlocated } } });
+    includes(section(form.body, '### What this review did not examine'), '\n- no place in the repository: In the words of the finder: a stale cache entry after logout. Evidence: the report of the run.\n');
+    includes(form.comments[0]!.body, `\n\nCONFIRMED: [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}). PLAUSIBLE: no place in the repository.\n\n`);
+  });
+
   it('links each finding of an unverified gap once and in ascending order, however many of its candidates were merged into it', () => {
     // SWEEP-3 joins SWEEP-2 in RIPPLE-1 (finding 1) and SWEEP-4 joins SWEEP-1 (finding 2), all four in the group no verifier examined.
     const history = rewritten(runWithUnexaminedMember(), (kind, payload) => {
