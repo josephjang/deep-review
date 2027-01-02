@@ -16,7 +16,7 @@ A search is at the limit when it returned 12 candidates.
 
 `maxCandidates` in `src/review/schemas.ts` is 12, and the prompt of each search says "up to 12". The search selects what it returns. It does not say if it had more.
 
-The report and the posted review list what the run did not examine. A search at the limit is not in that list. When each search ran and a verifier examined each candidate, the report says: "Every review pass ran, and a verifier examined each candidate." The form `report` of the posted review says "Gaps: none". A reader who decides on a merge then takes the list of the findings for the whole.
+The report and the posted review list what the run did not examine. A search at the limit is not in that list. When each search ran and a verifier examined each candidate, the report says: "Every review pass ran, and a verifier examined each candidate." In a fix run, the sentence also says that each check ran. The form `report` of the posted review says "Gaps: none". A reader who decides on a merge then takes the list of the findings for the whole.
 
 The case is frequent. Of the 45 recorded reviews of this repository, 17 have a search at the limit. Of 23 recorded reviews of a second repository, 11 have one, and in one of them 5 of the 11 searches are at the limit. The numbers also show that the limit stops searches that have more. In these 68 reviews, the search `DESIGN` returned 12 candidates 22 times, 11 candidates 9 times and 10 candidates 6 times. The author keeps the records of these reviews outside the repository.
 
@@ -36,7 +36,7 @@ The ledger already has each candidate with its search. In the JSON form, `notExa
 
 ### NG3: The line of a search that did not run keeps its words
 
-The posted review names a search that did not run by its internal name, such as `RIPPLE`. The plain names of this proposal are better for that line too. But that change is about a different case, and it changes the text of other reviews.
+The posted review names a search that did not run by its internal name, such as `RIPPLE`. The plain names of this proposal are better for that line too. But that change is about a different case, and it changes the text of other reviews. Thus one posted review can have "one part of the review" for a search that did not run and "the search" for one at the limit.
 
 ### NG4: No second search
 
@@ -102,19 +102,19 @@ Table 2. What each search looks for, in the words of each surface.
 
 ### PD1: The entry is under the heading of what was not examined
 
-The search did examine the change. But a candidate that it did not return got no verifier, so the review did not examine that candidate if there is one. The heading is also the place where a reader looks for the limits of a review. It already has 2 lines that are not about a failure. One is about the checks that deep-review does not run, and one gives the facts of the risk that it did not confirm.
+The search did examine the change. But a candidate that it did not return got no verifier, so the review did not examine that candidate if there is one. The heading is also the place where a reader looks for the limits of a review. It already has lines that are not about a failure, such as the paths that the settings leave out.
 
 Rejected: a line of its own beside that heading. It needs its own heading or an introduction, and that is more text in view for one line. The words of the entry say what happened, so the heading does not make the entry false.
 
 ### PD2: The entry changes no decision
 
-The approval, the status of the review and "What needs you" stay as they are. The entry does not say that there is a defect, and nobody can act on it to remove it. It is in 4 of 10 recorded reviews. A condition of an approval that is false so often, for a reason that shows no defect, makes the approval useless.
+The approval, the status of the review and "What needs you" stay as they are. [PD6 of the review that approves](2026-12-04-review-that-approves.requirements.md#pd6-the-minimum-conditions-do-not-include-2-conditions) already decided that what a review did not examine prevents no approval. The entry does not say that there is a defect, and nobody can act on it to remove it. It is in 4 of 10 recorded reviews. A condition of an approval that is false so often, for a reason that shows no defect, makes the approval useless.
 
 An approving review shows the entry where it shows each other limit of the review. Thus a person who set the approving policy can see it.
 
 ### PD3: The sentence about the passes and the verifiers stays
 
-With each other entry, the report gives the entries in place of the sentence. With this entry alone, both statements of the sentence are true. Without the sentence, a reader can think that a pass failed. So the report gives the sentence and then the entry.
+With each other entry, the report gives the entries in place of the sentence. With this entry alone, both statements of the sentence are true. Without the sentence, a reader can think that a pass failed. So the report gives the sentence and then the entry. This is true for each form of the sentence, with the checks and without them.
 
 "Gaps: none" in the form `report` goes, because a list with one item does not say that it is empty.
 
@@ -138,7 +138,7 @@ This section compares the proposal with [the vision note of 2026-12-23](../2026-
 
 ### V2: Principle 5 and the first item of its list, the text in view
 
-The entry adds one line to the text in view, and principle 8 requires it. It is evidence, so it comes after the status, the core, the questions and the departures. Its length does not grow with the number of the findings.
+The entry adds one line to the text in view, and principle 8 requires it. A reader can act on it: look at the change for these kinds of problem, or ask for one more review. It is evidence, so it comes after the status, the core, the questions and the departures. Its length does not grow with the number of the findings.
 
 ### V3: Principle 6, easy to understand, with little context
 
@@ -160,7 +160,7 @@ The words say "can be more", and the numbers of R6 let an operator see how near 
 
 ### RK3: A later change of the limit
 
-Each version of the event `candidates.recorded` of today refuses a 13th candidate. Thus a higher limit needs a new version of the event. That change must compare each search with the limit of the version that recorded it, or it gives the entry to the wrong older runs.
+The record of a run does not have the limit. Each version of the event `candidates.recorded` of today permits 12 candidates, and this change compares each run with 12. A later change of the limit, to a higher or a lower number, needs a new version of the event. It must compare each search with the limit of the version that recorded it, or the wrong older runs get the entry.
 
 ### RK4: The text of the writer in a review from before this change
 
@@ -170,7 +170,9 @@ A review can be explained by an engine before this change and posted by an engin
 
 ### T1: Each surface
 
-The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names, for each single search and for the 5 searches of the largest recorded case. The tests also read an approving review, a run that stopped before its sweep and a run of the first version of the event.
+The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names. It reads it for each single search and for the 5 searches of the largest recorded case.
+
+The tests also read an approving review, a run in which one search failed, and a run of the first version of the event. `report` refuses a run that stopped before its sweep. For such a run, the tests read the functions that give the entry and the statistics.
 
 ### T2: The bytes of the other runs
 
