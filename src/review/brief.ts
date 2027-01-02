@@ -545,19 +545,21 @@ function needsFactsOf(context: BriefContext, questions: readonly BriefQuestion[]
   });
   const plausible = new Set(findings.filter((finding) => finding.verdict === 'PLAUSIBLE').map((finding) => finding.id));
   const inPart = new Set(findings.filter((finding) => finding.inPart).map((finding) => finding.id));
-  // A patch whose every finding is confirmed or confirmed in part comes after the others, so it takes no patch's place (R8 of the unconfirmed part of a merged finding).
-  const readNext = fix === null ? [] : fix.revisions.flatMap((revision, index) => {
-    if (index < committed || revision.source.kind !== 'fix' || revision.change.findings.some((id) => plausible.has(id))) return [];
-    const part = revision.change.findings.filter((id) => inPart.has(id)).map(number);
-    return part.length === 0 ? [] : [`patch ${String(index + 1)}, the fix of ${findingWords(part)}, which deep-review confirmed only in part`];
-  });
-  const readFirst = fix === null ? [] : fix.revisions.flatMap((revision, index) => {
-    if (index < committed) return [];
-    if (revision.source.kind === 'attempt') return answeredLater(fix, revision) ? [`patch ${String(index + 1)}, edits of a fixer that did not finish, which a later fixer of the same work completed`] : [];
-    if (revision.source.kind !== 'fix') return [];
-    const unconfirmed = revision.change.findings.filter((id) => plausible.has(id)).map(number);
-    return unconfirmed.length === 0 ? [] : [`patch ${String(index + 1)}, the fix of ${findingWords(unconfirmed)}, which the verifier did not confirm`];
-  });
+  // A patch with a finding that is confirmed in part, and none that is PLAUSIBLE, comes after the others, so it takes no patch's place (R8, PD12 of the unconfirmed part of a merged finding).
+  const readFirst: string[] = [];
+  const readNext: string[] = [];
+  if (fix !== null) {
+    for (const [index, revision] of fix.revisions.entries()) {
+      if (index < committed) continue;
+      const patch = `patch ${String(index + 1)}`;
+      if (answeredLater(fix, revision)) readFirst.push(`${patch}, edits of a fixer that did not finish, which a later fixer of the same work completed`);
+      if (revision.source.kind !== 'fix') continue;
+      const unconfirmed = revision.change.findings.filter((id) => plausible.has(id)).map(number);
+      const part = revision.change.findings.filter((id) => inPart.has(id)).map(number);
+      if (unconfirmed.length > 0) readFirst.push(`${patch}, the fix of ${findingWords(unconfirmed)}, which the verifier did not confirm`);
+      else if (part.length > 0) readNext.push(`${patch}, the fix of ${findingWords(part)}, which deep-review confirmed only in part`);
+    }
+  }
   const uncommitted = fix === null ? 0 : fix.revisions.length - committed;
   const departureFate = (departure: BriefDeparture): NeedDeparture['fate'] => {
     switch (departure.fate) {

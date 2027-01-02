@@ -155,6 +155,15 @@ describe('the lists of the fixes in the brief (R8)', () => {
     // The run itself has patch 1 only.
     assert.equal(itemOf(verdicts('confirmed', 'confirmed', fixed)), '**Review the 1 uncommitted patch, then commit it.** If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`.');
   });
+
+  it('names a patch of a finding that is not confirmed and of one confirmed in part once, with the finding that is not confirmed (PD12)', () => {
+    const state = verdicts('confirmed', 'fact', decidedFixRun([decisions[0], decisions[1]]).fold());
+    const fix = state.review!.fix!;
+    const patch = fix.revisions[0]!;
+    const revisions = [{ ...patch, change: { ...patch.change, findings: ['RIPPLE-1', 'SWEEP-1'] } }];
+    const brief = briefOf({ ...state, review: { ...state.review!, fix: { ...fix, revisions } } } as RunState);
+    assert.match(brief.needs.find((need) => need.condition === 'uncommitted')!.lines[0]!, / Read first patch 1, the fix of finding 2, which the verifier did not confirm\. If you do nothing/);
+  });
 });
 
 describe('the JSON of a run with a finding that is confirmed in part (PD8)', () => {
