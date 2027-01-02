@@ -706,11 +706,11 @@ export function findingsLeftAsIs(review: ReviewState): string[] {
 /**
  * What the decision of each finding to explain holds an answer of version
  * 4 to (`DecisionFacts`): a fix or a question; whether the fix departs from
- * a written rule; the count of options the question records; and whether
- * a verifier examined the finding's PLAUSIBLE verdict and recorded why it
- * is not confirmed, or whether the finding is confirmed in part. The
- * decision as decided, which no answer changes (R6
- * of the review in the writer's words).
+ * a written rule; the count of options the question records; and why it is
+ * due an `unconfirmed`, since it is confirmed in part, or since a verifier
+ * examined its PLAUSIBLE verdict and recorded why it is not confirmed. The
+ * decision as decided, which no answer changes (R6 of the review in the
+ * writer's words).
  */
 export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts> {
   const acting = new Set(findingsToExplain(review));
@@ -719,13 +719,12 @@ export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts>
     const decision = decided.get(entry.finding.id);
     if (!acting.has(entry.finding.id) || decision === undefined || decision.decision === 'leave') return [];
     const { resolution } = entry;
-    const inPart = confirmedInPart(entry) !== null;
+    const plausible = resolution.verdict === 'PLAUSIBLE' && !resolution.unverified && resolution.unconfirmed !== null;
     return [[entry.finding.id, {
       decision: decision.decision,
       departs: decision.decision === 'fix' && decision.departure !== null,
       options: decision.decision === 'ask' ? decision.ask.options.length : 0,
-      unconfirmed: inPart || (resolution.verdict === 'PLAUSIBLE' && !resolution.unverified && resolution.unconfirmed !== null),
-      inPart,
+      unconfirmed: confirmedInPart(entry) !== null ? 'in-part' : plausible ? 'plausible' : null,
     }]];
   }));
 }
