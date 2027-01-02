@@ -16,7 +16,7 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
@@ -47,7 +47,7 @@ import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type Att
 import { ReplayRefusedError } from './errors.ts';
 import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
-import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
+import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole } from './settings.ts';
 
@@ -317,19 +317,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${adapter.name} ${settings.model} at effort ${settings.effort}, ${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
   logToolsPath(settings, log);
-  mkdirSync(output, { recursive: true });
-  await makeReplayTrees({
-    runId: state.id,
-    related: state.review!.related,
-    places: foldedTreePlaces(state.review!.related),
-    recordedRoot: root,
-    output,
-    tree,
-    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
-    environment: options.environment ?? process.env,
-    platform,
-    log,
-  });
+  await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): string => {
     const path = join(output, name);
     writeWhole(path, text);

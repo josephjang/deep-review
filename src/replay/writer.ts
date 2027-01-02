@@ -18,7 +18,6 @@
  * own worker in a checkpoint of its own under the output directory, and
  * calls a real model when given a real runtime.
  */
-import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import { workerLaunchedV1, type DroppedPart, type LanguageFailure, type ScopeState, type WorkerLaunch } from '../checkpoint/events.ts';
@@ -45,7 +44,7 @@ import { commitMessages } from '../scope/git.ts';
 import { launchReplayWorker } from './attempts.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
+import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { replayPlaces } from './places.ts';
 import { replayCheckpointDirectoryName, writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
@@ -249,19 +248,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   log(`replaying the writer of run ${state.id} at version ${String(version)} of its answer, in ${language}${language === reviewLanguage(review) ? '' : ` rather than the run's ${reviewLanguage(review)}`}: ${String(findings.explained)} findings to explain, ${String(findings.left)} left as is, read up to sequence ${String(state.lastSequence)}, as its explanation phase started`);
   log(`the writer runs with this engine and the roles in ${options.rolesRoot}, on ${adapter.name} ${settings.model} at effort ${settings.effort}, a timeout of ${String(Math.round(settings.timeoutMs / 60_000))} minutes and ${settings.budgetUsd === null ? 'no budget cap' : `a budget of ${String(settings.budgetUsd)} USD`}, ${settings.from === 'recorded' ? 'as the run\'s writer ran' : 'as the roles\' policy has it, since the run recorded no writer launch on this runtime'}`);
   logToolsPath(settings, log);
-  mkdirSync(output, { recursive: true });
-  await makeReplayTrees({
-    runId: state.id,
-    related: review.related,
-    places: foldedTreePlaces(review.related),
-    recordedRoot: root,
-    output,
-    tree,
-    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
-    environment: options.environment ?? process.env,
-    platform,
-    log,
-  });
+  await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): string => {
     const path = join(output, name);
     writeWhole(path, text);

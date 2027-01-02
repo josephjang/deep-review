@@ -15,7 +15,6 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { Effort, RankedFinding, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
@@ -43,7 +42,7 @@ import { foldPrefix } from './fold-prefix.ts';
 import { replayPlaces } from './places.ts';
 import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts, type SameAsRecorded } from './ranking-facts.ts';
-import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
+import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
@@ -170,7 +169,6 @@ export interface MergeRankReplayOutcome {
 export async function replayMergeRank(options: MergeRankReplayOptions): Promise<MergeRankReplayOutcome> {
   const { log } = options;
   const platform = options.platform ?? process.platform;
-  const environment = options.environment ?? process.env;
   const root = resolve(options.checkpoint);
   const { state, review, scope, ranking: recordedRanking, launch } = foldBeforeRanking(readRecordedRun(root, options.run));
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
@@ -218,19 +216,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   log(`the worker runs on ${adapter.name} ${settings.model} at effort ${settings.effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
   logToolsPath(settings, log);
   log(`the role prompt of ${options.rolesRoot} is ${sameAsRecorded.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${sameAsRecorded.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${sameAsRecorded.scopeBlock ? '' : 'not '}the same`);
-  mkdirSync(output, { recursive: true });
-  await makeReplayTrees({
-    runId: state.id,
-    related: review.related,
-    places: foldedTreePlaces(review.related),
-    recordedRoot: root,
-    output,
-    tree,
-    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment, platform, log }),
-    environment,
-    platform,
-    log,
-  });
+  await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): void => {
     writeWhole(join(output, name), text);
   };

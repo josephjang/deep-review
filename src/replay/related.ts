@@ -10,10 +10,12 @@
  * names, and then the remote. A tree that cannot be made refuses the
  * replay, with the identity and the commit.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { cloneConfigPath, operatorConfigPath } from '../config/files.ts';
 import { flagLayerOf, resolvedValue } from '../config/resolve.ts';
 import { configurationSource } from '../config/source.ts';
+import type { ScopeState } from '../checkpoint/events.ts';
+import type { RunState } from '../checkpoint/fold.ts';
 import { relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { gitDirectoryOf, localSources, type LocalSource } from '../related/clones.ts';
@@ -126,4 +128,30 @@ export async function makeReplayTrees(options: ReplayTreesOptions): Promise<void
     if (made.kind === 'failed') throw new ReplayRefusedError(`The replay cannot make the related tree of ${tree.repository} at ${tree.commit}: ${made.detail}`);
   }
   options.log(`related trees: ${trees.map((tree) => `${tree.repository} at ${tree.commit.slice(0, shownCommitLength)}`).join(', ')}, in ${treesDirectory(options.output, options.runId)}`);
+}
+
+/** What a replay that writes its prompt again from the fold makes its related trees with. */
+export interface FoldedReplayTreesOptions extends Pick<ReplayTreesOptions, 'recordedRoot' | 'output' | 'tree' | 'environment' | 'platform' | 'log'>, Pick<ReplayClonesOptions, 'rolesRoot' | 'adapter'> {
+  /** The recorded run, folded as far as the prompt is written from. */
+  readonly state: RunState;
+  /** The scope of the run, whose base the configuration of this machine is read for. */
+  readonly scope: ScopeState;
+}
+
+/**
+ * Make the output directory and, in it, the related trees that a prompt
+ * written again from the fold names (`replayRelatedScope`). A replay that
+ * sends the recorded prompt takes the places from that prompt instead, and
+ * calls `makeReplayTrees` with them.
+ */
+export async function makeFoldedReplayTrees({ state, scope, rolesRoot, adapter, ...options }: FoldedReplayTreesOptions): Promise<void> {
+  const related = state.review?.related ?? null;
+  mkdirSync(options.output, { recursive: true });
+  await makeReplayTrees({
+    ...options,
+    runId: state.id,
+    related,
+    places: foldedTreePlaces(related),
+    clones: replayClones({ tree: options.tree, base: scope.base, rolesRoot, adapter, environment: options.environment, platform: options.platform, log: options.log }),
+  });
 }
