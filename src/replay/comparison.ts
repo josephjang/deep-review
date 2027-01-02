@@ -70,10 +70,13 @@ function endsWithBlock(recordedPrompt: string, block: string, places: PromptRewr
   }
 }
 
+/** What the task of a replayed worker lists. */
+export type TaskItems = 'findings' | 'candidates';
+
 /** The line of the log that says which parts of the prompt are the recorded ones, or why that is not known. */
-export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded | NotCompared): string => ('notCompared' in same
+export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded | NotCompared, items: TaskItems = 'findings'): string => ('notCompared' in same
   ? `it is not known whether the role prompt of ${rolesRoot}, the task and the scope block are the ones the recorded worker was sent, since its prompt could not be compared: ${same.notCompared}`
-  : `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`);
+  : `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its ${items} is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`);
 
 /** What one side of a comparison ran on. */
 export interface ComparedWorker {
@@ -85,13 +88,13 @@ export interface ComparedWorker {
 const workerWords = ({ runtime, model, effort }: ComparedWorker): string => `${runtime} ${model} at effort ${effort}`;
 
 /** The first lines of a comparison: what each side ran on, and whether both workers were sent the same role prompt, the same task and the same scope block, or why that is not known. */
-export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded | NotCompared): string[] {
+export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded | NotCompared, items: TaskItems = 'findings'): string[] {
   const recordedOr = (is: boolean): string => (is ? 'the recorded one' : 'not the recorded one');
   return [
     `Recorded: ${workerWords(recorded)}. Replayed: ${workerWords(replayed)}.`,
     'notCompared' in same
       ? `It is not known whether the role prompt, the task and the scope block of the replay are the recorded ones, since the recorded prompt could not be compared: ${same.notCompared}.`
-      : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
+      : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the ${items}, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
   ];
 }
 
@@ -107,11 +110,11 @@ export const listOr = (items: readonly string[], none: string): string[] => (ite
 /** A number a runtime may not report, which is never shown as zero. */
 const reported = (value: number | null, words: (value: number) => string = String): string => (value === null ? 'not reported' : words(value));
 
-/** The section on what the workers of each side spent. */
-export function costSection(recorded: Spend, replayed: Spend): string[] {
-  const row = (name: string, read: (spend: Spend) => string): string[] => [name, read(recorded), read(replayed)];
+/** The section on what the workers of each side spent. A side for which no worker ran is null, and each of its cells says so. */
+export function costSection(recorded: Spend | null, replayed: Spend | null, title = 'Cost'): string[] {
+  const row = (name: string, read: (spend: Spend) => string): string[] => [name, ...[recorded, replayed].map((spend) => (spend === null ? 'no worker ran' : read(spend)))];
   return [
-    '## Cost',
+    `## ${title}`,
     '',
     'The input tokens include the cached ones.',
     '',
