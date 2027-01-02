@@ -864,6 +864,25 @@ export const groupIdSchema = z.string().regex(/^g[1-9][0-9]*$/, 'a group id is g
 /** The prefix of a sweep candidate's id; a sweep candidate also names the angle whose territory it sits in. */
 export const sweepIdPrefix = 'SWEEP';
 
+/** The searches of a review, in the order in which they run: each angle, then the sweep. Each is named by the prefix of the ids of its candidates (`candidateIdPrefix`). */
+export const searches = [...angles, sweepIdPrefix] as const;
+export type Search = (typeof searches)[number];
+
+/** What each search looks for, in the plain words that a reader sees in place of its name (Table 2, PD4 of a search at its limit). */
+export const searchTargets: Readonly<Record<Search, string>> = {
+  SCAN: 'errors in changed lines',
+  REMOVALS: 'behavior that the change removed',
+  RIPPLE: 'effects on other code',
+  FOOTGUNS: 'known pitfalls of the programming language',
+  WRAPPERS: 'errors in code that wraps other code',
+  EFFICIENCY: 'wasted time or memory',
+  DESIGN: 'design problems',
+  DUPLICATION: 'repeated or unneeded code',
+  ALTITUDE: 'changes that treat only a symptom',
+  CONVENTIONS: 'code that breaks a repository rule',
+  SWEEP: 'problems that the other searches missed',
+};
+
 /**
  * The prefix of the candidate ids a candidate phase's unit assigns: the
  * unit's angle for the triage (`SCAN`) and a finder, `SWEEP` for the sweep.

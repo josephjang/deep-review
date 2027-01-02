@@ -22,18 +22,18 @@ function textsOf(value: unknown, path = ''): [string, string][] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, entry]) => textsOf(entry, path === '' ? key : `${path}.${key}`));
 }
 
-/** The 3 lists of words that the form takes from the form `report` (R15). */
+/** The 4 lists of words that the form takes from the form `report` (R15). */
 const taken = (language: Language): [string, string][] => {
-  const { layers, relatedCauses, contextCauses } = pullRequestWordTables[language];
+  const { layers, relatedCauses, contextCauses, searches } = pullRequestWordTables[language];
   // A run that did not find the related repositories has a line of its own, so the form does not take the cause `failed`.
-  return textsOf({ layers, relatedCauses, contextCauses }).filter(([key]) => key !== 'relatedCauses.failed');
+  return textsOf({ layers, relatedCauses, contextCauses, searches }).filter(([key]) => key !== 'relatedCauses.failed');
 };
 
 /** A value for each name in braces, as a review gives it: a number, a name of the record in a code span, or a text of the writer with no sentence of its own. */
 const sample: Readonly<Record<string, string>> = {
   n: '12', severity: 'critical', severities: '12 critical, 12 major, 12 minor', title: 'the export stops', place: '`src/a.ts:4`', policy: 'clean', file: 'x', login: 'x', name: '`x`', value: 'x',
   grade: 'medium', worst: 'high', own: 'medium', patterns: '`dist/**`, `docs/**`', paths: '`src/a.ts`', numbers: '1, 2, 3', names: '`github.com/acme/billing`', causes: 'x', cause: 'x', list: '`github.com/acme/billing`', visibility: 'private',
-  text: 'Return a value.', rule: 'Return a value.', run: 'x', range: '11111111..22222222', version: '0.0.0', conclusion: 'x',
+  text: 'Return a value.', rule: 'Return a value.', run: 'x', range: '11111111..22222222', version: '0.0.0', conclusion: 'x', limit: '12',
 };
 
 describe('the tables of the fixed words', () => {
@@ -46,7 +46,7 @@ describe('the tables of the fixed words', () => {
   });
 
   for (const language of languages) {
-    it(`fail no rule of the language, with the 3 lists of the form report, in ${language}`, () => {
+    it(`fail no rule of the language, with the 4 lists of the form report, in ${language}`, () => {
       for (const [key, text] of [...textsOf(requestsWordTables[language]), ...taken(language)]) assert.deepEqual(languageFailures(filled(text, sample), language), [], `${key}: ${text}`);
     });
   }

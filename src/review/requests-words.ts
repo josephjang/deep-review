@@ -15,11 +15,11 @@
  * A severity and a grade of the risk stay in English in each language, as
  * the values of closed lists that they are, so no table has words for them.
  *
- * The form takes 3 lists of words from `pull-request-words.ts`: the names
- * of the files that set a setting, and the causes of a related repository
- * and of guidelines not read. It takes the naming of a finding by its id
- * from there too, with its own name for a refuted candidate
- * (`requestsNaming`).
+ * The form takes 4 lists of words from `pull-request-words.ts`: the names
+ * of the files that set a setting, the causes of a related repository and
+ * of guidelines not read, and what each search looks for. It takes the
+ * naming of a finding by its id from there too, with its own name for a
+ * refuted candidate (`requestsNaming`).
  */
 import type { FindingNaming } from './finding-names.ts';
 import { primarySubtag } from './language-rules.ts';
@@ -123,8 +123,11 @@ export interface RequestsWords {
   readonly gapRelated: Counted;
   readonly gapRelatedFailure: string;
   readonly gapContext: string;
+  /** The searches that reached their limit of candidates, and a sentence with what some of them look for, which repeats until each is named (R4 of a search at its limit). */
+  readonly gapCandidateLimit: Counted;
+  readonly gapCandidateLimitNames: string;
   /** The lines of the gaps in the shortest form: a count for each kind that has a name, a path or a pattern in the full form. */
-  readonly gapCounts: Readonly<Record<'excluded' | 'oversized' | 'unverified' | 'others' | 'angles' | 'related' | 'contexts', string>>;
+  readonly gapCounts: Readonly<Record<'excluded' | 'oversized' | 'unverified' | 'others' | 'angles' | 'related' | 'contexts' | 'searches', string>>;
 
   readonly relatedTrees: Counted;
   readonly relatedNotes: Readonly<Record<'local' | 'unconfirmed' | 'public' | 'internal' | 'other-owner' | 'under-review', string>>;
@@ -325,6 +328,11 @@ const english: RequestsWords = {
   },
   gapRelatedFailure: 'deep-review did not find which repositories relate to this change, so it read none.',
   gapContext: 'deep-review selected the related repositories without the guidelines of {name}. Cause: {cause}.',
+  gapCandidateLimit: {
+    one: 'The search for this kind of problem reached its limit of {limit} possible defects.',
+    other: 'The search for each of these kinds of problem reached its limit of {limit} possible defects.',
+  },
+  gapCandidateLimitNames: 'There can be more: {names}.',
   gapCounts: {
     excluded: 'Changed files that `scope.exclude` leaves out: {n}.',
     oversized: 'Files too large to read: {n}.',
@@ -333,6 +341,7 @@ const english: RequestsWords = {
     angles: 'Parts of the review that did not run: {n}.',
     related: 'Related repositories not read: {n}.',
     contexts: 'Repositories with guidelines not read: {n}.',
+    searches: 'Kinds of problem for which the search reached its limit of possible defects, so there can be more: {n}.',
   },
 
   relatedTrees: { one: 'This review also read this repository: {list}.', other: 'This review also read these repositories: {list}.' },
@@ -533,6 +542,11 @@ const korean: RequestsWords = {
   gapRelated: same('읽지 않은 관련 저장소가 있습니다: {names}. 원인: {causes}.'),
   gapRelatedFailure: '이 변경과 관련된 저장소를 찾지 못해서, 관련 저장소를 읽지 않았습니다.',
   gapContext: '관련 저장소를 고를 때 {name}의 지침을 사용하지 못했습니다. 원인: {cause}.',
+  gapCandidateLimit: {
+    one: '다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 {limit}건까지 찾았습니다.',
+    other: '다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 {limit}건까지 찾았습니다.',
+  },
+  gapCandidateLimitNames: '문제가 더 있을 수 있습니다: {names}.',
   gapCounts: {
     excluded: '`scope.exclude`가 제외한 변경 파일: {n}개.',
     oversized: '너무 커서 읽지 못한 파일: {n}개.',
@@ -541,6 +555,7 @@ const korean: RequestsWords = {
     angles: '실행하지 않은 리뷰 부분: {n}건.',
     related: '읽지 않은 관련 저장소: {n}개.',
     contexts: '지침을 읽지 못한 저장소: {n}개.',
+    searches: '탐색이 결함 후보 한도에 도달해서 더 있을 수 있는 문제의 종류: {n}개.',
   },
 
   relatedTrees: same('이 리뷰는 다음 저장소도 읽었습니다: {list}.'),

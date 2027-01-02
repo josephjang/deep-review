@@ -1911,6 +1911,8 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
       return factsLine([[labels.workers, String(gap.count)]]);
     case 'assessment':
       return factsLine([[labels.assessment, words.yesNo.yes]]);
+    case 'candidate-limit':
+      return factsLine([[labels['candidate-limit'], valueList(gap.searches.map((search) => words.searches[search]))], [words.searchLimitLabel, String(gap.limit)]]);
     case 'related':
       switch (gap.form) {
         case 'context':

@@ -361,6 +361,16 @@ function gapsOf(page: Page): GapFacts[] {
   return gaps.flatMap((gap): GapFacts[] => (gap.kind !== 'unverified' ? [gap] : gap === unverified[0] ? [joined] : []));
 }
 
+/** The most searches that one sentence names: any 3 of their names fit the limit of a sentence in both languages, and some 4 do not (R14). */
+const maxNamesInSentence = 3;
+
+/** The line of the searches that reached their limit of candidates (R4 of a search at its limit): the sentence on the limit, then as many sentences with their names, in order, as the limit of a sentence asks for. */
+function candidateLimitLine({ fixed, words }: Page, gap: Extract<GapFacts, { readonly kind: 'candidate-limit' }>): string {
+  const names = gap.searches.map((search) => words.searches[search]);
+  const groups = Array.from({ length: Math.ceil(names.length / maxNamesInSentence) }, (_, index) => names.slice(index * maxNamesInSentence, (index + 1) * maxNamesInSentence));
+  return [countedText(fixed.gapCandidateLimit, names.length, { limit: String(gap.limit) }), ...groups.map((group) => filled(fixed.gapCandidateLimitNames, { names: valueList(group) }))].join(' ');
+}
+
 /** The lines of a gap of the review (R10): none for a gap of the fix pass, which a review on a pull request does not have. */
 function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
   const { fixed, words } = page;
@@ -381,6 +391,8 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
       return [countedText(fixed.gapWorkers, gap.count)];
     case 'assessment':
       return [fixed.gapAssessment];
+    case 'candidate-limit':
+      return [candidateLimitLine(page, gap)];
     case 'related':
       switch (gap.form) {
         case 'context':
@@ -425,6 +437,8 @@ function shortestGap({ fixed }: Page, gap: GapFacts): { readonly counts?: Partia
       return { line: countedText(fixed.gapWorkers, gap.count) };
     case 'assessment':
       return { line: fixed.gapAssessment };
+    case 'candidate-limit':
+      return { counts: { searches: gap.searches.length } };
     case 'check':
     case 'budget':
     case 'series':
@@ -447,7 +461,7 @@ function shortestGap({ fixed }: Page, gap: GapFacts): { readonly counts?: Partia
 
 /** The counts of the gaps in the shortest form, in the order of their lines (R16). */
 function gapCountsOf(page: Page): GapCounts {
-  const counts: Record<keyof GapCounts, number> = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0 };
+  const counts: Record<keyof GapCounts, number> = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0, searches: 0 };
   const keys = Object.keys(counts) as (keyof GapCounts)[];
   for (const gap of gapsOf(page)) {
     const added = shortestGap(page, gap).counts;
@@ -459,12 +473,14 @@ function gapCountsOf(page: Page): GapCounts {
 /** Whether the full form names something in a gap, a path, a pattern or a number, which the shortest form leaves out: each kind with a count but the other possible defects, whose line has only a count in the 2 forms. */
 const namesGap = (page: Page): boolean => Object.entries(gapCountsOf(page)).some(([kind, count]) => kind !== 'others' && count > 0);
 
-/** The lines of the gaps in the shortest form (R16): each count, then each fixed line. */
+/** The lines of the gaps in the shortest form (R16): each count, then each fixed line, and last the count of the searches at their limit, since each of these did run (R1 of a search at its limit). */
 function gapCountLines(page: Page): string[] {
   const counts = gapCountsOf(page);
+  const countLine = (key: keyof GapCounts): string[] => (counts[key] > 0 ? [filled(page.fixed.gapCounts[key], { n: String(counts[key]) })] : []);
   return [
-    ...(Object.keys(counts) as (keyof GapCounts)[]).filter((key) => counts[key] > 0).map((key) => filled(page.fixed.gapCounts[key], { n: String(counts[key]) })),
+    ...(Object.keys(counts) as (keyof GapCounts)[]).filter((key) => key !== 'searches').flatMap(countLine),
     ...gapsOf(page).flatMap((gap) => shortestGap(page, gap).line ?? []),
+    ...countLine('searches'),
   ];
 }
 
