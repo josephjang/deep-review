@@ -175,19 +175,28 @@ function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): strin
   return notRead ?? `run ${after.id} recorded no ${after.review!.ranking === null ? 'ranking' : 'decisions'}`;
 }
 
+/** The checkers of the new candidates by role, and the facts of each. */
+interface SweepCheckers {
+  readonly checkers: Readonly<Record<CheckerRole, Checker>>;
+  readonly facts: Readonly<Record<CheckerRole, CheckerFacts>>;
+}
+
 /** The checkers of the new candidates: each role as the roles assemble it, with the settings of the last worker of that role in the recorded run, or those of the policy. */
-function checkersOf(swept: SweptRun, evidence: EvidenceStore, role: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): Record<CheckerRole, { readonly checker: Checker; readonly facts: CheckerFacts }> {
+function checkersOf(swept: SweptRun, evidence: EvidenceStore, role: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): SweepCheckers {
   const { state, after } = swept;
-  return recordOf(checkerRoles, (key) => {
-    const recorded = Object.values(after.workers).map((worker) => worker.launch).findLast((launch) => parseUnitLabel(launch.label)?.role === key) ?? null;
-    const checker = replayedRole({ ...role, role: key, state, recorded });
+  const launches = Object.values(after.workers).map((worker) => worker.launch);
+  const recordedLaunches = recordOf(checkerRoles, (key) => launches.findLast((launch) => parseUnitLabel(launch.label)?.role === key) ?? null);
+  const checkers = recordOf(checkerRoles, (key) => replayedRole({ ...role, role: key, state, recorded: recordedLaunches[key] }));
+  const facts = recordOf(checkerRoles, (key): CheckerFacts => {
+    const { assembled, settings: { model, effort, from } } = checkers[key];
+    const recorded = recordedLaunches[key];
     const same = recorded === null ? null : comparedOrReason(() => {
       const prompt = evidence.read(recorded.prompt).toString('utf8');
-      return withRoleText(prompt, checker.assembled.prompt) === prompt;
+      return withRoleText(prompt, assembled.prompt) === prompt;
     });
-    const { model, effort, from } = checker.settings;
-    return { checker, facts: { model, effort, settingsFrom: from, rolePromptAsRecorded: typeof same === 'boolean' ? same : null } };
+    return { model, effort, settingsFrom: from, rolePromptAsRecorded: typeof same === 'boolean' ? same : null };
   });
+  return { checkers, facts };
 }
 
 /** The phase that launches each checker. */
@@ -262,7 +271,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   const adapter = runtimes.get(options.runtime);
   const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: launch, model: options.model, effort: options.effort });
   // Read before the sweep is paid for, so that settings which cannot run refuse the replay and not its checks.
-  const checkers = options.verify === true ? checkersOf(swept, evidence, { rolesRoot: options.rolesRoot, platform, adapter }) : null;
+  const checking = options.verify === true ? checkersOf(swept, evidence, { rolesRoot: options.rolesRoot, platform, adapter }) : null;
   const task = taskFor(unit, review);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const prompt = composeWorkerPrompt(assembled.prompt, { role, phase: unit.phase, unitKey: unit.key, task }, block);
@@ -296,8 +305,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   log(`the recorded sweep, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(recordedSweep)}`);
   if (facts.recorded.missing !== null) log(`not every recorded candidate has a verdict, a severity and a decision here: ${facts.recorded.missing}`);
   log(`the worker runs on ${runsOnWords(adapter.name, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
-  const checkerFacts = checkers === null ? null : recordOf(checkerRoles, (key) => checkers[key].facts);
-  if (checkerFacts !== null) log(`for the new candidates, ${checkersWords(adapter.name, checkerFacts, checkerRoles)}`);
+  if (checking !== null) log(`for the new candidates, ${checkersWords(adapter.name, checking.facts, checkerRoles)}`);
   logToolsPath(settings, log);
   log(sameAsRecordedLine(options.rolesRoot, same, 'candidates'));
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
@@ -311,7 +319,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   if (options.printTask === true) {
     write(promptFileName(1), prompt);
     writeFacts(facts);
-    log(`print task: the prompt of the first attempt, ${String(Buffer.byteLength(prompt, 'utf8'))} bytes, at ${join(output, promptFileName(1))}; nothing was launched${checkers === null ? '' : ', so there are no candidates to check'}`);
+    log(`print task: the prompt of the first attempt, ${String(Buffer.byteLength(prompt, 'utf8'))} bytes, at ${join(output, promptFileName(1))}; nothing was launched${checking === null ? '' : ', so there are no candidates to check'}`);
     return { facts, complete: true };
   }
 
@@ -356,15 +364,15 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   };
   const found = measure(accepted.value, null);
   log(`the replayed sweep: ${factsLine(found.replayed!)}`);
-  if (checkers === null || checkerFacts === null) return { facts: found, complete: true };
+  if (checking === null) return { facts: found, complete: true };
 
   const { state: checkedRun, attempts: checkAttempts, spend: checksSpend, stopped } = await checkSweep({
     options, runtimes, adapter, platform, tree, output, write,
-    checkers: recordOf(checkerRoles, (key) => checkers[key].checker),
+    checkers: checking.checkers,
     state: accepted.value,
     scopeBlock: block,
   });
-  const verified = measure(checkedRun, { roles: checkerFacts, attempts: checkAttempts, spend: checksSpend, stopped });
+  const verified = measure(checkedRun, { roles: checking.facts, attempts: checkAttempts, spend: checksSpend, stopped });
   log(`the replayed sweep, checked: ${factsLine(verified.replayed!)}`);
   if (stopped !== null) log(`the checks stopped before their end: ${stopped}`);
   return { facts: verified, complete: verified.replayed!.unverified + verified.replayed!.notJudged === 0 };
