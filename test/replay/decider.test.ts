@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
@@ -324,8 +324,26 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     const link = newDirectory('tree-link');
     symlinkSync(box.repo, link, 'junction');
     for (const output of [join(box.repo, 'replay-out'), join(link, 'replay-out')]) {
-      await assert.rejects(replay({ output, printTask: true }), (error: unknown) => error instanceof ReplayRefusedError && /^The output directory .* is inside the tree /.test(error.message), output);
+      await assert.rejects(replay({ output, printTask: true }), (error: unknown) => error instanceof ReplayRefusedError && /^The output directory .* is inside the tree .*, where the decider would read the replay's files and they would read as changes to the tree; give it an output directory outside the tree$/.test(error.message), output);
       assert.ok(!existsSync(output), `nothing was written at ${output}`);
     }
+  });
+
+  it('refuses a tree that differs from the reviewed commit, and an output directory that holds anything', async () => {
+    const added = join(box.repo, 'added.txt');
+    writeFileSync(added, 'a change\n');
+    try {
+      const output = newDirectory('changed-tree');
+      await assert.rejects(replay({ output, printTask: true }), (error: unknown) => error instanceof ReplayRefusedError && error.message.includes(` is not the tree run ${runId} reviewed: `));
+      assert.ok(!existsSync(output));
+    } finally {
+      rmSync(added);
+    }
+
+    const used = newDirectory('used');
+    mkdirSync(used);
+    writeFileSync(join(used, 'kept.txt'), 'kept');
+    await assert.rejects(replay({ output: used, printTask: true }), { name: 'ReplayRefusedError', message: `The output directory ${used} is not empty; give each replay a directory of its own` });
+    assert.deepEqual(readdirSync(used), ['kept.txt']);
   });
 });

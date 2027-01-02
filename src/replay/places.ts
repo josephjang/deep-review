@@ -1,6 +1,7 @@
 /**
  * Where a replay runs and where it writes, checked before any worker is
- * paid for, as the replays of the assessor and of the writer take them.
+ * paid for, as the replays of merge-rank, the decider, the writer, the
+ * assessor and the valuer take them.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';

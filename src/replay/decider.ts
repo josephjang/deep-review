@@ -16,7 +16,7 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
@@ -28,7 +28,6 @@ import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
-import { isInside } from '../paths.ts';
 import { briefOf } from '../review/brief.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
@@ -48,8 +47,9 @@ import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { maxReplayAttempts, promptFileName, runAttempts, type Checked } from './attempts.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { replayPlaces } from './places.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
-import { treeDifferences, writeWhole } from './run.ts';
+import { writeWhole } from './run.ts';
 import { replaySettings } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
@@ -363,12 +363,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const scope = state.scope!;
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
 
-  const tree = locateCheckpoint(options.tree).worktree;
-  const differences = treeDifferences(state, tree);
-  if (differences.length > 0) throw new ReplayRefusedError(`${tree} is not the tree run ${state.id} reviewed: ${differences.join('; ')}`);
-  const output = resolve(options.output);
-  if (isInside(tree, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the tree ${tree}, where the decider would read the replay's files and they would read as changes to the tree; give it an output directory outside the tree`);
-  if (existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each replay a directory of its own`);
+  const { tree, output } = replayPlaces(state, options, 'where the decider would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
