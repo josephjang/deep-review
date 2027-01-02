@@ -6,7 +6,7 @@
  * model and no ledger is read here.
  */
 import type { FoldedDecision, RankedFinding, Spend } from '../checkpoint/events.ts';
-import { factsTable, idList } from '../review/markdown.ts';
+import { capitalized, factsTable, idList } from '../review/markdown.ts';
 import { decisionCounts, decisionKinds, leaveReasons, severities, type DecisionKind, type LeaveReason, type Severity } from '../review/vocabulary.ts';
 import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
 import { readingWords, readSeverityValues, severityAxes, type AxisReading, type AxisValue } from './severity-values.ts';
@@ -135,7 +135,7 @@ export function renderDecisionComparison(run: string, recorded: DecisionSide, re
   const unread = effectsNotRead(findings);
   const named = ({ finding, id }: ReadFinding): string => `Finding ${String(finding)} (${id})`;
   const changedLines = (entries: readonly ChangedDecision[]): string[] => listOr(entries.map((entry) => `${named(entry)}, ${entry.severity}, effect ${readingWords(entry.effect)}: ${decisionWords(entry.recorded)} to ${decisionWords(entry.replayed)}.`), 'None.');
-  const withoutRejected = sides.flatMap(([name, { facts: { effectNone: { withoutRejected: { ids } } } }]) => (ids.length === 0 ? [] : [`${name === 'recorded' ? 'Recorded' : 'Replayed'}: ${idList(ids)}.`]));
+  const withoutRejected = sides.flatMap(([name, { facts: { effectNone: { withoutRejected: { ids } } } }]) => (ids.length === 0 ? [] : [`${capitalized(name)}: ${idList(ids)}.`]));
   return `${[
     `# The decisions of run ${run}, replayed`,
     '',
