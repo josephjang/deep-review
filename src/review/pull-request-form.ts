@@ -709,19 +709,24 @@ const candidatePlaces = (view: FormView, candidates: readonly Resolved[]): strin
  * writer's text, or the recorded words of each verifier that could not
  * settle a fact and the finder's summary of each candidate that no
  * verifier examined; and a sentence for each way in which the ledger holds
- * no reason (R3).
+ * no reason (R3), or, when the texts can be about more than one candidate,
+ * a label with the places of those it is about, since `this part` would
+ * not say which one it means (PD4).
  */
 function partReason(view: FormView, finding: FindingView, { confirmed, unconfirmed, choices }: MixedVerdicts, say: Speaker, shape: 'folded' | 'inline'): string[] {
   const { words } = view;
   const factsLeft = unconfirmed.flatMap(({ resolution }) => (resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
   const unexamined = unconfirmed.filter(({ resolution }) => resolution.unverified);
-  const before = [...unconfirmed, ...choices].some(withoutKind);
   const recorded = choices.filter((resolved) => !withoutKind(resolved));
+  const plausible = [...unconfirmed, ...choices.filter(withoutKind)];
+  const before = plausible.filter(withoutKind);
+  const noReason = (candidates: readonly Resolved[], sentence: string, label: string): string[] =>
+    (candidates.length === 0 ? [] : [plausible.length === 1 ? sentence : factsLine([[label, candidatePlaces(view, candidates)]])]);
   const kinds = [...(factsLeft.length === 0 ? [] : [words.unconfirmedKinds.fact]), ...(unexamined.length === 0 ? [] : [words.unverifiedMark])];
   const summary = kinds.length === 0 ? words.inPartSummary : labeledValue(words.inPartSummary, valueList(kinds));
   const places = factsLine([
     ['CONFIRMED', candidatePlaces(view, confirmed)],
-    ['PLAUSIBLE', candidatePlaces(view, [...unconfirmed, ...choices.filter(withoutKind)])],
+    ['PLAUSIBLE', candidatePlaces(view, plausible)],
     ...(recorded.length === 0 ? [] : [[words.inPartChoiceLabel, candidatePlaces(view, recorded)] as const]),
   ]);
   const written = shape === 'folded' ? finding.written?.unconfirmed ?? null : null;
@@ -730,8 +735,8 @@ function partReason(view: FormView, finding: FindingView, { confirmed, unconfirm
       ...factsLeft.map((text) => recordedWords(view, 'verifier', sentenceText(say.words(text)))),
       ...unexamined.map(({ candidate }) => recordedWords(view, 'finder', sentenceText(say.words(candidate.summary)))),
     ]),
-    ...(unexamined.length === 0 ? [] : [words.inPartUnverified]),
-    ...(before ? [words.inPartBefore] : []),
+    ...noReason(unexamined, words.inPartUnverified, words.inPartUnverifiedLabel),
+    ...noReason(before, words.inPartBefore, words.inPartBeforeLabel),
   ];
   return shape === 'inline' ? [`**${summary}.** ${[places, ...texts].join(' ')}`] : details(summary, [places], ...texts.map((text) => [text]));
 }

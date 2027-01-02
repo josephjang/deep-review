@@ -248,6 +248,9 @@ export interface PullRequestWords {
   readonly inPartChoiceLabel: string;
   readonly inPartUnverified: string;
   readonly inPartBefore: string;
+  /** The labels that take the place of the 2 sentences above when a fold is about more than one candidate, each before the places of those it is about (PD4 of the unconfirmed part of a merged finding). */
+  readonly inPartUnverifiedLabel: string;
+  readonly inPartBeforeLabel: string;
   readonly actionLabel: string;
   readonly departureLabel: string;
   readonly ruleLabel: string;
@@ -780,6 +783,8 @@ const english: PullRequestWords = {
   inPartChoiceLabel: 'The problem is there, and a choice remains',
   inPartUnverified: 'No verifier examined this part, since its verifier failed twice.',
   inPartBefore: 'The verdict of this part was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.',
+  inPartUnverifiedLabel: 'Not examined by a verifier, since its verifier failed twice',
+  inPartBeforeLabel: 'Verdict recorded before verifiers gave their reason on its own, with its evidence in the report of the run',
   actionLabel: '**What deep-review would do.**',
   departureLabel: '**Against a written rule.**',
   ruleLabel: 'Rule',
@@ -1272,6 +1277,8 @@ const korean: PullRequestWords = {
   inPartChoiceLabel: '문제는 확인했고 선택이 남음',
   inPartUnverified: '이 부분은 검증 작업자가 두 번 실패해 아무도 검토하지 않았습니다.',
   inPartBefore: '이 부분의 판정은 검증 작업자가 이유를 따로 밝히기 전에 기록되었습니다. 근거는 실행 보고서에 있습니다.',
+  inPartUnverifiedLabel: '검증 작업자가 두 번 실패해 아무도 검토하지 않음',
+  inPartBeforeLabel: '검증 작업자가 이유를 따로 밝히기 전에 기록된 판정이며 근거는 실행 보고서에 있음',
   actionLabel: '**deep-review가 할 일.**',
   departureLabel: '**규칙 예외 수정.**',
   ruleLabel: '규칙',
