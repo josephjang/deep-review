@@ -512,8 +512,10 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     comparison: null,
   };
 
+  // Why the settings are the policy's, which the log and `roleNote` both say.
+  const noLaunchReason = 'since the run recorded no decider launch on this runtime';
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
-  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
+  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : `as the roles' policy has it, ${noLaunchReason}`}`);
   logToolsPath(settings, log);
   if (same !== null) log(sameAsRecordedLine(options.rolesRoot, same));
   const { decisions: recordedDecisions, noDecisions, toldOfRefusal } = facts.recorded;
@@ -556,7 +558,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
 
   const launchedFacts = {
     ...facts,
-    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : 'the roles\' policy, since the run recorded no decider launch on this runtime'}.`,
+    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : `the roles' policy, ${noLaunchReason}`}.`,
     attempts,
     spend,
   } satisfies UnacceptedReplayFacts;
