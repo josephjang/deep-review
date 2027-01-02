@@ -274,6 +274,18 @@ function reportAsks(ids: readonly string[], report: ReportCheckInput): string[] 
 }
 
 /**
+ * What the task says of the ranked findings that are confirmed in part, in
+ * rank order, or nothing when there is none (R7 of the unconfirmed part of
+ * a merged finding): which they are, and what the writer may state of them
+ * as a fact. Each version of the answer is asked this, since the data of
+ * each marks such a finding (`findingLines`).
+ */
+function inPartAsks(inPart: readonly string[]): string[] {
+  if (inPart.length === 0) return [];
+  return ['', `${inPart.length === 1 ? 'This finding is' : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? 'it' : 'each'}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`];
+}
+
+/**
  * What an answer of version 4 is asked first (R2, PD10 of the review in
  * the writer's words): the findings to explain, each with an entry of
  * `findings`; the findings left as is, each with an entry of `left`; and
@@ -283,10 +295,11 @@ function reportAsks(ids: readonly string[], report: ReportCheckInput): string[] 
  * part is not confirmed and why. A run recorded before verdicts said why
  * cannot show a PLAUSIBLE one otherwise, since its evidence may say it in
  * free text. `inPart` has the ranked findings that are confirmed in part,
- * in rank order, which the last paragraph is about (R7, PD6 of the
- * unconfirmed part of a merged finding): the role prompt knows a finding
- * as confirmed or not, so the task says which of its statements do not
- * hold for these.
+ * in rank order, which the last paragraphs are about (`inPartAsks`; R7,
+ * PD6 of the unconfirmed part of a merged finding): the role prompt knows a
+ * finding as confirmed or not, so the task says which of its statements do
+ * not hold for these. Only version 4 and later are asked for
+ * `unconfirmed`, since an earlier answer has no such field.
  */
 function writtenAsks(ids: readonly string[], left: readonly string[], unconfirmed: readonly string[], inPart: readonly string[]): string[] {
   const due = unconfirmed.filter((id) => inPart.includes(id));
@@ -305,13 +318,10 @@ function writtenAsks(ids: readonly string[], left: readonly string[], unconfirme
     unconfirmed.length === 0
       ? 'No finding you explain has a PLAUSIBLE verdict whose verifier said why it is not CONFIRMED, so give every `unconfirmed` null.'
       : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, 'finding', 'findings')} is not CONFIRMED, ${source}, and give it null for every other: ${idList(unconfirmed)}.${sources} A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
-    ...(inPart.length === 0 ? [] : [
+    ...inPartAsks(inPart),
+    ...(due.length === 0 ? [] : [
       '',
-      `${inPart.length === 1 ? 'This finding is' : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? 'it' : 'each'}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`,
-      ...(due.length === 0 ? [] : [
-        '',
-        `Your role prompt gives \`unconfirmed\` only to a PLAUSIBLE finding. The review needs it also for ${due.length === 1 ? 'this finding that is' : 'these findings that are'} CONFIRMED in part: ${idList(due)}. Say in it which part of the finding is not confirmed, and why: the fact on the line \`not CONFIRMED, a fact not settled\` of a candidate, what the evidence of a candidate with no such line says, or, for a candidate that no verifier examined, that nobody examined what it claims.`,
-      ]),
+      `Your role prompt gives \`unconfirmed\` only to a PLAUSIBLE finding. The review needs it also for ${due.length === 1 ? 'this finding that is' : 'these findings that are'} CONFIRMED in part: ${idList(due)}. Say in it which part of the finding is not confirmed, and why: the fact on the line \`not CONFIRMED, a fact not settled\` of a candidate, what the evidence of a candidate with no such line says, or, for a candidate that no verifier examined, that nobody examined what it claims.`,
     ]),
   ];
 }
@@ -470,6 +480,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
       ids.length === 0
         ? `No finding of this review asks a person to act, so you explain none: give the conclusion with no action, ${version === 1 ? 'the account' : 'no area'}, and no entry in \`findings\`.`
         : `Explain these ${counted(ids.length, 'finding', 'findings')}, each by its id, with an action of the conclusion and an entry of \`findings\`: ${ids.join(', ')}. Every other finding below is context, which you explain nowhere.`,
+      ...inPartAsks(inPart),
     ]),
     ...(report === null ? [] : ['', ...reportAsks(ids, report).flatMap((line, index) => (index === 0 ? [line] : ['', line]))]),
     '',
