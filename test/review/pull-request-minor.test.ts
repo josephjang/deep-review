@@ -7,6 +7,7 @@ import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-req
 import { individualValues, placeFindings, recordedValuesOf, type MinorValues } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { minorValues, type MinorValue } from '../../src/review/vocabulary.ts';
+import { withVerdicts } from '../helpers/merged-verdicts.ts';
 import { inKorean, minorForm, minorState, type MinorFinding } from '../helpers/minor-form.ts';
 import { filesWith, renderedOf, statesOf, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { askDecision, lowRisk, minorPullRequest, originDecisions, originOfValue, withSeverity, worstCaseLimitsPullRequest, type MinorSettings } from '../helpers/review-history.ts';
@@ -260,6 +261,21 @@ for (const language of languages) {
       assert.notEqual(stepsOf(individual).at(-1), 'floor');
       assert.deepEqual(commented(individual), ['RIPPLE-1', 'RIPPLE-3', 'RIPPLE-4', 'RIPPLE-5']);
       for (const comment of individual.comments.slice(1)) includes(comment.body, 'w'.repeat(100));
+    });
+  });
+
+  describe(`the meaning of a verdict confirmed in part, in ${language} (PD11 of the unconfirmed part of a merged finding)`, () => {
+    it('is in the review once when a finding with that verdict is in it, and not when counted leaves out the only one', () => {
+      const words = pullRequestWordTables[language];
+      const ask = { ...askDecision('RIPPLE-1', false), settled: [], origin: originOfValue('introduced') };
+      const state = withVerdicts(minorPullRequest({}, [ask, originDecisions[1]!]).fold(), { 'RIPPLE-1': 'confirmed', 'SWEEP-2': 'fact' });
+      for (const value of minorValues) {
+        const form = formIn(language, state, { fix: 'individual', ask: value });
+        const shown = value !== 'counted';
+        assert.equal(form.body.split(words.inPartMeaning).length - 1, shown ? 1 : 0, `the meaning with ${value}`);
+        assert.equal([form.body, ...form.comments.map((comment) => comment.body)].join('\n').includes(words.inPartVerdict), shown, `the words with ${value}`);
+        includes(form.body, words.verdictMeanings);
+      }
     });
   });
 

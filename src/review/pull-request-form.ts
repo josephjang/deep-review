@@ -1982,10 +1982,10 @@ function severityLine(view: FormView): string {
   return factsLine([[labels.findings, String(counts.findings)], [labels.critical, String(counts.critical)], [labels.major, String(counts.major - counts.critical)], [labels.minor, String(counts.minor)]]);
 }
 
-/** What the verdicts and the severities mean, what the grades of the risk mean for a run with a grade of deep-review's, and what each need means when a finding waits on a person; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). Fixed texts, which the floor keeps. */
+/** What the verdicts and the severities mean, with what CONFIRMED in part means when a finding that the review shows has it (PD11 of the unconfirmed part of a merged finding), what the grades of the risk mean for a run with a grade of deep-review's, and what each need means when a finding waits on a person; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). Fixed texts, which the floor keeps. */
 function meaningBlocks(view: FormView): string[][] {
   const { words, counts } = view;
-  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), ...(view.findings.some((finding) => finding.inPart !== null) ? [words.inPartMeaning] : []), words.severityMeanings].join(' ');
+  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), ...(view.findings.some((finding) => finding.inPart !== null && !notShown(finding)) ? [words.inPartMeaning] : []), words.severityMeanings].join(' ');
   const risk = view.brief.risk.state === 'assessed' ? [[words.riskMeanings]] : [];
   const needs = view.findings.some((finding) => needOf(finding) !== 'nothing')
     ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...waitingNeeds.map((need) => `- **${words.needValues[need]}**: ${words.needMeanings[need]}`)]]
