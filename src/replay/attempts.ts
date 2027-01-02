@@ -8,6 +8,7 @@
 import { join } from 'node:path';
 import { Checkpoint } from '../checkpoint/checkpoint.ts';
 import type { Spend } from '../checkpoint/events.ts';
+import type { RunState } from '../checkpoint/fold.ts';
 import { ghTokenVariables } from '../github/gh.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
@@ -18,7 +19,7 @@ import type { InvocationInput } from '../runtime/contract.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import { runWorker, type WorkerReceipt } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
-import { replayCheckpointDirectoryName } from './run.ts';
+import { replayCheckpointDirectoryName, treeDifferences } from './run.ts';
 import type { ReplaySettings } from './settings.ts';
 
 /** The workers a replay launches at most, as a phase gives its unit: one and one more after a failure. */
@@ -129,10 +130,10 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
 
 /** What the attempts of a replay run with. */
 export interface AttemptsInput<T> extends LaunchInput {
+  /** The recorded run: its scope is what the tree is compared with after the workers, and the workers of a run of a pull request are launched without the variables that hold a token for gh. */
+  readonly state: RunState;
   readonly tree: string;
   readonly output: string;
-  /** Whether the recorded run reviewed a pull request, whose workers are launched without the variables that hold a token for gh. */
-  readonly pullRequest: boolean;
   readonly label: string;
   readonly outputSchema: InvocationInput['outputSchema'];
   /** The prompt of the next attempt, given what the check refused each earlier one for. */
@@ -162,15 +163,17 @@ function checkedAnswer<T>(receipt: WorkerReceipt, check: (answer: unknown) => T)
 /**
  * Launch up to `maxReplayAttempts` workers, one after the other, until the
  * check accepts an answer. Each prompt and answer is written as it is made,
- * so nothing a worker was paid for is lost to a later failure.
+ * so nothing a worker was paid for is lost to a later failure. A tree that
+ * the workers left changed is said in the log after the last attempt, and
+ * stops nothing: a second attempt runs, and an accepted answer is used.
  */
 export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<T>> {
-  const { options, runtimes, adapter, platform, settings, label, outputSchema } = input;
+  const { options, runtimes, adapter, platform, settings, state, tree, label, outputSchema } = input;
   const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
-    const run = replay.createRun({ worktree: input.tree });
+    const run = replay.createRun({ worktree: tree });
     // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
-    const environment = input.pullRequest ? withoutVariables(options.environment ?? process.env, ghTokenVariables, platform) : options.environment;
+    const environment = (state.scope?.pullRequest ?? null) === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const attempts: Attempt<T>[] = [];
     const refused: string[] = [];
     let accepted: Attempts<T>['accepted'] = null;
@@ -187,6 +190,8 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
       // Only a refusal of the check is named to the next attempt, as the decision phase names only those (R9 of the settled choice).
       if (checked.kind === 'refused') refused.push(checked.reason);
     }
+    const changes = treeDifferences(state, tree);
+    if (changes.length > 0) options.log(`the workers left the tree changed: ${changes.join('; ')}`);
     return { attempts, accepted, spend: spendOf(settledWorkers(replay.fold(run.id)), adapter) };
   } finally {
     replay.close();

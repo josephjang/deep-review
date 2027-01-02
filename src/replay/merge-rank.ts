@@ -44,7 +44,7 @@ import { replayPlaces } from './places.ts';
 import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts, type SameAsRecorded } from './ranking-facts.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
-import { treeDifferences, writeWhole } from './run.ts';
+import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
@@ -251,9 +251,9 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
     adapter,
     platform,
     settings,
+    state,
     tree,
     output,
-    pullRequest: scope.pullRequest !== null,
     label: unitLabel(role, unit.phase, unit.key),
     outputSchema: mergeRankOutputSchema,
     promptOf: () => prompt,
@@ -263,8 +263,6 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
     },
     write,
   });
-  const changes = treeDifferences(state, tree);
-  if (changes.length > 0) log(`the workers left the tree changed: ${changes.join('; ')}`);
   const attempts = launched.map((attempt): MergeRankAttempt => {
     const { inputTokens, cachedInputTokens, outputTokens } = attempt.spend;
     return { ...attemptRecord(attempt), inputTokens, cachedInputTokens, outputTokens };

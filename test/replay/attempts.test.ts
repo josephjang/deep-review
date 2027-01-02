@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
+import type { RunState } from '../../src/checkpoint/fold.ts';
 import { answerFileName, attemptRecord, launchReplayWorker, runAttempts, type Attempts, type AttemptsInput } from '../../src/replay/attempts.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { answerSchema, baseEnvironment, fakeClaude, type Recorded } from '../helpers/launcher.ts';
+import { git, repositoryWith } from '../helpers/repository.ts';
 
 /** The prompt of a worker that the fake finds its scripted answer for. */
 const prompt = 'Role: decider\nUnit: decision\nPhase: decision\n';
@@ -22,7 +24,8 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
   beforeEach(() => {
     directory = realpathSync.native(mkdtempSync(join(tmpdir(), 'deep-review-attempts-')));
     [tree, output] = [join(directory, 'tree'), join(directory, 'output')];
-    for (const path of [tree, output]) mkdirSync(path);
+    repositoryWith(tree, {});
+    mkdirSync(output);
     record = join(directory, 'record.json');
   });
 
@@ -46,11 +49,14 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
     } as const;
   };
 
+  /** A recorded run that reviewed the one commit of the tree, as a pull request or not. */
+  const stateOf = (pullRequest: object | null): RunState => ({ id: 'run-1', scope: { head: git(tree, 'rev-parse', 'HEAD'), files: [], request: { exclude: [] }, pullRequest } }) as unknown as RunState;
+
   const attemptsOf = (script: Script, change: Partial<AttemptsInput<string>> = {}): Promise<Attempts<string>> => runAttempts({
     ...inputOf(script),
+    state: stateOf({ number: 42 }),
     tree,
     output,
-    pullRequest: true,
     promptOf: () => prompt,
     check: (answer) => {
       const { answer: text } = answer as { readonly answer: string };
@@ -93,10 +99,28 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
     assert.deepEqual([none.attempts.map(({ checked }) => checked.kind), none.accepted], [['refused', 'refused'], null]);
   });
 
+  it('says once, after the last attempt, that the workers left the tree changed, and still runs the second attempt and uses its answer', async () => {
+    const lines: string[] = [];
+    const script: Script = { decider: [{ edits: [{ writes: { 'left.txt': 'by the first worker' } }], output: { answer: 'refuse' } }, { output: { answer: 'ok' } }] };
+    const { options } = inputOf(script);
+    const { attempts, accepted } = await attemptsOf(script, { options: { ...options, log: (line) => lines.push(line) } });
+
+    assert.deepEqual([attempts.map(({ checked }) => checked.kind), accepted?.value], [['refused', 'accepted'], 'ok']);
+    assert.deepEqual(lines.slice(2), ['the workers left the tree changed: left.txt is changed or untracked']);
+  });
+
+  it('says nothing of a tree that the workers left as it was', async () => {
+    const lines: string[] = [];
+    const script: Script = { decider: { output: { answer: 'ok' } } };
+    await attemptsOf(script, { options: { ...inputOf(script).options, log: (line) => lines.push(line) } });
+    assert.equal(lines.length, 1, lines.join('\n'));
+    assert.match(lines[0]!, /^attempt 1 of 2: accepted /);
+  });
+
   it('withholds the token for gh from the worker of a run of a pull request, and from no other', async () => {
     await attemptsOf({ decider: { output: { answer: 'ok' } } });
     assert.equal(seen().environment.GH_TOKEN, undefined);
-    await attemptsOf({ decider: { output: { answer: 'ok' } } }, { pullRequest: false });
+    await attemptsOf({ decider: { output: { answer: 'ok' } } }, { state: stateOf(null) });
     assert.equal(seen().environment.GH_TOKEN, 'secret');
   });
 
