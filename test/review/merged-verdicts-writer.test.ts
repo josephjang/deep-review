@@ -10,7 +10,7 @@ import { decisionFactsOf } from '../../src/review/explanation.ts';
 import type { PublishForm } from '../../src/review/vocabulary.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { factOf, mergedRun, withAngle, withNothingMerged, withThirdCandidate, withVerdicts, type CandidateVerdict } from '../helpers/merged-verdicts.ts';
-import { originDecisions } from '../helpers/review-history.ts';
+import { decidedOf, decisions, mergeRanked, originDecisions, withBaseChecks, withCitedRuns, withCoreForm, withDocumentationStep, withPullRequest, withReportForm } from '../helpers/review-history.ts';
 
 // The unconfirmed part of a merged finding in the task of the writer, and which texts the checks of the answer ask for (R7).
 
@@ -80,6 +80,23 @@ describe('a finding that is confirmed in part in the task of the writer (R7)', (
     const task = taskOf(verdicts('fact', 'confirmed', left));
     assert.match(task, /^This finding is CONFIRMED in part: RIPPLE-1\. /m);
     assert.doesNotMatch(task, /^Your role prompt gives `unconfirmed`/m);
+  });
+
+  it('tells the writer of an answer of versions 1 to 3 to state only what is confirmed too, and asks it for no `unconfirmed`, which its answer does not have', () => {
+    const first = withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(mergeRanked(), decisions), null))));
+    const paragraph = (task: string): string | undefined => lineOf(task, 'This finding is CONFIRMED in part: RIPPLE-1. ');
+    const later = paragraph(taskOf(verdicts('fact', 'confirmed')));
+    assert.match(later!, /never state as a fact what only a candidate that is not confirmed claims/);
+    for (const [version, history] of [[1, first], [2, withReportForm(first)], [3, withCoreForm(first)]] as const) {
+      const running = history.start('explanation').fold();
+      const older = (primary: CandidateVerdict, merged: CandidateVerdict): string => writerTask(verdicts(primary, merged, running), input);
+      for (const [primary, merged] of [['fact', 'confirmed'], ['confirmed', 'fact'], ['confirmed', 'unexamined']] as const) {
+        const task = older(primary, merged);
+        assert.equal(paragraph(task), later, `version ${String(version)}, ${primary}, ${merged}`);
+        assert.doesNotMatch(task, /`unconfirmed`/, `version ${String(version)}, ${primary}, ${merged}`);
+      }
+      for (const [primary, merged] of [['confirmed', 'choice'], ['confirmed', 'confirmed'], ['fact', 'fact']] as const) assert.doesNotMatch(older(primary, merged), /in part|never state as a fact/, `version ${String(version)}, ${primary}, ${merged}`);
+    }
   });
 
   it('asks the checks for `unconfirmed` of each finding that is confirmed in part and of no other finding with a CONFIRMED candidate', () => {
