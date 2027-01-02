@@ -1,26 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
 import { recordedFormOf } from '../../src/checkpoint/settings-state.ts';
-import type { WriterAnswer } from '../../src/review/explanation.ts';
 import { placeFindings, recordedValuesOf } from '../../src/review/pull-request-view.ts';
 import { dryRunLines, formOfReview } from '../../src/review/publish.ts';
 import { publishForms, type PublishForm } from '../../src/review/vocabulary.ts';
-import { filesWith, machine, writerAnswer } from '../helpers/pull-request-review.ts';
+import { dryRunOf, filesWith, machine, writerAnswer } from '../helpers/pull-request-review.ts';
 import { askDecision, originDecisions, originOfValue, type History } from '../helpers/review-history.ts';
 import { requestsRun, shortAnswer, threeDecisions, type RequestsRun } from '../helpers/requests-form.ts';
 
 // R1, R2, R16, R18 and R19 of the review that gives requests: what `publish` reads of the form that a run recorded.
-
-/** The dry run of `state` in the form it recorded, or `report` for a run that recorded none, as `publish` makes it. */
-function dryRunOf(state: RunState, answer: WriterAnswer | null = null): string[] {
-  const review = state.review!;
-  const form = recordedFormOf(review)?.value ?? 'report';
-  const places = placeFindings(review, filesWith(), recordedValuesOf(review), form);
-  const made = formOfReview(form, { state, fixPass: 'to-come', answer, places, machine, engine: '0.0.0+dev', serial: 1, approval: null });
-  return dryRunLines(state, places, made, [], null, recordedMinorOf(review));
-}
 
 /** The state with the values of the settings of the minor findings, each set by the repository's file. */
 const withMinor = (state: RunState, fix: string, ask: string): RunState => {

@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import { acts, formViewOf, individualValues, minorValueOf, needOf, placeFindings, type FindingPlacement, type MinorValues } from '../../src/review/pull-request-view.ts';
+import { confirmedInPart } from '../../src/review/state.ts';
 import type { MinorValue } from '../../src/review/vocabulary.ts';
+import { withVerdicts } from '../helpers/merged-verdicts.ts';
 import { filesWith, machine, pullRequestRun as run, reranked } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, decisions, departure, originDecisions, originOfValue, respondingPullRequest, type History } from '../helpers/review-history.ts';
 
@@ -65,6 +67,10 @@ describe('the place of each minor finding with each value of its setting (Table 
     const unverified = minor(run([decisions[0], { ...decisions[0], id: 'SWEEP-1' }])).fold();
     assert.equal(unverified.review!.decisions!.length, 2);
     assert.equal(placeOf(unverified, 'SWEEP-1', counted).place, 'minor-list', 'a fix that no verifier examined');
+    // R9 of the unconfirmed part of a merged finding: the line of counted calls each of its fixes CONFIRMED.
+    for (const given of ['fact', 'no-kind', 'unexamined'] as const) assert.equal(placeOf(withVerdicts(plainFix(), { 'SWEEP-2': given }), 'RIPPLE-1', counted).place, 'minor-list', `a fix of a finding whose merged candidate is ${given}`);
+    assert.equal(placeOf(withVerdicts(plainFix(), { 'RIPPLE-1': 'fact', 'SWEEP-2': 'confirmed' }), 'RIPPLE-1', counted).place, 'minor-list', 'a fix of a finding whose primary candidate is not confirmed');
+    assert.equal(placeOf(withVerdicts(plainFix(), { 'SWEEP-2': 'choice' }), 'RIPPLE-1', counted).place, 'not-in-the-review', 'a fix of a finding whose candidates differ by a choice only');
     assert.equal(placeOf(fixAgainstRule().fold(), 'RIPPLE-1', counted).place, 'minor-list', 'a fix against a written rule');
     assert.equal(placeOf(fixAgainstRule().add('answer.recorded', answer('RIPPLE-1', 'accept')).fold(), 'RIPPLE-1', counted).place, 'minor-list', 'a fix against a written rule after a person accepted it');
     assert.equal(placeOf(withVerdict(plainFix(), 'RIPPLE-1', { authorChoice: 'Parse may return null or throw on an empty file.' }), 'RIPPLE-1', counted).place, 'minor-list', 'a fix with a choice that no one settled');
@@ -99,10 +105,12 @@ describe('the place of each minor finding with each value of its setting (Table 
 });
 
 describe('the value of a minor finding and what it needs from a person (TD1 of the minor findings in the posted review)', () => {
-  it('gives counted exactly to a minor fix that is decided, departs from no rule, acts, is CONFIRMED and needs nothing, on each view of the test data', () => {
+  it('gives counted exactly to a minor fix that is decided, departs from no rule, acts, is CONFIRMED in each part and needs nothing, on each view of the test data', () => {
     const states: readonly RunState[] = [
       plainFix(),
       withVerdict(plainFix(), 'RIPPLE-1', { verdict: 'PLAUSIBLE' }),
+      withVerdicts(plainFix(), { 'SWEEP-2': 'fact' }),
+      withVerdicts(plainFix(), { 'SWEEP-2': 'choice' }),
       withVerdict(plainFix(), 'RIPPLE-1', { authorChoice: 'Parse may return null or throw on an empty file.' }),
       fixAgainstRule().fold(),
       fixAgainstRule().add('answer.recorded', answer('RIPPLE-1', 'reject')).fold(),
@@ -119,7 +127,7 @@ describe('the value of a minor finding and what it needs from a person (TD1 of t
       const view = formViewOf({ state, fixPass: 'to-come', answer: null, places: placeFindings(state.review!, filesWith(), individualValues, 'report'), machine, engine: '0.0.0+dev', serial: 1, approval: null });
       for (const finding of view.findings) {
         const value = minorValueOf(view.review, finding.entry, { fix: 'counted', ask: 'listed' });
-        const expected = finding.finding.severity === 'minor' && finding.decision?.decision === 'fix' && finding.decision.departure === null && acts(finding) && finding.entry.resolution.verdict === 'CONFIRMED' && needOf(finding) === 'nothing';
+        const expected = finding.finding.severity === 'minor' && finding.decision?.decision === 'fix' && finding.decision.departure === null && acts(finding) && finding.entry.resolution.verdict === 'CONFIRMED' && confirmedInPart(finding.entry) === null && needOf(finding) === 'nothing';
         assert.equal(value === 'counted', expected, `${state.id} ${finding.finding.id}`);
         if (expected) counted += 1;
       }

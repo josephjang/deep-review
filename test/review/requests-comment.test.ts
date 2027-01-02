@@ -5,8 +5,8 @@ import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { ShortFinding } from '../../src/review/explanation.ts';
 import type { RequestsForm } from '../../src/review/requests-form.ts';
 import { inKorean, minorState } from '../helpers/minor-form.ts';
-import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
-import { answer, askDecision, decisions, originDecisions, originOfValue, respondingPullRequest } from '../helpers/review-history.ts';
+import { filesWith, pullRequestRun as run, runWithUnexaminedMember } from '../helpers/pull-request-review.ts';
+import { answer, askDecision, decisions, originDecisions, originOfValue, respondingPullRequest, withMergedConfirmed } from '../helpers/review-history.ts';
 import { commentFor, excludes, head, includes, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R11 and R13: a line comment of the form `requests`, and a finding with no line comment; and each of them after a person answered, reviewed or judged before the post.
@@ -67,8 +67,8 @@ describe('a line comment (R11)', () => {
   });
 
   it('says how deep-review checked the finding, by the first row of Table 5 that applies', () => {
-    const base = run([decisions[0], decisions[1]]).fold();
-    const checkedAs = (verdict: Record<string, unknown>): string => {
+    const checkedAs = (verdict: Record<string, unknown>, history = run([decisions[0], decisions[1]])): string => {
+      const base = history.fold();
       const candidate = base.review!.candidates['RIPPLE-1']!;
       const state = { ...base, review: { ...base.review!, candidates: { ...base.review!.candidates, 'RIPPLE-1': { ...candidate, verdict: { ...candidate.verdict!, ...verdict } } } } };
       return /\(major, ([^)]+)\)/.exec(blocksOf(requestsOf(state))[0]!)![1]!;
@@ -77,7 +77,7 @@ describe('a line comment (R11)', () => {
     assert.equal(checkedAs({ basis: 'read' }), 'confirmed in the code');
     assert.equal(checkedAs({ basis: 'traced' }), 'confirmed in the code');
     assert.equal(checkedAs({ basis: null }), 'confirmed');
-    assert.equal(checkedAs({ verdict: 'PLAUSIBLE', basis: 'ran' }), 'not confirmed');
+    assert.equal(checkedAs({ verdict: 'PLAUSIBLE', basis: 'ran' }, runWithUnexaminedMember([decisions[0], decisions[1]])), 'not confirmed');
     includes(requestsOf(run().fold()).body, '** (minor, not examined)');
   });
 
@@ -253,7 +253,7 @@ describe('a finding after a person answered, reviewed or judged it before the po
 
   it('is in that part with its recorded request when the origin of a person takes it from the setting that left it', () => {
     const existing = { ...originDecisions[0]!, origin: originOfValue('existing') };
-    const history = respondingPullRequest({ major: 'follow-up' }, [existing, originDecisions[1]!]);
+    const history = withMergedConfirmed(respondingPullRequest({ major: 'follow-up' }, [existing, originDecisions[1]!]));
     assert.equal(headingOf(requestsOf(history.fold(), null)), '## deep-review: no request');
     const form = requestsOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), { ...shortAnswer({ findings: [] }), findings: [], left: [{ id: 'RIPPLE-1', title: 'parse() reads the null before any guard.', why: 'It is older.' }] });
     assert.equal(headingOf(form), '## deep-review: 1 major fix, no open question');

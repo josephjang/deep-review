@@ -47,9 +47,9 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WriterPart } from './pull-request-words.ts';
-import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, inList, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, notShown, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, fixInPart, formViewOf, hasRecord, inFull, inList, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, notShown, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
-import { choicesShown } from './state.ts';
+import { choicesShown, withoutKind, type MixedVerdicts, type Resolved } from './state.ts';
 import { approvalPolicies, riskGrades, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
 
 /** The most characters of a body or a comment, a margin under the 65,536 people report GitHub takes (R12). */
@@ -382,7 +382,7 @@ const hrefOf = (view: Page, finding: FindingView): string | null => {
 const verdictMarks = (view: FormView, finding: FindingView): string[] => (finding.entry.resolution.unverified ? [view.words.unverifiedMark] : []);
 
 /** A finding's verdict with its marks, as the facts of its block and of its comment give it. */
-const verdictText = (view: FormView, finding: FindingView): string => [finding.finding.verdict, ...verdictMarks(view, finding)].join(', ');
+const verdictText = (view: FormView, finding: FindingView): string => [finding.inPart === null ? finding.finding.verdict : view.words.inPartVerdict, ...verdictMarks(view, finding)].join(', ');
 
 /** Recorded words of another worker under the label that names it (R8 of the review in the writer's words), already cleaned by the Speaker. */
 const recordedWords = (view: FormView, speaker: RecordedSpeaker, text: string): string => `${view.words.recorded[speaker]}: ${text}`;
@@ -646,6 +646,7 @@ const firstValues = (view: FormView, finding: FindingView): string[] => [
   finding.finding.severity,
   view.words.decisionValues[decisionValue(finding)],
   ...(finding.finding.verdict === 'PLAUSIBLE' ? ['PLAUSIBLE'] : []),
+  ...(finding.inPart === null ? [] : [view.words.inPartVerdict]),
   ...verdictMarks(view, finding),
 ];
 
@@ -691,8 +692,49 @@ function problemBlocks(view: FormView, finding: FindingView, say: Speaker): stri
   return paragraphs.map((paragraph, index) => [index === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
 
+/** The places of some candidates of a finding, each once, as links, since a reader of the pull request knows no id of a candidate (PD4 of the unconfirmed part of a merged finding). */
+const candidatePlaces = (view: FormView, candidates: readonly Resolved[]): string =>
+  valueList([...new Set(candidates.map(({ candidate }) => (repositoryLocation(candidate) === null ? view.words.noPlace : locationLink(view, { path: candidate.file!, line: candidate.line! }))))]);
+
+/**
+ * What is not confirmed of a finding that is confirmed in part, and why
+ * (R4, R6 of the unconfirmed part of a merged finding): the kinds of the
+ * reasons; the places of the candidates by what their verdicts establish,
+ * those with a recorded choice under words that say that the problem is
+ * there, and each other one that is not CONFIRMED by its verdict; the
+ * writer's text, or the recorded words of each verifier that could not
+ * settle a fact and the finder's summary of each candidate that no
+ * verifier examined; and a sentence for each way in which the ledger holds
+ * no reason (R3).
+ */
+function partReason(view: FormView, finding: FindingView, { confirmed, unconfirmed, choices }: MixedVerdicts, say: Speaker, shape: 'folded' | 'inline'): string[] {
+  const { words } = view;
+  const factsLeft = unconfirmed.flatMap(({ resolution }) => (resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
+  const unexamined = unconfirmed.filter(({ resolution }) => resolution.unverified);
+  const before = [...unconfirmed, ...choices].some(withoutKind);
+  const recorded = choices.filter((resolved) => !withoutKind(resolved));
+  const kinds = [...(factsLeft.length === 0 ? [] : [words.unconfirmedKinds.fact]), ...(unexamined.length === 0 ? [] : [words.unverifiedMark])];
+  const summary = kinds.length === 0 ? words.inPartSummary : labeledValue(words.inPartSummary, valueList(kinds));
+  const places = factsLine([
+    ['CONFIRMED', candidatePlaces(view, confirmed)],
+    ['PLAUSIBLE', candidatePlaces(view, [...unconfirmed, ...choices.filter(withoutKind)])],
+    ...(recorded.length === 0 ? [] : [[words.inPartChoiceLabel, candidatePlaces(view, recorded)] as const]),
+  ]);
+  const written = shape === 'folded' ? finding.written?.unconfirmed ?? null : null;
+  const texts = [
+    ...(written !== null ? [paragraphText(sentenceText(say.prose(written)))] : [
+      ...factsLeft.map((text) => recordedWords(view, 'verifier', sentenceText(say.words(text)))),
+      ...unexamined.map(({ candidate }) => recordedWords(view, 'finder', sentenceText(say.words(candidate.summary)))),
+    ]),
+    ...(unexamined.length === 0 ? [] : [words.inPartUnverified]),
+    ...(before ? [words.inPartBefore] : []),
+  ];
+  return shape === 'inline' ? [`**${summary}.** ${[places, ...texts].join(' ')}`] : details(summary, [places], ...texts.map((text) => [text]));
+}
+
 /** A restored question keeps the verifier's reason inside the list, which is already a fold. */
 function unconfirmedReason(view: FormView, finding: FindingView, say: Speaker, shape: 'folded' | 'inline'): string[] {
+  if (finding.inPart !== null) return partReason(view, finding, finding.inPart, say, shape);
   if (finding.finding.verdict !== 'PLAUSIBLE' || finding.entry.resolution.unverified) return [];
   const { words } = view;
   const written = shape === 'folded' ? finding.written?.unconfirmed ?? null : null;
@@ -1206,7 +1248,7 @@ function gapLabels(view: FormView): string[] {
     facts.kind === 'related' && facts.form === 'context' ? words.contextLabel : words.gapLabels[facts.kind]))];
 }
 
-/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran, or that the fix pass runs them; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
+/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict and those on one CONFIRMED in part, or that none holds or none was judged; that no check ran, or that the fix pass runs them; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
 function looksItems(view: FormView): string[] {
   const { words } = view;
   const reasons = lookReasonsOf(view);
@@ -1701,25 +1743,26 @@ export const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view
 /** The value of the conditions when none holds: none when someone judged them, not judged for a run in which nobody did; the approval block, the floor, the reasons to look and what needs a person each give it. */
 const noConditionsValue = (view: FormView): string => (view.brief.conditions.state === 'judged' ? view.words.none : view.words.notJudged);
 
-/** A reason to look, one item of where a person should look: a condition that holds, or the fixes whose verdict is PLAUSIBLE. */
-type LookReason = { readonly kind: 'condition'; readonly held: HeldCondition } | { readonly kind: 'fixes'; readonly findings: readonly FindingView[] };
+/** A reason to look, one item of where a person should look: a condition that holds, or the fixes whose verdict is PLAUSIBLE or CONFIRMED in part, under the label that says which. */
+type LookReason = { readonly kind: 'condition'; readonly held: HeldCondition } | { readonly kind: 'fixes'; readonly label: string; readonly findings: readonly FindingView[] };
 
-/** The reasons to look as data, one for each item `reasonsToLook` lists: each condition that holds, then the fixes on a PLAUSIBLE verdict when there are any. */
+/** The reasons to look as data, one for each item `reasonsToLook` lists: each condition that holds, then the fixes on a PLAUSIBLE verdict, then those on a verdict CONFIRMED in part, each when there are any. */
 function lookReasonsOf(view: FormView): LookReason[] {
-  const plausible = view.findings.filter(plausibleFix);
+  const fixes = (label: string, findings: readonly FindingView[]): LookReason[] => (findings.length === 0 ? [] : [{ kind: 'fixes', label, findings }]);
   return [
     ...heldConditionsOf(view).map((held): LookReason => ({ kind: 'condition', held })),
-    ...(plausible.length === 0 ? [] : [{ kind: 'fixes', findings: plausible } as const]),
+    ...fixes(view.words.plausibleFixesLabel, view.findings.filter(plausibleFix)),
+    ...fixes(view.words.inPartFixesLabel, view.findings.filter(fixInPart)),
   ];
 }
 
-/** A reason to look in its short form, as the approval block and the floor list it: a condition by its label, the fixes on a PLAUSIBLE verdict by their count. */
+/** A reason to look in its short form, as the approval block and the floor list it: a condition by its label, the fixes on a verdict that is not CONFIRMED in full by their count. */
 function lookLabel(view: FormView, reason: LookReason): string {
   switch (reason.kind) {
     case 'condition':
       return view.words.conditionLabels[reason.held.condition];
     case 'fixes':
-      return factsLine([[view.words.plausibleFixesLabel, String(reason.findings.length)]]);
+      return factsLine([[reason.label, String(reason.findings.length)]]);
   }
 }
 
@@ -1731,13 +1774,14 @@ function lookLabel(view: FormView, reason: LookReason): string {
  * when the writer could not explain it from the code, the writer's
  * sentence under its label and the judge's recorded words; or the judge's
  * recorded words alone; then the files that show it. Then
- * the fixes whose verdict is PLAUSIBLE, as one labeled value.
+ * the fixes whose verdict is PLAUSIBLE, as one labeled value, and those
+ * whose verdict is CONFIRMED in part, as another.
  */
 function reasonsToLook(view: Page, say: Speaker): string[] {
   const { words } = view;
   const judge = view.brief.conditions.state === 'judged' ? view.brief.conditions.judge : 'triage';
   const item = (reason: LookReason): string => {
-    if (reason.kind === 'fixes') return factsLine([[words.plausibleFixesLabel, valueList(reason.findings.map((finding) => findingRef(view, finding)))]]);
+    if (reason.kind === 'fixes') return factsLine([[reason.label, valueList(reason.findings.map((finding) => findingRef(view, finding)))]]);
     const { condition, what, files } = reason.held;
     const judged = what === null ? [] : [recordedWords(view, judge, sentenceText(say.words(what)))];
     const given = writerConditionOf(view, condition);
@@ -1935,7 +1979,7 @@ function severityLine(view: FormView): string {
 /** What the verdicts and the severities mean, what the grades of the risk mean for a run with a grade of deep-review's, and what each need means when a finding waits on a person; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). Fixed texts, which the floor keeps. */
 function meaningBlocks(view: FormView): string[][] {
   const { words, counts } = view;
-  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings].join(' ');
+  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), ...(view.findings.some((finding) => finding.inPart !== null) ? [words.inPartMeaning] : []), words.severityMeanings].join(' ');
   const risk = view.brief.risk.state === 'assessed' ? [[words.riskMeanings]] : [];
   const needs = view.findings.some((finding) => needOf(finding) !== 'nothing')
     ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...waitingNeeds.map((need) => `- **${words.needValues[need]}**: ${words.needMeanings[need]}`)]]
