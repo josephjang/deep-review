@@ -878,7 +878,7 @@ export const searchTargets: Readonly<Record<Search, string>> = {
   EFFICIENCY: 'wasted time or memory',
   DESIGN: 'design problems',
   DUPLICATION: 'repeated or unneeded code',
-  ALTITUDE: 'changes that treat only symptoms',
+  ALTITUDE: 'changes that treat only a symptom',
   CONVENTIONS: 'code that breaks a repository rule',
   SWEEP: 'problems that the other searches missed',
 };

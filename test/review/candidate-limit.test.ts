@@ -28,8 +28,8 @@ const lines = (text: string): string[] => text.split('\n');
 
 const one = (name: string): string => `The review pass for this kind of problem returned 12 candidates, which is its limit. There can be more: ${name}.`;
 const many = (names: string): string => `The review pass for each of these kinds of problem returned 12 candidates, which is its limit. There can be more: ${names}.`;
-const five = 'errors in changed lines, effects on other code, design problems, changes that treat only symptoms, problems that the other searches missed';
-const fiveKorean = '바뀐 줄의 오류, 변경에 영향받는 코드, 설계 문제, 증상만 고친 변경, 다른 탐색이 놓친 문제';
+const five = 'errors in changed lines, effects on other code, design problems, changes that treat only a symptom, problems that the other searches missed';
+const fiveKorean = '바뀐 줄의 오류, 다른 코드에 미치는 영향, 설계 문제, 증상만 고친 변경, 다른 탐색이 놓친 문제';
 
 describe('the count of the candidates of each search (R2)', () => {
   it('is the number in the record, before the deduplication, in the order in which the searches run', () => {
@@ -96,7 +96,7 @@ describe('the entry of the brief and of the report (R1, R3)', () => {
   it('is there for a run with the first version of the event, and for one that stopped before its sweep', () => {
     const history = withCandidates(reported(), { ALTITUDE: 12 });
     assert.ok(history.events.filter((event) => event.kind === 'candidates.recorded').every((event) => event.version === 1));
-    assert.deepEqual(limitOf(history.fold()), [one('changes that treat only symptoms')]);
+    assert.deepEqual(limitOf(history.fold()), [one('changes that treat only a symptom')]);
     assert.deepEqual(limitOf(withCandidates(found(), { SCAN: 12 }).fold()), [one('errors in changed lines')]);
   });
 
@@ -126,9 +126,9 @@ describe('the posted review in the form `requests` (R4)', () => {
 
   it('has one line for one search and one for more, in the 2 languages', () => {
     assert.deepEqual(limitLines(requests({ SWEEP: 12 })), ['- The search for this kind of problem reached its limit of 12 possible defects. There can be more: problems that the other searches missed.']);
-    assert.deepEqual(limitLines(requests(atLimit(fiveSearches))), ['- The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: errors in changed lines, effects on other code, design problems. There can be more: changes that treat only symptoms, problems that the other searches missed.']);
+    assert.deepEqual(limitLines(requests(atLimit(fiveSearches))), ['- The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: errors in changed lines, effects on other code, design problems. There can be more: changes that treat only a symptom, problems that the other searches missed.']);
     assert.deepEqual(limitLines(requests({ SWEEP: 12 }), true), ['- 다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 다른 탐색이 놓친 문제.']);
-    assert.deepEqual(limitLines(requests(atLimit(fiveSearches)), true), ['- 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 바뀐 줄의 오류, 변경에 영향받는 코드, 설계 문제. 문제가 더 있을 수 있습니다: 증상만 고친 변경, 다른 탐색이 놓친 문제.']);
+    assert.deepEqual(limitLines(requests(atLimit(fiveSearches)), true), ['- 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 바뀐 줄의 오류, 다른 코드에 미치는 영향, 설계 문제. 문제가 더 있을 수 있습니다: 증상만 고친 변경, 다른 탐색이 놓친 문제.']);
   });
 
   it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case, for the 3 longest names and for all', () => {

@@ -1176,7 +1176,7 @@ const korean: PullRequestWords = {
   searches: {
     SCAN: '바뀐 줄의 오류',
     REMOVALS: '변경으로 사라진 동작',
-    RIPPLE: '변경에 영향받는 코드',
+    RIPPLE: '다른 코드에 미치는 영향',
     FOOTGUNS: '프로그래밍 언어에서 흔한 실수',
     WRAPPERS: '다른 코드를 감싸는 코드의 오류',
     EFFICIENCY: '시간이나 메모리의 낭비',

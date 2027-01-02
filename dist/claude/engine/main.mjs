@@ -24804,7 +24804,7 @@ var init_vocabulary = __esm({
       EFFICIENCY: "wasted time or memory",
       DESIGN: "design problems",
       DUPLICATION: "repeated or unneeded code",
-      ALTITUDE: "changes that treat only symptoms",
+      ALTITUDE: "changes that treat only a symptom",
       CONVENTIONS: "code that breaks a repository rule",
       SWEEP: "problems that the other searches missed"
     };
@@ -42256,7 +42256,7 @@ var init_pull_request_words = __esm({
       searches: {
         SCAN: "\uBC14\uB010 \uC904\uC758 \uC624\uB958",
         REMOVALS: "\uBCC0\uACBD\uC73C\uB85C \uC0AC\uB77C\uC9C4 \uB3D9\uC791",
-        RIPPLE: "\uBCC0\uACBD\uC5D0 \uC601\uD5A5\uBC1B\uB294 \uCF54\uB4DC",
+        RIPPLE: "\uB2E4\uB978 \uCF54\uB4DC\uC5D0 \uBBF8\uCE58\uB294 \uC601\uD5A5",
         FOOTGUNS: "\uD504\uB85C\uADF8\uB798\uBC0D \uC5B8\uC5B4\uC5D0\uC11C \uD754\uD55C \uC2E4\uC218",
         WRAPPERS: "\uB2E4\uB978 \uCF54\uB4DC\uB97C \uAC10\uC2F8\uB294 \uCF54\uB4DC\uC758 \uC624\uB958",
         EFFICIENCY: "\uC2DC\uAC04\uC774\uB098 \uBA54\uBAA8\uB9AC\uC758 \uB0AD\uBE44",
