@@ -4,7 +4,7 @@ import { findingMarker } from '../../src/review/markers.ts';
 import { maxPostedLength } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { filesWith, korean, renderedOf, reranked, stepsOf, writerAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
-import { answer, askDecision, departure, originDecisions, respondingPullRequest } from '../helpers/review-history.ts';
+import { answer, askDecision, departure, originDecisions, respondingPullRequest, withMergedConfirmed } from '../helpers/review-history.ts';
 
 const { en, ko } = pullRequestWordTables;
 const id = 'RIPPLE-1';
@@ -72,7 +72,9 @@ const restated = {
 
 function fixture(example: Example, words: PullRequestWords) {
   const decision = { ...originDecisions[0], ...(example.question ? askDecision(id, false) : {}), departure: example.departure ? departure : null };
-  const run = respondingPullRequest({ major: 'leave', minor: 'leave' }, [decision, originDecisions[1]!]);
+  const responding = respondingPullRequest({ major: 'leave', minor: 'leave' }, [decision, originDecisions[1]!]);
+  // A PLAUSIBLE finding here has no CONFIRMED candidate, and a CONFIRMED one has no other, so neither is confirmed in part.
+  const run = example.reason ? responding : withMergedConfirmed(responding);
   const history = reranked(words === ko ? korean(run) : run, (entry) => entry.id === id ? { ...entry, severity: example.major ? 'major' : 'minor' } : entry);
   if (example.left) history.add('origin.judged', { id, value: 'existing', note: null });
   if (example.departure && example.departure !== 'open') history.add('answer.recorded', answer(id, example.departure));

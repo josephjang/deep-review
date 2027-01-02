@@ -147,6 +147,7 @@ export interface PullRequestWords {
   readonly writerUnexplainedLabel: string;
   readonly filesShowLabel: string;
   readonly plausibleFixesLabel: string;
+  readonly inPartFixesLabel: string;
   readonly questionsLabel: string;
   readonly departuresLabel: string;
   readonly conditionsLabel: string;
@@ -206,6 +207,7 @@ export interface PullRequestWords {
   readonly diagram: DiagramNodes;
   readonly verdictMeanings: string;
   readonly unverifiedMeaning: string;
+  readonly inPartMeaning: string;
   readonly severityMeanings: string;
   /** What each need of a finding means, each after the words that the status table and the short lines show for it (R12 of the status first). */
   readonly needMeanings: Readonly<Record<'waiting' | Exclude<Need, 'nothing'>, string>>;
@@ -241,6 +243,11 @@ export interface PullRequestWords {
   readonly unconfirmedKinds: Readonly<Record<'fact' | 'choice', string>>;
   readonly unconfirmedBefore: string;
   readonly unconfirmedUnverified: string;
+  readonly inPartVerdict: string;
+  readonly inPartSummary: string;
+  readonly inPartChoiceLabel: string;
+  readonly inPartUnverified: string;
+  readonly inPartBefore: string;
   readonly actionLabel: string;
   readonly departureLabel: string;
   readonly ruleLabel: string;
@@ -586,6 +593,7 @@ const english: PullRequestWords = {
   writerUnexplainedLabel: 'deep-review\'s writer could not explain it from the code',
   filesShowLabel: 'Files that show it',
   plausibleFixesLabel: 'Fixes on a PLAUSIBLE verdict',
+  inPartFixesLabel: 'Fixes on a verdict CONFIRMED in part',
   questionsLabel: 'Questions',
   departuresLabel: 'Fixes against a written rule',
   conditionsLabel: 'Reasons to look',
@@ -694,6 +702,7 @@ const english: PullRequestWords = {
   },
   verdictMeanings: 'CONFIRMED means a verifier reproduced the problem by running it or traced the code path to the wrong result. PLAUSIBLE means the claim holds as far as it was checked but was not confirmed, either because a fact could not be settled or because a choice remains; each such finding says which, or that its verdict was recorded before verifiers gave that reason on its own.',
   unverifiedMeaning: 'A PLAUSIBLE finding marked unverified is one that no verifier examined, since its verifier failed twice.',
+  inPartMeaning: 'CONFIRMED in part means that the finding holds several claims with one cause and that not all of them were confirmed; each such finding that deep-review fixes or asks about says what is not confirmed, and why.',
   severityMeanings: 'The severity is a worker\'s judgment: a critical or major finding is what matters before the merge, and a minor one is smaller, such as a message that misleads its reader only a little or repeated code that the next change can let drift. A message that leads its reader into a serious mistake is graded by that mistake.',
   needMeanings: {
     waiting: 'the findings that need something from a person.',
@@ -766,6 +775,11 @@ const english: PullRequestWords = {
   unconfirmedKinds: { fact: 'a fact not settled', choice: 'a choice that remains' },
   unconfirmedBefore: 'This verdict was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.',
   unconfirmedUnverified: 'No verifier examined it, since its verifier failed twice.',
+  inPartVerdict: 'CONFIRMED in part',
+  inPartSummary: 'What is not CONFIRMED, and why',
+  inPartChoiceLabel: 'The problem is there, and a choice remains',
+  inPartUnverified: 'No verifier examined this part, since its verifier failed twice.',
+  inPartBefore: 'The verdict of this part was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.',
   actionLabel: '**What deep-review would do.**',
   departureLabel: '**Against a written rule.**',
   ruleLabel: 'Rule',
@@ -1071,6 +1085,7 @@ const korean: PullRequestWords = {
   writerUnexplainedLabel: 'deep-review 설명 작업자가 코드에서 설명하지 못함',
   filesShowLabel: '이를 보여 주는 파일',
   plausibleFixesLabel: 'PLAUSIBLE 판정에 기대는 수정',
+  inPartFixesLabel: '일부만 CONFIRMED인 판정에 기대는 수정',
   questionsLabel: '질문',
   departuresLabel: '규칙 예외 수정',
   conditionsLabel: '살펴볼 이유',
@@ -1179,6 +1194,7 @@ const korean: PullRequestWords = {
   },
   verdictMeanings: 'CONFIRMED는 검증 작업자가 문제를 실행해 재현했거나, 코드 경로를 따라가 잘못된 결과에 이르는 것을 확인했다는 뜻입니다. PLAUSIBLE은 확인한 범위에서는 주장이 맞지만 확정하지는 못했다는 뜻이며, 사실 하나를 확인하지 못했거나 선택이 남았기 때문입니다. 그런 지적 사항마다 어느 쪽인지, 또는 그 판정이 검증 작업자가 이유를 따로 밝히기 전에 기록되었는지 적었습니다.',
   unverifiedMeaning: '검증 안 됨 표시가 붙은 PLAUSIBLE 지적 사항은 검증 작업자가 두 번 실패해 아무도 검토하지 않은 것입니다.',
+  inPartMeaning: '일부만 CONFIRMED는 원인이 같은 여러 주장을 담은 지적 사항에서 그중 일부를 확정하지 못했다는 뜻입니다. deep-review가 수정하거나 질문하는 지적 사항에는 어느 부분을 왜 확정하지 못했는지 적었습니다.',
   severityMeanings: '심각도는 작업자의 판단입니다. critical이나 major 지적 사항은 병합 전에 살펴야 할 것이고, minor 지적 사항은 읽는 사람을 조금 헷갈리게 하는 메시지나 다음 변경에서 서로 어긋날 수 있는 중복 코드처럼 그보다 가벼운 것입니다. 읽는 사람을 큰 실수로 이끄는 메시지는 그 실수에 따라 심각도가 매겨집니다.',
   needMeanings: {
     waiting: '엔지니어가 할 일이 있는 지적 사항입니다.',
@@ -1251,6 +1267,11 @@ const korean: PullRequestWords = {
   unconfirmedKinds: { fact: '확인하지 못한 사실', choice: '남은 선택' },
   unconfirmedBefore: '이 판정은 검증 작업자가 이유를 따로 밝히기 전에 기록되었습니다. 근거는 실행 보고서에 있습니다.',
   unconfirmedUnverified: '검증 작업자가 두 번 실패해 아무도 검토하지 않았습니다.',
+  inPartVerdict: '일부만 CONFIRMED',
+  inPartSummary: 'CONFIRMED가 아닌 부분과 그 이유',
+  inPartChoiceLabel: '문제는 확인했고 선택이 남음',
+  inPartUnverified: '이 부분은 검증 작업자가 두 번 실패해 아무도 검토하지 않았습니다.',
+  inPartBefore: '이 부분의 판정은 검증 작업자가 이유를 따로 밝히기 전에 기록되었습니다. 근거는 실행 보고서에 있습니다.',
   actionLabel: '**deep-review가 할 일.**',
   departureLabel: '**규칙 예외 수정.**',
   ruleLabel: '규칙',

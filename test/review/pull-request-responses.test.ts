@@ -11,7 +11,7 @@ import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-req
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { korean, renderedOf, reranked, statesOf, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
-import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
+import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, withMergedConfirmed, type History } from '../helpers/review-history.ts';
 
 // R12 to R15 and R18 to R20 of what a review asks: the review on a pull request.
 
@@ -306,7 +306,7 @@ describe('the next step after an origin a person records after the writer wrote 
   });
 
   it('labels the Korean left list by its original demand when an origin restores a required fix', () => {
-    const history = korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]));
+    const history = korean(withMergedConfirmed(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft])));
     const initial = history.fold();
     const before = renderedOf(initial, null, undefined, { approval: decisionOf(initial) });
     includes(before.body, '결정 작업자가 그대로 두기로 한 지적 사항: 1 (minor 1).');

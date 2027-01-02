@@ -10,7 +10,7 @@ import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-req
 import { individualValues, placeFindings } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import type { History } from '../helpers/review-history.ts';
-import { aboutStart, filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
+import { aboutStart, filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, runWithUnexaminedMember, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
 import { answer, answerableDecisions, askDecision, candidate, decisions, explanation, withReportForm, worker } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -61,7 +61,7 @@ describe('the place of a finding (R10, TD4)', () => {
 });
 
 
-// The default run: RIPPLE-1, major and CONFIRMED by tracing, a fix against a written rule on src/a.ts:4 with SWEEP-2 merged in; SWEEP-1, minor and unverified, a question with no place; RIPPLE-2 refuted.
+// The default run: RIPPLE-1, major and CONFIRMED by tracing, a fix against a written rule on src/a.ts:4 with SWEEP-2, CONFIRMED too, merged in; SWEEP-1, minor and unverified, a question with no place; RIPPLE-2 refuted.
 describe('the body of the review (R1 to R8 of the review in the writer\'s words)', () => {
   const form = formOf(run().fold());
   const { body } = form;
@@ -323,7 +323,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   });
 
   it('gives what the run did not examine: the writer\'s text, no check, each gap as facts under the label of its kind, and the refuted candidates folded, each with its line and the finder\'s recorded words where the writer gave none', () => {
-    assert.equal(section(formOf(run().fold(), { ...writerAnswer(), notExamined: 'One review pass did not run, so a footgun of the change could be missed.' }).body, '### What this review did not examine'), [
+    assert.equal(section(formOf(runWithUnexaminedMember().fold(), { ...writerAnswer(), notExamined: 'One review pass did not run, so a footgun of the change could be missed.' }).body, '### What this review did not examine'), [
       '### What this review did not examine',
       '',
       'One review pass did not run, so a footgun of the change could be missed.',
@@ -343,7 +343,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
 
   it('links each finding of an unverified gap once and in ascending order, however many of its candidates were merged into it', () => {
     // SWEEP-3 joins SWEEP-2 in RIPPLE-1 (finding 1) and SWEEP-4 joins SWEEP-1 (finding 2), all four in the group no verifier examined.
-    const history = rewritten(run(), (kind, payload) => {
+    const history = rewritten(runWithUnexaminedMember(), (kind, payload) => {
       if (kind === 'candidates.recorded' && payload.key === 'sweep') return { ...payload, candidates: [...(payload.candidates as unknown[]), candidate('SWEEP-3', 'SCAN', { line: 7, rawLine: 7 }), candidate('SWEEP-4', 'SCAN', { line: 7, rawLine: 7 })] };
       if (kind === 'verification.planned' && payload.phase === 'sweep-verification') return { ...payload, groups: [{ id: 'g1', candidateIds: ['SWEEP-4', 'SWEEP-2', 'SWEEP-1', 'SWEEP-3'] }] };
       if (kind === 'ranking.recorded') return { ...payload, findings: (payload.findings as { id: string }[]).map((finding) => ({ ...finding, members: finding.id === 'RIPPLE-1' ? ['SWEEP-2', 'SWEEP-3'] : ['SWEEP-4'] })) };
@@ -384,13 +384,13 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   });
 
   it('gives how many of the major CONFIRMED findings were reproduced by running them, in each language (R5 of the review in the writer\'s words)', () => {
-    const ranAs = (change: Record<string, unknown>): History => rewritten(run(), (kind, payload) => (kind === 'verdicts.recorded' && payload.phase === 'verification'
+    const ranAs = (change: Record<string, unknown>, history = run()): History => rewritten(history, (kind, payload) => (kind === 'verdicts.recorded' && payload.phase === 'verification'
       ? { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map((verdict) => (verdict.id === 'RIPPLE-1' ? { ...verdict, basis: 'ran', runs: [{ command: 'node /tmp/x/probe.mjs', printed: ['TypeError: null'], probe: null, at: 3, exitCode: 1 }], ...change } : verdict)) }
       : undefined));
     const ranHistory = ranAs({});
     includes(section(formOf(ranHistory.fold()).body, aboutStart()), '| CONFIRMED | 1 | 1 | 1 | 0 |\n| PLAUSIBLE | 1 | 0 |  | 1 |');
     // A finding reproduced by running that is not CONFIRMED is no major CONFIRMED one reproduced by running, though the table of how the findings were checked counts it.
-    const plausibleRan = section(formOf(ranAs({ verdict: 'PLAUSIBLE' }).fold()).body, aboutStart());
+    const plausibleRan = section(formOf(ranAs({ verdict: 'PLAUSIBLE' }, runWithUnexaminedMember()).fold()).body, aboutStart());
     includes(plausibleRan, '| CONFIRMED | 0 | 0 | 0 | 0 |\n| PLAUSIBLE | 2 | 1 |  | 1 |');
     includes(plausibleRan, '| running it | 1 |');
     const words = pullRequestWordTables.ko;
@@ -532,17 +532,17 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
   });
 
   it('says why a verdict is PLAUSIBLE in the writer\'s words beside the verifier\'s kind as a fact, or the verifier\'s reason and its kind as recorded words', () => {
-    const state = withVerdict(run().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: { kind: 'choice', text: 'which of the two guards to keep' } });
+    const state = withVerdict(runWithUnexaminedMember().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: { kind: 'choice', text: 'which of the two guards to keep' } });
     includes(formOf(state).comments[0]!.body, '<details><summary>Why it is not CONFIRMED: a choice that remains</summary>\n\nIn the words of its verifier: which of the two guards to keep.\n\n</details>');
     const said = writerAnswer();
     (said.findings[0] as WrittenFinding).unconfirmed = 'Two guards would each do, and the code does not say which the author means.';
     const written = formOf(state, said).comments[0]!.body;
     includes(written, '<details><summary>Why it is not CONFIRMED: a choice that remains</summary>\n\nTwo guards would each do, and the code does not say which the author means.\n\n</details>');
     excludes(written, 'which of the two guards to keep');
-    const fact = formOf(withVerdict(run().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: { kind: 'fact', text: 'whether a caller passes null' } }), said).comments[0]!.body;
+    const fact = formOf(withVerdict(runWithUnexaminedMember().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: { kind: 'fact', text: 'whether a caller passes null' } }), said).comments[0]!.body;
     includes(fact, '<summary>Why it is not CONFIRMED: a fact not settled</summary>\n\nTwo guards');
     // A verdict recorded before verifiers gave their reason has no kind to show beside the writer's text.
-    const before = formOf(withVerdict(run().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: null }), said).comments[0]!.body;
+    const before = formOf(withVerdict(runWithUnexaminedMember().fold(), 'RIPPLE-1', { verdict: 'PLAUSIBLE', unconfirmed: null }), said).comments[0]!.body;
     includes(before, '<summary>Why it is not CONFIRMED</summary>\n\nTwo guards would each do, and the code does not say which the author means.\n');
     excludes(before, 'Why PLAUSIBLE:');
   });
@@ -766,7 +766,7 @@ describe('the comment of a finding (R5, R7, R8, R10, R14)', () => {
   });
 
   it('says why a PLAUSIBLE verdict is not CONFIRMED: a verdict recorded before verifiers gave a reason on its own, or no verifier at all', () => {
-    const plausible = formOf(reranked(run(), (finding) => finding, (verdict) => (verdict.id === 'RIPPLE-1' ? { ...verdict, verdict: 'PLAUSIBLE' } : verdict)).fold());
+    const plausible = formOf(reranked(runWithUnexaminedMember(), (finding) => finding, (verdict) => (verdict.id === 'RIPPLE-1' ? { ...verdict, verdict: 'PLAUSIBLE' } : verdict)).fold());
     includes(plausible.comments[0]!.body, 'Verdict: PLAUSIBLE. Checked by: tracing the code.');
     includes(plausible.comments[0]!.body, 'Checked by: tracing the code. This verdict was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.');
     includes(formOf(run().fold()).body, 'Verdict: PLAUSIBLE, unverified. No verifier examined it, since its verifier failed twice.');

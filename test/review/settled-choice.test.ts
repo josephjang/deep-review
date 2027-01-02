@@ -5,7 +5,7 @@ import { StructuralCheckError } from '../../src/review/errors.ts';
 import { checkDecisions, deciderOutputSchema } from '../../src/review/schemas.ts';
 import { settleSteps, type SettleStep } from '../../src/review/vocabulary.ts';
 import { departure, History, unconfirmedFact, withReportForm, worker } from '../helpers/review-history.ts';
-import { pullRequestRun } from '../helpers/pull-request-review.ts';
+import { runWithUnexaminedMember } from '../helpers/pull-request-review.ts';
 
 // Which settled choice each decision may carry (R2 of the settled choice), written out
 // from the requirement rather than read from the engine's table, so a wrong row there fails.
@@ -49,7 +49,7 @@ const sweepChoice = 'Whether the helper guards the null too, or leaves it to its
  * left unverified, so SWEEP-2 has a verdict that can name a choice.
  */
 function base(sweep: string | null): History {
-  const noted = withReportForm(pullRequestRun(), (verdict) => ({ unconfirmed: verdict.verdict === 'PLAUSIBLE' ? unconfirmedFact : null, authorChoice: verdict.id === 'RIPPLE-1' ? rippleChoice : null }));
+  const noted = withReportForm(runWithUnexaminedMember(), (verdict) => ({ unconfirmed: verdict.verdict === 'PLAUSIBLE' ? unconfirmedFact : null, authorChoice: verdict.id === 'RIPPLE-1' ? rippleChoice : null }));
   const result = new History();
   for (const event of noted.events) {
     if (event.kind === 'group.unverified') {
