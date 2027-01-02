@@ -16,6 +16,7 @@ import type { ScopeRequest } from '../../src/checkpoint/events.ts';
 import { flagCheckSettings, type CheckSettings } from '../../src/review/checks/discover.ts';
 import { policyFileName, readPolicy, type PolicyFile } from '../../src/review/policy.ts';
 import { checkKinds, type CheckKind } from '../../src/review/vocabulary.ts';
+import { withoutVariables } from '../../src/runtime/environment.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
 import { checkpointScratchKey } from '../../src/runtime/scratch.ts';
 import { captureScope } from '../../src/scope/capture.ts';
@@ -527,3 +528,22 @@ export class ReviewSandbox {
     this.#checkpoint = null;
   }
 }
+
+/**
+ * The environment of the real command run as a process in a sandbox, its
+ * fakes and stand-in checks steered by the sandbox's files. The operator's
+ * configuration directory is the sandbox's, so no file of the person
+ * running the suite reaches a command (R2 of the configuration).
+ */
+export const commandEnvironment = (box: ReviewSandbox): NodeJS.ProcessEnv => ({
+  ...withoutVariables(baseEnvironment, ['APPDATA', 'XDG_CONFIG_HOME'], process.platform),
+  APPDATA: join(box.home, 'AppData', 'Roaming'),
+  XDG_CONFIG_HOME: join(box.home, '.config'),
+  FAKE_SCRIPT: box.scriptFile,
+  FAKE_CHECKS: box.checksFile,
+  HOME: box.home,
+  USERPROFILE: box.home,
+});
+
+/** The command line of `review` on the fake Claude runtime with the sandbox's roles, and `more` after it. */
+export const claudeReviewFlags = (box: ReviewSandbox, ...more: string[]): string[] => ['review', '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', box.rolesRoot, ...more];
