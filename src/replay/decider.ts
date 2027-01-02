@@ -286,48 +286,58 @@ interface RecordedDecider {
  * are a reason in the facts and not a refusal.
  */
 function recordedDecider(run: RecordedRun, state: RunState, runtimes: RuntimeRegistry): RecordedDecider {
-  const read = foldWithDeciders(run, state);
-  const launches = deciderLaunches(read.state);
-  const answered = launches.find(({ workerId }) => workerId === read.answeredBy) ?? null;
-  const launch = answered ?? launches.at(-1) ?? null;
+  const { state: read, answeredBy, noDecisions } = readDeciders(run, state);
+  const launches = deciderLaunches(read);
+  const launch = (answeredBy === null ? launches.at(-1) : launches.find(({ workerId }) => workerId === answeredBy)) ?? null;
   return {
     launch,
     launches,
-    spend: launch === null ? null : spendOf(settledWorkers(read.state).filter((worker) => isDecider(worker.launch)), runtimes.get(launch.runtime)),
-    decisions: answered === null ? null : read.state.review!.decisions,
-    noDecisions: answered !== null ? null : read.noDecisions ?? `Run ${run.runId} recorded decisions of worker ${read.answeredBy}, which is none of its deciders`,
+    spend: launch === null ? null : spendOf(settledWorkers(read).filter((worker) => isDecider(worker.launch)), runtimes.get(launch.runtime)),
+    decisions: read.review!.decisions,
+    noDecisions,
   };
 }
 
-/** The part of a run that its deciders are read from: with its decisions and the worker that gave them, or with why this engine reads none. */
-type DecidersRead = { readonly state: RunState } & ({ readonly answeredBy: string; readonly noDecisions: null } | { readonly answeredBy: null; readonly noDecisions: string });
+/** The part of a run that its deciders are read from, which holds decisions only when this engine reads them and one of these deciders gave them. */
+interface DecidersRead {
+  readonly state: RunState;
+  /** The decider that gave the decisions, or null when `state` holds none. */
+  readonly answeredBy: string | null;
+  /** Why `state` holds no decisions, or null when it holds them. */
+  readonly noDecisions: string | null;
+}
 
 /**
  * The longest part of the run that holds its deciders and that this engine
  * can read: up to the decisions it recorded, which can follow a blocked
- * decision phase, or without them when they cannot be read, or all of a
- * run that recorded none. When that part cannot be read either, it is
- * `state`, which ends where the decision phase first finished, and the
- * reason says that later deciders are not counted.
+ * decision phase, or without them when they cannot be read or none of its
+ * deciders gave them, or all of a run that recorded none. When that part
+ * cannot be read either, it is `state`, which ends where the decision phase
+ * first finished, and the reason says that later deciders are not counted.
  */
-function foldWithDeciders(run: RecordedRun, state: RunState): DecidersRead {
+function readDeciders(run: RecordedRun, state: RunState): DecidersRead {
   const at = run.events.findIndex((event) => event.kind === 'decisions.recorded');
   const where = at === -1 ? 'after its decision phase first finished' : 'before or at its decisions';
-  const decided = at === -1 ? `Run ${run.runId} recorded no decisions` : foldOrReason(run, run.events.slice(0, at + 1), where);
-  if (typeof decided !== 'string') return { state: decided, answeredBy: (run.events[at]!.payload as { readonly workerId: string }).workerId, noDecisions: null };
+  const decided = at === -1 ? { state: null, reason: `Run ${run.runId} recorded no decisions` } : foldOrReason(run, run.events.slice(0, at + 1), where);
+  let noDecisions = decided.reason;
+  if (decided.state !== null) {
+    const { workerId } = run.events[at]!.payload as { readonly workerId: string };
+    if (deciderLaunches(decided.state).some((launch) => launch.workerId === workerId)) return { state: decided.state, answeredBy: workerId, noDecisions: null };
+    noDecisions = `Run ${run.runId} recorded decisions of worker ${workerId}, which is none of its deciders`;
+  }
   const undecided = foldOrReason(run, at === -1 ? run.events : run.events.slice(0, at), where);
-  if (typeof undecided !== 'string') return { state: undecided, answeredBy: null, noDecisions: decided };
+  if (undecided.state !== null) return { state: undecided.state, answeredBy: null, noDecisions };
   // An event before the decisions refuses both parts with the same words.
-  const reasons = decided === undecided ? decided : `${decided}. ${undecided}`;
+  const reasons = [...new Set([noDecisions, undecided.reason])].join('. ');
   return { state, answeredBy: null, noDecisions: `${reasons}. Only the deciders launched before the decision phase first finished are counted` };
 }
 
 /** The run folded over `prefix`, or why this engine cannot read it. */
-function foldOrReason(run: RecordedRun, prefix: readonly DecodedEvent[], where: string): RunState | string {
+function foldOrReason(run: RecordedRun, prefix: readonly DecodedEvent[], where: string): { readonly state: RunState; readonly reason: null } | { readonly state: null; readonly reason: string } {
   try {
-    return foldPrefix(run, prefix, where);
+    return { state: foldPrefix(run, prefix, where), reason: null };
   } catch (error) {
-    if (error instanceof ReplayRefusedError || error instanceof InvalidHistoryError) return error.message;
+    if (error instanceof ReplayRefusedError || error instanceof InvalidHistoryError) return { state: null, reason: error.message };
     throw error;
   }
 }
