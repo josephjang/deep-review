@@ -14,7 +14,7 @@ import { resolutionOf } from '../review/state.ts';
 import { verdicts, type Severity, type Verdict } from '../review/vocabulary.ts';
 import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded } from './comparison.ts';
 
-/** The finding that holds a candidate: its severity, its decision or null when the run has none, and every candidate in it, which says whether the finding stands without this one. */
+/** The finding that holds a candidate: its severity, its decision or null when the run has none, and every candidate in it, with the ones that a deduplication folded into another of them, which says whether the finding stands without this one. */
 export interface CandidateFinding {
   readonly id: string;
   readonly severity: Severity;
@@ -52,6 +52,13 @@ export interface SweepFacts {
   readonly list: readonly SweepCandidate[];
 }
 
+/** Every candidate of a ranked finding: its primary one, its members, and then the ones folded into any of these, which the ranking does not hold. */
+function candidatesOf(review: ReviewState, { id, members }: NonNullable<ReviewState['ranking']>[number]): string[] {
+  const ranked = [id, ...members];
+  const folded = Object.values(review.candidates).filter(({ duplicateOf }) => duplicateOf !== null && ranked.includes(duplicateOf));
+  return [...ranked, ...folded.map((candidate) => candidate.id)];
+}
+
 /** A candidate of a sweep with what the review made of the one that stands for it. */
 function sweepCandidate(review: ReviewState, candidate: CandidateState): SweepCandidate {
   const kept = candidate.duplicateOf === null ? candidate : review.candidates[candidate.duplicateOf]!;
@@ -67,7 +74,7 @@ function sweepCandidate(review: ReviewState, candidate: CandidateState): SweepCa
     verdict: kept.verdict?.verdict ?? null,
     unverified: kept.unverified,
     evidence: resolutionOf(kept)?.evidence ?? null,
-    finding: ranked === undefined ? null : { id: ranked.id, severity: ranked.severity, decision: decisionOf(review, ranked.id)?.decision ?? null, candidates: [ranked.id, ...ranked.members] },
+    finding: ranked === undefined ? null : { id: ranked.id, severity: ranked.severity, decision: decisionOf(review, ranked.id)?.decision ?? null, candidates: candidatesOf(review, ranked) },
   };
 }
 

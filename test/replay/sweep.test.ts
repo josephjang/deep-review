@@ -131,7 +131,7 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     const { spend, checksSpend, missing, sweep: { list, ...counts } } = facts.recorded;
     assert.deepEqual([spend.workers, spend.costUsd, checksSpend!.workers, checksSpend!.costUsd, missing], [1, 0.5, 3, 0.63, null], 'the sweep and its checks apart');
     assert.deepEqual(counts, { candidates: 3, limitReached: false, folded: 1, verdicts: { CONFIRMED: 1, PLAUSIBLE: 0, REFUTED: 1 }, unverified: 0, notJudged: 0 });
-    const ofScan = { id: 'SCAN-1', severity: 'critical', decision: 'fix', candidates: ['SCAN-1', 'SWEEP-1'] };
+    const ofScan = { id: 'SCAN-1', severity: 'critical', decision: 'fix', candidates: ['SCAN-1', 'SWEEP-1', 'SWEEP-2'] };
     assert.deepEqual(list.map(({ id, file, line, duplicateOf, verdict: given, evidence, finding: holder }) => [id, `${file}:${String(line)}`, duplicateOf, given, evidence, holder]), [
       ['SWEEP-1', 'src/a.ts:5', null, 'CONFIRMED', 'other() throws', ofScan],
       ['SWEEP-2', 'src/a.ts:6', 'SWEEP-1', 'CONFIRMED', 'other() throws', ofScan],
@@ -164,7 +164,8 @@ describe('replaySweep', { timeout: 600_000 }, () => {
       '| CONFIRMED | 1 | not checked |',
       '### Recorded candidates with no replayed one at their place: 1\n\n- Recorded SWEEP-3 at `src/b.ts:1` (REFUTED): b is unused',
       '### Replayed candidates with no recorded one at their place: 1\n\n- Replayed SWEEP-2 at `src/c.ts:9`: no such module',
-      '- Recorded SWEEP-1 at `src/a.ts:5` (CONFIRMED, critical, decision fix, in one finding with another candidate): other() passes null\n  - Replayed SWEEP-1 at `src/a.ts:4`: null reaches parse',
+      '- Recorded SWEEP-1 at `src/a.ts:5` (CONFIRMED, critical, decision fix, in one finding with 2 other candidates): other() passes null\n  - Replayed SWEEP-1 at `src/a.ts:4`: null reaches parse',
+      '- Recorded SWEEP-2 at `src/a.ts:6` (folded into SWEEP-1, CONFIRMED, critical, decision fix, in one finding with 2 other candidates): parse(null) is called\n  - Replayed SWEEP-1 at `src/a.ts:4`: null reaches parse',
       '- Replayed SWEEP-1: recorded SWEEP-1, SWEEP-2.',
       '| USD | 0.63 | no worker ran |',
     ]) assert.ok(markdown.includes(line), `${line}\n\nin\n\n${markdown}`);
