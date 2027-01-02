@@ -254,7 +254,7 @@ The task gives the verdict, the candidates and the instruction for a finding tha
 
 ## Verification
 
-On 2027-01-02, `npm run check` passed at the head of this change, with 5,909 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts`, `test/review/merged-verdicts-restored.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
+On 2027-01-03, `npm run check` passed at the head of this change, with 5,929 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts`, `test/review/merged-verdicts-restored.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
 
 For T2, a script gave each surface of the recorded reviews with the code before this change and with the code after it. The surfaces are the block of each finding, the brief, the JSON, the task of the writer and the posted review. In the 45 recorded reviews of this repository, with 934 findings, only the block of a mixed finding changed in the report. Each other surface changed only in a review with a finding that is confirmed in part, and no JSON changed. The same script gave the same result for 37 recorded reviews of other repositories, with 1,032 findings. The author keeps these reviews and the script outside the repository.
 
