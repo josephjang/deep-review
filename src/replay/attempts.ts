@@ -1,0 +1,149 @@
+/**
+ * The attempts of a replay that runs one worker as a phase of a review runs
+ * it: one worker, and one more when the first gave no answer that the
+ * phase's check accepts. The workers are recorded in a checkpoint of the
+ * replay's own under its output directory, never in the recorded one.
+ */
+import { join } from 'node:path';
+import { Checkpoint } from '../checkpoint/checkpoint.ts';
+import type { Spend } from '../checkpoint/events.ts';
+import { ghTokenVariables } from '../github/gh.ts';
+import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
+import { settledWorkers, spendOf } from '../review/spend.ts';
+import { truncated } from '../review/steps.ts';
+import { maxRecordedTextLength } from '../review/vocabulary.ts';
+import type { RuntimeAdapter } from '../runtime/adapter.ts';
+import type { InvocationInput } from '../runtime/contract.ts';
+import { withoutVariables } from '../runtime/environment.ts';
+import { runWorker, type WorkerReceipt } from '../runtime/launcher.ts';
+import type { RuntimeRegistry } from '../runtime/registry.ts';
+import { replayCheckpointDirectoryName } from './run.ts';
+import type { ReplaySettings } from './settings.ts';
+
+/** The workers a replay launches at most, as a phase gives its unit: one and one more after a failure. */
+export const maxReplayAttempts = 2;
+
+/** The file of the output directory that holds the prompt of an attempt, its task included. */
+export const promptFileName = (attempt: number): string => `attempt-${String(attempt)}-prompt.md`;
+
+/** The file of the output directory that holds the answer of an attempt as the worker gave it. */
+export const answerFileName = (attempt: number): string => `attempt-${String(attempt)}-answer.json`;
+
+/** What became of an attempt's answer: accepted with what it gives, refused by the check with what it said, or failed with no answer to check. */
+export type Checked<T> =
+  | { readonly kind: 'accepted'; readonly value: T }
+  | { readonly kind: 'refused'; readonly reason: string }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+/** One launch of the replay: its worker, what became of its answer, and what it spent. */
+export interface Attempt<T> {
+  readonly attempt: number;
+  readonly workerId: string;
+  readonly checked: Checked<T>;
+  readonly spend: Spend;
+}
+
+/** The launches of a replay in order, and what they spent together. The last one is the accepted one, if any was. */
+export interface Attempts<T> {
+  readonly attempts: readonly Attempt<T>[];
+  readonly spend: Spend;
+}
+
+/** The parts of a replay's options that its launches read. */
+export interface LaunchOptions {
+  readonly executable: string;
+  readonly executableArgs?: readonly string[];
+  readonly engine: string;
+  readonly log: (line: string) => void;
+  readonly environment?: NodeJS.ProcessEnv;
+  readonly scratchRoot?: string;
+}
+
+/** What the attempts of a replay run with. */
+export interface AttemptsInput<T> {
+  readonly options: LaunchOptions;
+  readonly runtimes: RuntimeRegistry;
+  readonly adapter: RuntimeAdapter;
+  readonly platform: NodeJS.Platform;
+  readonly settings: ReplaySettings;
+  readonly tree: string;
+  readonly output: string;
+  /** Whether the recorded run reviewed a pull request, whose workers are launched without the variables that hold a token for gh. */
+  readonly pullRequest: boolean;
+  readonly label: string;
+  readonly outputSchema: InvocationInput['outputSchema'];
+  /** The prompt of the next attempt, given what the check refused each earlier one for. */
+  readonly promptOf: (refused: readonly string[]) => string;
+  /** What an answer gives, or a `StructuralCheckError` for one that the phase refuses. */
+  readonly check: (answer: unknown) => T;
+  /** Write a file of the output directory. */
+  readonly write: (name: string, text: string) => void;
+}
+
+/**
+ * An attempt's answer checked as its phase checks it. A refusal is the text
+ * the phase records for it, cut to the length the ledger keeps, without the
+ * prefix that marks a structural check, which is what a phase that names a
+ * refusal to the next attempt gives it (R9 of the settled choice).
+ */
+function checkedAnswer<T>(receipt: WorkerReceipt, check: (answer: unknown) => T): Checked<T> {
+  if (receipt.outcome !== 'completed') return { kind: 'failed', reason: `${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}` };
+  try {
+    return { kind: 'accepted', value: check(receipt.output) };
+  } catch (error) {
+    if (error instanceof StructuralCheckError) return { kind: 'refused', reason: truncated(`${structuralCheckPrefix}${error.message}`, maxRecordedTextLength).slice(structuralCheckPrefix.length) };
+    throw error;
+  }
+}
+
+/**
+ * Launch up to `maxReplayAttempts` workers, one after the other, until the
+ * check accepts an answer. Each prompt and answer is written as it is made,
+ * so nothing a worker was paid for is lost to a later failure.
+ */
+export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<T>> {
+  const { options, adapter, settings, platform } = input;
+  const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
+  try {
+    const run = replay.createRun({ worktree: input.tree });
+    // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
+    const environment = input.pullRequest ? withoutVariables(options.environment ?? process.env, ghTokenVariables, platform) : options.environment;
+    const attempts: Attempt<T>[] = [];
+    const refused: string[] = [];
+    while (attempts.length < maxReplayAttempts && attempts.at(-1)?.checked.kind !== 'accepted') {
+      const attempt = attempts.length + 1;
+      const prompt = input.promptOf(refused);
+      input.write(promptFileName(attempt), prompt);
+      const receipt = await runWorker(replay, run.id, {
+        runtime: adapter.name,
+        executable: options.executable,
+        executableArgs: [...(options.executableArgs ?? [])],
+        model: settings.model,
+        effort: settings.effort,
+        access: 'read-only',
+        shell: true,
+        prompt,
+        outputSchema: input.outputSchema,
+        timeoutMs: settings.timeoutMs,
+        ...(settings.budgetUsd === null ? {} : { budgetUsd: settings.budgetUsd }),
+        label: input.label,
+      }, {
+        runtimes: input.runtimes,
+        pinned: settings.pinned,
+        platform,
+        ...(environment === undefined ? {} : { environment }),
+        ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
+      });
+      if (receipt.output !== null) input.write(answerFileName(attempt), `${JSON.stringify(receipt.output, null, 2)}\n`);
+      const checked = checkedAnswer(receipt, input.check);
+      const spend = spendOf(settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId), adapter);
+      attempts.push({ attempt, workerId: receipt.workerId, checked, spend });
+      options.log(`attempt ${String(attempt)} of ${String(maxReplayAttempts)}: ${checked.kind}${checked.kind === 'accepted' ? '' : `: ${checked.reason}`} (${String(spend.seconds)} s, ${spend.costUsd === null ? 'no cost reported' : `${spend.costUsd.toFixed(2)} USD`})`);
+      // Only a refusal of the check is named to the next attempt, as the decision phase names only those (R9 of the settled choice).
+      if (checked.kind === 'refused') refused.push(checked.reason);
+    }
+    return { attempts, spend: spendOf(settledWorkers(replay.fold(run.id)), adapter) };
+  } finally {
+    replay.close();
+  }
+}
