@@ -38,7 +38,7 @@ import { singleUnitKey } from '../review/vocabulary.ts';
 import { assembleRoles } from '../roles/assemble.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
-import { maxReplayAttempts, promptFileName, runAttempts, type Checked, type LaunchOptions } from './attempts.ts';
+import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
@@ -100,14 +100,8 @@ export function foldBeforeRanking(run: RecordedRun): RankedRun {
   return { state, review, scope, ranking, launch };
 }
 
-/** One launch of the replay: its worker, what became of its answer, and what it spent, each number null when the runtime reported none. */
-export interface MergeRankAttempt extends Omit<Spend, 'workers' | 'costUnreported'> {
-  readonly attempt: number;
-  readonly workerId: string;
-  readonly outcome: Checked<unknown>['kind'];
-  /** What the check refused the answer for, or why the worker gave none; null for an accepted answer. */
-  readonly reason: string | null;
-}
+/** One launch of the replay with its tokens, each number null when the runtime reported none. */
+export interface MergeRankAttempt extends AttemptRecord, Pick<Spend, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'> {}
 
 /** What the replay of a run measured. */
 export interface MergeRankFacts {
@@ -276,7 +270,10 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   });
   const changes = treeDifferences(state, tree);
   if (changes.length > 0) log(`the workers left the tree changed: ${changes.join('; ')}`);
-  const attempts = launched.map(({ attempt, workerId, checked, spend: { seconds, costUsd, inputTokens, cachedInputTokens, outputTokens } }): MergeRankAttempt => ({ attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds, costUsd, inputTokens, cachedInputTokens, outputTokens }));
+  const attempts = launched.map((attempt): MergeRankAttempt => {
+    const { inputTokens, cachedInputTokens, outputTokens } = attempt.spend;
+    return { ...attemptRecord(attempt), inputTokens, cachedInputTokens, outputTokens };
+  });
   if (accepted === null) {
     const failed: MergeRankFacts = { ...facts, attempts, spend };
     writeJson(mergeRankFactsFileName, failed);

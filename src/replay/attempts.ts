@@ -44,6 +44,24 @@ export interface Attempt<T> {
   readonly spend: Spend;
 }
 
+/** One launch as the facts of a replay hold it: its worker, what became of its answer, and what it spent. */
+export interface AttemptRecord {
+  readonly attempt: number;
+  readonly workerId: string;
+  readonly outcome: Checked<unknown>['kind'];
+  /** What the check refused the answer for, or why the worker gave none; null for an accepted answer. */
+  readonly reason: string | null;
+  /** The wall time of the worker's process, in seconds. */
+  readonly seconds: number;
+  /** What the worker cost, or null on a runtime that reports none. */
+  readonly costUsd: number | null;
+}
+
+/** The record of an attempt, which each replay writes to its facts. */
+export function attemptRecord({ attempt, workerId, checked, spend }: Attempt<unknown>): AttemptRecord {
+  return { attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds: spend.seconds, costUsd: spend.costUsd };
+}
+
 /** The launches of a replay in order, and what they spent together. */
 export interface Attempts<T> {
   readonly attempts: readonly Attempt<T>[];
