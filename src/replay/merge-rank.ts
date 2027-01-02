@@ -22,10 +22,8 @@ import type { Effort, RankedFinding, ScopeState, Spend, WorkerLaunch } from '../
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
-import { collectArtifactReferences } from '../evidence/references.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { isInside } from '../paths.ts';
-import { treePath } from '../related/trees.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
@@ -37,12 +35,12 @@ import { singleUnitKey } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
+import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
 import { replayPlaces } from './places.ts';
-import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
-import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts, type SameAsRecorded } from './ranking-facts.ts';
+import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, type ReplaySettings } from './settings.ts';
@@ -109,7 +107,6 @@ export interface MergeRankFacts {
   /** The settings that a flag named. */
   readonly named: readonly ('model' | 'effort')[];
   readonly roles: string;
-  /** Whether the role prompt, the task with its list of findings, and the scope block are to the byte the ones the recorded worker was sent. The scope block is compared with its paths moved to the places of this replay, and one that cannot be read from the recorded prompt counts as not the same. */
   readonly sameAsRecorded: SameAsRecorded;
   /** The candidates on the working list. */
   readonly candidates: number;
@@ -185,13 +182,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const task = taskFor(unit, review);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const prompt = composeWorkerPrompt(assembled.prompt, { role, phase: unit.phase, unitKey: unit.key, task }, block);
-  const recordedPrompt = evidence.read(launch.prompt).toString('utf8');
-  const blobs = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: evidence.pathOf(reference) }));
-  const sameAsRecorded: SameAsRecorded = {
-    rolePrompt: splitRoleText(recordedPrompt).roleText === splitRoleText(prompt).roleText,
-    task: recordedPrompt.includes(task),
-    scopeBlock: holdsBlock(recordedPrompt, block, { scratch: launch.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => treePath(output, state.id, place) }),
-  };
+  const same = sameAsRecorded({ prompt, task, scopeBlock: block, recorded: launch, state, evidence, tree, output });
   const verdicts = new Map(input.map(({ candidate, resolution }) => [candidate.id, resolution.verdict]));
   const factsOf = (ranking: readonly RankedFinding[]): RankingFacts => rankingFacts(ranking, (id) => verdicts.get(id)!);
   const recordedWorkers = settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === role);
@@ -204,7 +195,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
     settingsFrom: settings.from,
     named,
     roles: options.rolesRoot,
-    sameAsRecorded,
+    sameAsRecorded: same,
     candidates: input.length,
     recorded: { workerId: launch.workerId, runtime: launch.runtime, model: launch.model, effort: launch.effort, spend: spendOf(recordedWorkers, runtimes.get(launch.runtime)), ranking: factsOf(recordedRanking) },
     attempts: [],
@@ -217,7 +208,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   log(`the recorded ranking, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(facts.recorded.ranking)}`);
   log(`the worker runs on ${adapter.name} ${settings.model} at effort ${settings.effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
   logToolsPath(settings, log);
-  log(`the role prompt of ${options.rolesRoot} is ${sameAsRecorded.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${sameAsRecorded.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${sameAsRecorded.scopeBlock ? '' : 'not '}the same`);
+  log(sameAsRecordedLine(options.rolesRoot, same));
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): void => {
     writeWhole(join(output, name), text);
@@ -264,19 +255,9 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const measured: MergeRankFacts = { ...facts, attempts, spend, replayed, comparison };
   writeJson(rankingFileName, ranking);
   writeJson(mergeRankFactsFileName, measured);
-  write(comparisonFileName, renderRankingComparison(measured.run, { ...facts.recorded, facts: facts.recorded.ranking }, { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend }, comparison, sameAsRecorded));
+  write(comparisonFileName, renderRankingComparison(measured.run, { ...facts.recorded, facts: facts.recorded.ranking }, { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend }, comparison, same));
   log(`the replayed ranking: ${factsLine(replayed)}`);
   return { ranking, facts: measured };
-}
-
-/** Whether a recorded prompt, moved to the places of the replay, holds the scope block `block`. One that cannot be moved does not, and it stops no replay, since the worker is not sent it. */
-function holdsBlock(recordedPrompt: string, block: string, places: PromptRewrite): boolean {
-  try {
-    return replayPrompt(recordedPrompt, places).includes(block);
-  } catch (error) {
-    if (error instanceof ReplayRefusedError) return false;
-    throw error;
-  }
 }
 
 /** The facts of a ranking in one line of the log: its severities, where its `critical` findings come from, and the agreement with the rubric. */

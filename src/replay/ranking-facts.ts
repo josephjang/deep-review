@@ -8,6 +8,7 @@
 import type { RankedFinding, Spend } from '../checkpoint/events.ts';
 import { counted, factsTable, idList, listed } from '../review/markdown.ts';
 import { severities, type Severity, type Verdict } from '../review/vocabulary.ts';
+import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
 import { pairsOf } from './samples.ts';
 import { axisNames, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisReading, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
 
@@ -192,59 +193,38 @@ export function compareRankings(recorded: readonly RankedFinding[], replayed: re
 }
 
 /** One ranking of the comparison: what gave it, its facts, and what its workers spent. */
-export interface RankingSide {
-  readonly runtime: string;
-  readonly model: string;
-  readonly effort: string;
+export interface RankingSide extends ComparedWorker {
   readonly facts: RankingFacts;
   readonly spend: Spend;
 }
 
 const percent = (share: number | null): string => (share === null ? 'no share' : `${(share * 100).toFixed(0)}%`);
 
-/** A number a runtime may not report, which is never shown as zero. */
-const reported = (value: number | null, words: (value: number) => string = String): string => (value === null ? 'not reported' : words(value));
-
 const readingWords = (reading: AxisReading): string => (reading.kind === 'read' ? reading.value : reading.named.length === 0 ? 'not read' : `not read (${listed(reading.named)})`);
 
 const valueWords = (values: SeverityReading): string => axisNames.map((axis) => `${axis} ${readingWords(values[axis])}`).join(', ');
 
-/** A list, or the words that stand for an empty one. */
-const listOr = (items: readonly string[], none: string): string[] => (items.length === 0 ? [none] : items.map((item) => `- ${item}`));
-
 const sidesOf = (recorded: RankingFacts, replayed: RankingFacts, read: (facts: RankingFacts) => number | string): string[] => [String(read(recorded)), String(read(replayed))];
-
-/** Which parts of the prompt of a replay are the ones the recorded worker was sent. */
-export interface SameAsRecorded {
-  readonly rolePrompt: boolean;
-  readonly task: boolean;
-  readonly scopeBlock: boolean;
-}
 
 /** The comparison as Markdown: the same facts of both rankings side by side, then what the replay changed. `same` says whether both workers were sent the same role prompt, the same task and the same scope block. */
 export function renderRankingComparison(run: string, recorded: RankingSide, replayed: RankingSide, comparison: RankingComparison, same: SameAsRecorded): string {
   const one = recorded.facts;
   const other = replayed.facts;
   const row = (name: string, read: (facts: RankingFacts) => number | string): string[] => [name, ...sidesOf(one, other, read)];
-  const spendRow = (name: string, read: (spend: Spend) => string): string[] => [name, read(recorded.spend), read(replayed.spend)];
-  const side = ({ runtime, model, effort }: RankingSide): string => `${runtime} ${model} at effort ${effort}`;
-  const columns = ['', 'Recorded', 'Replayed'];
   const exceptions = (name: string, facts: RankingFacts): string[] => [
     ...facts.rubric.differ.map((entry) => `${name}, ${entry.id}: ${entry.severity}, and the rubric gives ${entry.byRubric} for effect ${entry.values.effect}, reach ${entry.values.reach}, recovery ${entry.values.recovery}.`),
     ...facts.rubric.notRead.map((entry) => `${name}, ${entry.id}: ${entry.severity}, and its values cannot all be read: ${valueWords(entry.values)}.`),
   ];
   const mergedLines = (name: string, facts: RankingFacts): string[] => facts.merged.findings.map((entry) => `${name}, ${entry.id} with ${idList(entry.members)}: ${listed([...(entry.confirmed.length === 0 ? [] : [`CONFIRMED ${idList(entry.confirmed)}`]), ...(entry.plausible.length === 0 ? [] : [`PLAUSIBLE ${idList(entry.plausible)}`])])}.`);
   const { pairs } = comparison;
-  const recordedOr = (is: boolean): string => (is ? 'the recorded one' : 'not the recorded one');
   return `${[
     `# The ranking of run ${run}, replayed`,
     '',
-    `Recorded: ${side(recorded)}. Replayed: ${side(replayed)}.`,
-    `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
+    ...comparedLines(recorded, replayed, same),
     '',
     '## Severities',
     '',
-    ...factsTable(columns, [
+    ...factsTable(sideColumns, [
       row('Findings', (facts) => facts.findings),
       ...severities.map((severity) => row(severity, ({ severities: { [severity]: { count, share } } }) => `${String(count)} (${percent(share)})`)),
     ]),
@@ -255,14 +235,14 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     ...factsTable(['Axis', 'Value', 'Recorded', 'Replayed'], axisNames.flatMap((axis) => [...severityAxes[axis], 'notRead'].map((value) => [axis, value === 'notRead' ? 'not read' : value, ...sidesOf(one, other, (facts) => (facts.values[axis] as Readonly<Record<string, number>>)[value]!)]))),
     '',
-    ...factsTable(columns, [
+    ...factsTable(sideColumns, [
       row('`unnoticed` among the findings with the effect `loss` or `wrong` whose recovery was read', ({ unnoticedOfLossOrWrong: { count, of, share } }) => `${String(count)} of ${String(of)} (${percent(share)})`),
       row('The same findings whose recovery was not read', (facts) => facts.unnoticedOfLossOrWrong.recoveryNotRead),
     ]),
     '',
     '## Where the severities come from',
     '',
-    ...factsTable(columns, [
+    ...factsTable(sideColumns, [
       row('`critical` findings', (facts) => facts.critical.count),
       row('`critical` from the table of effect and reach', (facts) => facts.critical.fromTable),
       row('`critical` raised from `major` for `unnoticed`', (facts) => facts.critical.raisedForUnnoticed),
@@ -275,7 +255,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     '## Merged findings',
     '',
-    ...factsTable(columns, [
+    ...factsTable(sideColumns, [
       row('Findings that hold more than one candidate', (facts) => facts.merged.count),
       row('Those that hold CONFIRMED and PLAUSIBLE candidates', (facts) => facts.merged.mixed),
       ['Pairs of candidates in one finding', String(pairs.recorded), String(pairs.replayed)],
@@ -304,17 +284,6 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     ...listOr(comparison.split.map((entry) => `${entry.id}, ${entry.severity}: the recorded run had merged it into ${entry.recordedIn}.`), 'None.'),
     '',
-    '## Cost',
-    '',
-    'The input tokens include the cached ones.',
-    '',
-    ...factsTable(columns, [
-      spendRow('Workers', (spend) => String(spend.workers)),
-      spendRow('Input tokens', (spend) => reported(spend.inputTokens)),
-      spendRow('Cached input tokens', (spend) => reported(spend.cachedInputTokens)),
-      spendRow('Output tokens', (spend) => reported(spend.outputTokens)),
-      spendRow('Seconds', (spend) => spend.seconds.toFixed(1)),
-      spendRow('USD', (spend) => `${reported(spend.costUsd, (usd) => usd.toFixed(2))}${spend.costUsd !== null && (spend.costUnreported ?? 0) > 0 ? `, and ${counted(spend.costUnreported!, 'worker', 'workers')} reported none` : ''}`),
-    ]),
+    ...costSection(recorded.spend, replayed.spend),
   ].join('\n')}\n`;
 }
