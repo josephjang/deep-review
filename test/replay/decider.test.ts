@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Checkpoint, evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
@@ -10,6 +10,7 @@ import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
+import { directoryContents } from '../helpers/directory-contents.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
@@ -280,6 +281,46 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     } finally {
       writer.close();
     }
+  });
+
+  it('leaves the directory of a ledger that no run holds open as it was: no file more, no byte and no time changed', () => {
+    const rows = recordedRows();
+    const kinds = rows.map((row) => row.kind);
+    const root = checkpointOf(rows);
+    const before = directoryContents(root);
+    assert.deepEqual(before.map((file) => file.path).filter((path) => path.startsWith(ledgerFileName)), [ledgerFileName], 'a closed ledger is one file');
+
+    assert.deepEqual(readRecordedRun(root, runId).events.map((event) => event.kind), kinds);
+    assert.deepEqual(directoryContents(root), before);
+
+    // What an earlier replay left beside such a ledger: an empty log and its index.
+    for (const suffix of ['-wal', '-shm']) writeFileSync(join(root, `${ledgerFileName}${suffix}`), suffix === '-wal' ? '' : Buffer.alloc(32_768));
+    const left = directoryContents(root);
+    assert.deepEqual(readRecordedRun(root, runId).events.map((event) => event.kind), kinds);
+    assert.deepEqual(directoryContents(root), left);
+  });
+
+  it('reads the events that only the write-ahead log of an interrupted run holds, and leaves its files as they were', () => {
+    const rows = recordedRows();
+    const root = checkpointOf(rows.slice(0, -1));
+    const interrupted = newDirectory('interrupted');
+    const writer = Ledger.open(root);
+    try {
+      const { runId: id, kind, version, payload, recordedAt, engine } = rows.at(-1)!;
+      writer.write((tx) => {
+        tx.insertEvent({ runId: id, kind, version, payload, recordedAt, engine });
+      });
+      // The ledger and its log as they are on the disk when the engine stops without closing the ledger.
+      mkdirSync(interrupted);
+      for (const name of [ledgerFileName, `${ledgerFileName}-wal`]) copyFileSync(join(root, name), join(interrupted, name));
+    } finally {
+      writer.close();
+    }
+    const before = directoryContents(interrupted);
+
+    assert.deepEqual(readRecordedRun(interrupted, runId).events.map((event) => event.kind), rows.map((row) => row.kind));
+
+    assert.deepEqual(directoryContents(interrupted), before);
   });
 
   it('refuses a run that never reached the decision phase', async () => {

@@ -16,7 +16,7 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -87,18 +87,43 @@ export interface RecordedRun {
   readonly events: readonly DecodedEvent[];
 }
 
+/** The write-ahead log of the ledger at `path`, which holds the events that are not in the ledger file yet. */
+const logOf = (path: string): string => `${path}-wal`;
+
+/** The size and the time of the last change of the ledger at `path` and of its write-ahead log, which change when a run writes an event or a checkpoint moves events from the log to the ledger. */
+const stampOf = (path: string): string => [path, logOf(path)].map((file) => {
+  const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat === undefined ? 'absent' : `${String(stat.size)} bytes at ${String(stat.mtimeNs)}`;
+}).join(', ');
+
 /**
- * A copy of the ledger at `path` in the directory `copy`, taken by SQLite
- * as one snapshot (`VACUUM INTO`) through a read-only connection, so a run
- * still writing the ledger, or a checkpoint of its write-ahead log, can
- * neither tear the copy nor leave it without events the ledger already held.
+ * A copy of the ledger at `path` in the directory `copy`, which leaves the
+ * directory of the ledger as it was. A read-only connection to a ledger
+ * that no run holds open makes a `-wal` and a `-shm` file beside it and
+ * leaves both there. So such a connection is opened only when both files
+ * exist and the log holds events, as while a run writes. SQLite then takes
+ * one snapshot (`VACUUM INTO`), which neither a new event nor a checkpoint
+ * of the log can tear. Any other ledger is copied as a file, with the log
+ * that an interrupted run left, and copied again when it changed meanwhile.
  */
 function snapshotLedger(path: string, copy: string): void {
-  const source = new DatabaseSync(path, { readOnly: true, timeout: busyTimeoutMs });
-  try {
-    source.prepare('VACUUM INTO ?').run(join(copy, ledgerFileName));
-  } finally {
-    source.close();
+  const target = join(copy, ledgerFileName);
+  for (;;) {
+    const stamp = stampOf(path);
+    const logged = (statSync(logOf(path), { throwIfNoEntry: false })?.size ?? 0) > 0;
+    if (logged && existsSync(`${path}-shm`)) {
+      const source = new DatabaseSync(path, { readOnly: true, timeout: busyTimeoutMs });
+      try {
+        source.prepare('VACUUM INTO ?').run(target);
+      } finally {
+        source.close();
+      }
+      return;
+    }
+    copyFileSync(path, target);
+    if (logged) copyFileSync(logOf(path), logOf(target));
+    if (stampOf(path) === stamp) return;
+    for (const file of [target, logOf(target)]) rmSync(file, { force: true });
   }
 }
 
