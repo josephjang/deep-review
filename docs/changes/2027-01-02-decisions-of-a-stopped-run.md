@@ -68,7 +68,7 @@ A run with a report can start to work again. This occurs when a fix pass continu
 action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before this step, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
 ```
 
-The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were, because `status --json` fails on the missing record too. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
+The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were. In an answer pass and in a fix pass that continues a read-only review, `status --json` fails on the missing record too. In a fix pass that a command opened again, `status --json` works and still gives the findings and the decisions, but the messages do not say so. This is a known limit: the engine never deletes a record, so it occurs only in a damaged store. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
 
 The words call it a report before this step, and no more. The answers of a person and the edits of a fixer can be newer than that report.
 

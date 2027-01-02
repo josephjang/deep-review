@@ -79,11 +79,14 @@ function recordPath(evidence: Pick<EvidenceStore, 'pathOf'>, written: ReportWrit
  * What a person can read now of a run with no current report (R1 to R4 of
  * the decisions of a stopped run), or null. A run that worked again after
  * a report has that report alone, which is easier to read than the record:
- * its copy, or its record when no copy exists. With neither file it has
- * nothing, since `status --json` fails on the missing record too. A run
- * that never wrote a report has the findings on its record, once it has
- * its ranking, which a run that found nothing never gets. The decisions are
- * recorded together, one for each finding.
+ * its copy, or its record when no copy exists. With neither file the
+ * answer is null. In an answer pass or a continuation, `status --json`
+ * fails on the missing record too; in a reopened fix pass it works and
+ * still gives the findings, which is a known limit, since the engine never
+ * deletes a record and only a damaged store lacks one. A run that never
+ * wrote a report has the findings on its record, once it has its ranking,
+ * which a run that found nothing never gets. The decisions are recorded
+ * together, one for each finding.
  */
 export function readableNow(checkpoint: Pick<Checkpoint, 'root' | 'evidence'>, state: RunState): ReadableNow | null {
   const review = state.review;

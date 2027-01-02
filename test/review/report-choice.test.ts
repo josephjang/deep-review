@@ -183,7 +183,7 @@ describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
     assert.equal(of(t, continuedToReport(), { copy: true }).readable, null);
   });
 
-  it('gives the earlier report alone for a run that works again: its copy, else its record, and nothing when neither file exists, where status --json fails too', (t) => {
+  it('gives the earlier report alone for a run that works again: its copy, else its record, and nothing when neither file exists', (t) => {
     for (const [step, run] of [['answer pass', passing()], ['continuation', continuedRun()], ['reopened fix pass', reopened()]] as const) {
       const state = run instanceof History ? run.fold() : run;
       const both = of(t, state, { copy: true, record: true });
