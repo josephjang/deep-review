@@ -79,9 +79,9 @@ export interface CheckAttempt extends AttemptRecord {
 export interface SweepChecks {
   /** The run as the checks left it, each candidate with what became of it. */
   readonly state: RunState;
-  /** The launches with what became of each, also one that failed and one whose answer was refused or set aside. An error that ends the checks can leave a worker without a record here. */
+  /** The launches with what became of each, also one that failed and one whose answer was refused, set aside or could not be taken. */
   readonly attempts: readonly CheckAttempt[];
-  /** What the workers in the checkpoint of the replay spent together, also one with no record in `attempts`, or null when none ran. */
+  /** What the workers in the checkpoint of the replay spent together, or null when none ran. */
   readonly spend: Spend | null;
   /** Why the checks stopped before their end, as a review would stop or with the message of `failure`, or null. */
   readonly stopped: string | null;
@@ -140,6 +140,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
     const attempts: CheckAttempt[] = [];
     const inFlight = new Map<string, Promise<void>>();
     const errors: unknown[] = [];
+    let spent: Spend | null = null;
 
     /** What changed in the tree when an answer of `phase` comes, or null. A change is recorded once for each attempt of the phase, and the planner then stops the phase. */
     const changeAtAnswer = (phase: Phase): string | null => {
@@ -174,9 +175,20 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       const files = checkFileNames(unit, attempt);
       write(files.prompt, prompt);
       const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes: input.runtimes, adapter, platform, settings, state: input.state, label: unitLabel(unit.role, unit.phase, unit.key), prompt, outputSchema: unitOutputSchema(unit, review), shell: true });
-      if (receipt.output !== null) write(files.answer, `${JSON.stringify(receipt.output, null, 2)}\n`);
-      const checked = settle(unit, receipt);
-      attempts.push({ unit: unitName(unit.phase, unit.key), ...attemptRecord({ attempt, workerId: receipt.workerId, checked, spend }) });
+      // Read here and not after an error, when a ledger that cannot be read would hide that first error.
+      spent = spendOf(settledWorkers(replay.fold(run.id)), adapter);
+      const keep = (checked: Checked<null>): void => {
+        attempts.push({ unit: unitName(unit.phase, unit.key), ...attemptRecord({ attempt, workerId: receipt.workerId, checked, spend }) });
+      };
+      let checked: Checked<null>;
+      try {
+        if (receipt.output !== null) write(files.answer, `${JSON.stringify(receipt.output, null, 2)}\n`);
+        checked = settle(unit, receipt);
+      } catch (error) {
+        keep({ kind: 'failed', reason: `its answer could not be taken: ${error instanceof Error ? error.message : String(error)}` });
+        throw error;
+      }
+      keep(checked);
       options.log(`${unitName(unit.phase, unit.key)}, ${attemptLine(attempt, checked, spend)}`);
     };
 
@@ -234,8 +246,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       failure = { error };
       stopped = error instanceof Error ? error.message : String(error);
     }
-    const workers = settledWorkers(replay.fold(run.id));
-    return { state, attempts, spend: workers.length === 0 ? null : spendOf(workers, adapter), stopped, failure };
+    return { state, attempts, spend: spent, stopped, failure };
   } finally {
     replay.close();
   }

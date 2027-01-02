@@ -307,7 +307,10 @@ describe('replaySweep', { timeout: 600_000 }, () => {
       return { output, lines };
     };
     const { checks, replayed } = factsIn((await blocking([answer])).output);
-    assert.deepEqual([checks!.attempts.length, checks!.spend!.workers, checks!.spend!.costUsd, checks!.withoutVerdict, replayed!.verdicts.REFUTED], [2, 3, 0.63, ['SWEEP-1'], 1]);
+    assert.deepEqual([checks!.attempts.length, checks!.spend!.workers, checks!.spend!.costUsd, checks!.withoutVerdict, replayed!.verdicts.REFUTED], [3, 3, 0.63, ['SWEEP-1'], 1]);
+    const lost = checks!.attempts.find(({ unit }) => unit === 'sweep-verification:g1')!;
+    assert.equal(lost.outcome, 'failed');
+    assert.ok(lost.reason!.startsWith('its answer could not be taken: ') && lost.reason!.includes(answer), lost.reason!);
 
     const { lines } = await blocking([answer, sweepFactsFileName]);
     assert.ok(lines.at(-1)!.startsWith('what the checks gave could not be written in full: ') && lines.at(-1)!.includes(sweepFactsFileName), lines.join('\n'));
