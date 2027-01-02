@@ -15,11 +15,11 @@
  * A severity and a grade of the risk stay in English in each language, as
  * the values of closed lists that they are, so no table has words for them.
  *
- * The form takes 3 lists of words from `pull-request-words.ts`: the names
- * of the files that set a setting, and the causes of a related repository
- * and of guidelines not read. It takes the naming of a finding by its id
- * from there too, with its own name for a refuted candidate
- * (`requestsNaming`).
+ * The form takes 4 lists of words from `pull-request-words.ts`: the names
+ * of the files that set a setting, the causes of a related repository and
+ * of guidelines not read, and what each search looks for. It takes the
+ * naming of a finding by its id from there too, with its own name for a
+ * refuted candidate (`requestsNaming`).
  */
 import type { FindingNaming } from './finding-names.ts';
 import { primarySubtag } from './language-rules.ts';

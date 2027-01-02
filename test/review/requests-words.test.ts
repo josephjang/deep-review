@@ -22,7 +22,7 @@ function textsOf(value: unknown, path = ''): [string, string][] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, entry]) => textsOf(entry, path === '' ? key : `${path}.${key}`));
 }
 
-/** The 3 lists of words that the form takes from the form `report` (R15). */
+/** The 4 lists of words that the form takes from the form `report` (R15). */
 const taken = (language: Language): [string, string][] => {
   const { layers, relatedCauses, contextCauses, searches } = pullRequestWordTables[language];
   // A run that did not find the related repositories has a line of its own, so the form does not take the cause `failed`.
