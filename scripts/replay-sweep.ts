@@ -31,9 +31,11 @@
 // these settings. --print-task writes the prompt of the first attempt
 // and the facts of the recorded sweep, and launches nothing, also with
 // --verify. The script exits 1 when no answer was accepted, and with
-// --verify also when a new candidate got no verdict. An error that is
-// no failure of a worker ends the checks of --verify. The script then
-// writes what they gave until there and ends with that error.
+// --verify also when a new candidate got no verdict. The checks of
+// --verify stop, as in a review, when the engine finds that a worker
+// changed a file that the run reviewed. An error that is no failure of
+// a worker also ends them. The script then writes what they gave until
+// there and ends with that error.
 // A run that read related repositories gets its related trees made
 // again under <output>/related. They come from the run's store, which
 // is only read, from a clone that related.clones of this machine names,

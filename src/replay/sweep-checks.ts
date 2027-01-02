@@ -70,7 +70,7 @@ export interface SweepChecksInput {
   readonly write: (name: string, text: string) => void;
 }
 
-/** One worker that checked candidates: an attempt of its unit, which its key names, such as `sweep-verification:g1`. */
+/** One worker that checked candidates: an attempt of its unit, which its key names, such as `sweep-verification:g1`. An answer that was set aside on a changed tree counts as refused. */
 export interface CheckAttempt extends AttemptRecord {
   readonly unit: string;
 }
@@ -79,7 +79,7 @@ export interface CheckAttempt extends AttemptRecord {
 export interface SweepChecks {
   /** The run as the checks left it, each candidate with what became of it. */
   readonly state: RunState;
-  /** The launches whose answer was taken. An error that ends the checks can leave a worker without a record here. */
+  /** The launches with what became of each, also one that failed and one whose answer was refused or set aside. An error that ends the checks can leave a worker without a record here. */
   readonly attempts: readonly CheckAttempt[];
   /** What the workers in the checkpoint of the replay spent together, also one with no record in `attempts`, or null when none ran. */
   readonly spend: Spend | null;

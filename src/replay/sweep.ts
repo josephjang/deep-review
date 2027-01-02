@@ -113,7 +113,7 @@ export interface CheckerFacts {
 export interface ChecksFacts {
   /** What each checker would run with, also one that was not launched. */
   readonly roles: Readonly<Record<CheckerRole, CheckerFacts>>;
-  /** The launches whose answer was taken. An error that ended the checks can leave a worker without a record here. */
+  /** The launches with what became of each, also one that failed and one whose answer was refused or set aside. An error that ended the checks can leave a worker without a record here. */
   readonly attempts: readonly CheckAttempt[];
   /** What their workers spent together, also one with no record in `attempts`, or null when none ran. */
   readonly spend: Spend | null;
