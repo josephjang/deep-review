@@ -105,6 +105,8 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
       assert.deepEqual(fold('fact'), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.verifier(factOf('SWEEP-3'))]);
       assert.deepEqual(fold('choice'), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}. ${words.choice}: ${place(9)}.`, words.verifier(factOf('SWEEP-2'))]);
       assert.deepEqual(fold('unexamined'), [`${words.summary}: ${words.fact}, ${words.unexamined}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.finder(summaryOf('SWEEP-3')), words.notExamined(place(9))]);
+      const factLast = withThirdCandidate(verdicts(run(), 'confirmed', 'unexamined'), 'fact');
+      assert.deepEqual(foldOf(commentOf(factLast), words).slice(2), [words.verifier(factOf('SWEEP-3')), words.finder(summaryOf('SWEEP-2')), words.notExamined(place(7))], 'this form gives the facts first');
     });
 
     it(`says by its place which candidate no verifier examined when the fold is about more than one, in ${language} (PD4)`, () => {
@@ -189,6 +191,7 @@ describe('a finding that is confirmed in part in the form `requests` (R5, R6)', 
       assert.equal(part('unexamined'), `${recorded(factOf('SWEEP-2'), summaryOf('SWEEP-3'))} ${words.noVerifier}`);
       assert.equal(part('unexamined', answerWith(written)), `${words.label} ${written} ${words.noVerifier}`);
       assert.equal(partOf(verdicts(run(), 'confirmed', 'unexamined')), `${recorded(summaryOf('SWEEP-2'))} ${words.noVerifier}`);
+      assert.equal(partOf(withThirdCandidate(verdicts(run(), 'confirmed', 'unexamined'), 'fact')), `${recorded(summaryOf('SWEEP-2'), factOf('SWEEP-3'))} ${words.noVerifier}`, 'this form keeps the order of the candidates');
     });
 
     it(`says that some parts are open, with no number, when more than one is, in ${language}`, () => {

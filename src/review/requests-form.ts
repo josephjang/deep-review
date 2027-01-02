@@ -33,7 +33,7 @@ import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, type Findin
 import { checkedOf, minorFixes, requestOf, requestsViewOf, waits, type RequestsView } from './requests-view.ts';
 import { countedText, filled, requestsNaming, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
 import { shortRunId } from './runs.ts';
-import { openChoices } from './state.ts';
+import { openChoices, recordedReason } from './state.ts';
 import { reviewLanguage } from './explanation.ts';
 import { findingPlaces, severities, type ChangeConditionName, type Severity } from './vocabulary.ts';
 
@@ -630,10 +630,9 @@ function unconfirmedBlock(page: Page, finding: FindingView, say: Speaker): strin
   if (finding.inPart !== null) {
     const { unconfirmed: parts } = finding.inPart;
     const unexamined = parts.filter(({ resolution }) => resolution.unverified).length;
-    // A candidate that no verifier examined has no reason, so its summary says which part it is.
-    const recorded = parts.flatMap(({ candidate, resolution }) => (resolution.unverified ? [candidate.summary] : resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
+    const recorded = parts.flatMap((resolved) => recordedReason(resolved) ?? []);
     if (written === null && recorded.length === 0) return [];
-    const text = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map((words) => say.sentence(words)).join(' '), say);
+    const text = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map(({ text: words }) => say.sentence(words)).join(' '), say);
     return unexamined === 0 ? text : [[...text, countedText(fixed.partNotExamined, unexamined)].join(' ')];
   }
   const { unconfirmed } = finding;

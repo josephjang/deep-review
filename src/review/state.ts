@@ -205,6 +205,25 @@ export function confirmedInPart(entry: Pick<ReportFinding, 'candidates'>): Mixed
   return mixed === null || mixed.unconfirmed.length === 0 ? null : mixed;
 }
 
+/** The recorded words on a candidate that is not confirmed, and the worker whose words they are. */
+export interface RecordedReason {
+  readonly speaker: 'finder' | 'verifier';
+  readonly text: string;
+}
+
+/**
+ * What the record says of one candidate that is not confirmed (R3 of the
+ * unconfirmed part of a merged finding): the finder's summary when no
+ * verifier examined it, since no reason then says which part of the finding
+ * it is; the reason of its verifier; or null for a verdict with no kind,
+ * whose reason is only in its evidence. Both forms of the posted review
+ * read it, each in an order of its own.
+ */
+export function recordedReason({ candidate, resolution }: Resolved): RecordedReason | null {
+  if (resolution.unverified) return { speaker: 'finder', text: candidate.summary };
+  return resolution.unconfirmed === null ? null : { speaker: 'verifier', text: resolution.unconfirmed.text };
+}
+
 /**
  * The merged verdict of a finding in the English words of the report, the
  * trailer of a commit and the task of the writer: `CONFIRMED in part` for
