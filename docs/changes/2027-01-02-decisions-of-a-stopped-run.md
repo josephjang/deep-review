@@ -68,7 +68,7 @@ A run with a report can start to work again. This occurs when a fix pass continu
 action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before this step, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
 ```
 
-The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were, because `status --json` fails on the missing record too.
+The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were, because `status --json` fails on the missing record too. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
 
 The words call it a report before this step, and no more. The answers of a person and the edits of a fixer can be newer than that report.
 
@@ -162,7 +162,7 @@ Three runs stop after a report: in the fix pass of one `review --pr 42 --fix`, i
 
 ### T2: The functions alone
 
-`test/review/report-choice.test.ts` tests `readableNow` and `readableNowWords` on runs that the test builds from events. It adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, one finding in the singular, and a continued run that stops in a later answer pass.
+`test/review/report-choice.test.ts` tests `readableNow` and `readableNowWords` on runs that the test builds from events. It adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, a record that cannot be read, one finding in the singular, and a continued run that stops in a later answer pass.
 
 ### T3: Messages that stay
 

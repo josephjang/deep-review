@@ -128,13 +128,14 @@ describe('reportSetAside (R4 of the decisions of a stopped run)', () => {
 
 describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
   const blocker = { code: 'worker-failed', detail: 'd', action: blockerActions['worker-failed'] };
-  /** What can be read of `run` under a checkpoint root of its own, with the copy of its report and the record of `recorded` there or not. */
-  const of = (t: TestContext, run: History | RunState, files: { copy?: boolean; record?: boolean } = {}): { readable: ReadableNow | null; copy: string; record: (sha256: string) => string } => {
+  /** What can be read of `run` under a checkpoint root of its own, with the copy of its report and the record of the one it set aside there or not, or with a record whose read fails with `failure`. */
+  const of = (t: TestContext, run: History | RunState, files: { copy?: boolean; record?: boolean; failure?: Error } = {}): { readable: ReadableNow | null; copy: string; record: (sha256: string) => string } => {
     const state = run instanceof History ? run.fold() : run;
     const root = mkdtempSync(join(tmpdir(), 'deep-review-readable-'));
     t.after(() => { rmSync(root, { recursive: true, force: true }); });
     const recordOf = (sha256: string): string => join(root, 'artifacts', sha256);
     const pathOf = ({ sha256 }: { sha256: string }): string => {
+      if (files.failure !== undefined) throw files.failure;
       if (!existsSync(recordOf(sha256))) throw new EvidenceError(`Evidence is missing: ${sha256}`);
       return recordOf(sha256);
     };
@@ -191,6 +192,13 @@ describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
       assert.deepEqual(record.readable, { kind: 'earlier-report', run: state.id, path: record.record(reportSetAside(state.review!)!.report.sha256) }, step);
       assert.equal(of(t, state).readable, null, step);
     }
+  });
+
+  it('gives nothing when the record cannot be read and no copy exists, since a file error never fails the command that asks', (t) => {
+    const failure = Object.assign(new Error('EACCES: permission denied, open \'/c/artifacts/1\''), { code: 'EACCES' });
+    assert.equal(of(t, continuedRun(), { failure }).readable, null);
+    const copied = of(t, continuedRun(), { copy: true, failure });
+    assert.deepEqual(copied.readable, { kind: 'earlier-report', run: continuedRun().fold().id, path: copied.copy }, 'a copy is named without a read of the record');
   });
 });
 
