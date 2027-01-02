@@ -114,7 +114,7 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.deepEqual(readdirSync(output).sort(), [promptFileName(1), mergeRankFactsFileName].sort(), 'no answer, no ranking and no checkpoint of a worker');
     const facts = read<MergeRankFacts>(output, mergeRankFactsFileName);
     assert.deepEqual(outcome, { ranking: null, facts });
-    assert.deepEqual([facts.run, facts.candidates, facts.sameAsRecorded, facts.attempts, facts.spend, facts.replayed, facts.comparison], [runId, 3, { rolePrompt: true, task: true }, [], null, null, null]);
+    assert.deepEqual([facts.run, facts.candidates, facts.sameAsRecorded, facts.attempts, facts.spend, facts.replayed, facts.comparison], [runId, 3, { rolePrompt: true, task: true, scopeBlock: true }, [], null, null, null]);
     assert.deepEqual([facts.recorded.runtime, facts.recorded.spend.costUsd, facts.recorded.spend.inputTokens, facts.recorded.ranking.critical], ['claude', 0.25, 7, { count: 1, fromTable: 0, raisedForUnnoticed: 1, againstRubric: 0, notRead: 0 }]);
     assert.deepEqual(facts.recorded.ranking.merged, { count: 1, mixed: 1, findings: [{ id: 'SCAN-1', members: ['SCAN-2'], confirmed: ['SCAN-1'], plausible: ['SCAN-2'] }] });
   });
@@ -185,8 +185,23 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     appendFileSync(join(roles, 'fragments', 'phase4-list.md'), '\nOne more sentence of the rubric.\n');
     const output = newDirectory('other-roles');
     const { facts } = await replay({}, { output, rolesRoot: roles, printTask: true });
-    assert.deepEqual(facts.sameAsRecorded, { rolePrompt: false, task: true });
+    assert.deepEqual(facts.sameAsRecorded, { rolePrompt: false, task: true, scopeBlock: true });
     assert.match(readFileSync(join(output, promptFileName(1)), 'utf8'), /^One more sentence of the rubric\.$/m);
+  });
+
+  it('says in the facts, the comparison and the log that the scope block is not the recorded one, when another engine wrote it with other words or it cannot be read', async () => {
+    const recordedPrompt = box.promptOf(box.run(), mergeRankLabel);
+    const words = 'Your working directory is the repository above';
+    assert.ok(recordedPrompt.includes(words));
+    const older = box.checkpoint.evidence.put(Buffer.from(recordedPrompt.replace(words, 'The repository above is your working directory')));
+    for (const [name, checkpoint] of [['other-words', launchedWith({ prompt: older })], ['unreadable', launchedWith({ scratch: join(box.directory, 'another-scratch') })]] as const) {
+      const output = newDirectory(name);
+      const lines: string[] = [];
+      const { facts } = await replay({ 'merge-rank': { output: replayedAnswer } }, { output, checkpoint, log: (line) => lines.push(line) });
+      assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: false }, name);
+      assert.match(readFileSync(join(output, comparisonFileName), 'utf8'), /^The role prompt of the replay is the recorded one, its task, .*, is the recorded one, and its scope block, .*, is not the recorded one, apart from the paths\.$/m);
+      assert.ok(lines.some((line) => line.endsWith('the task with its findings is the same, and the scope block, its paths aside, is not the same')), lines.join('\n'));
+    }
   });
 
   it('refuses a run it cannot replay, an effort the runtime does not have, a tree that differs and an output directory inside it or inside the recorded checkpoint, before it writes anything', async () => {

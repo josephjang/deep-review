@@ -106,12 +106,12 @@ describe('renderRankingComparison', () => {
   const spend: Spend = { workers: 1, seconds: 61.25, costUsd: null, costUnreported: null, inputTokens: 900, cachedInputTokens: 0, outputTokens: null };
   const side = { runtime: 'codex', model: 'model-a', effort: 'high' };
   const replayedFacts = rankingFacts(replayed, () => 'PLAUSIBLE');
-  const text = renderRankingComparison('run-1', { ...side, facts, spend }, { runtime: 'claude', model: 'model-b', effort: 'low', facts: replayedFacts, spend: { ...spend, workers: 2, costUsd: 0.5, costUnreported: 1 } }, compareRankings(recorded, replayed), { rolePrompt: false, task: true });
+  const text = renderRankingComparison('run-1', { ...side, facts, spend }, { runtime: 'claude', model: 'model-b', effort: 'low', facts: replayedFacts, spend: { ...spend, workers: 2, costUsd: 0.5, costUnreported: 1 } }, compareRankings(recorded, replayed), { rolePrompt: false, task: true, scopeBlock: false });
 
   it('puts both rankings side by side and says what the replay changed', () => {
     for (const line of [
       'Recorded: codex model-a at effort high. Replayed: claude model-b at effort low.',
-      'The role prompt of the replay is not the recorded one, and its task, which lists the findings, is the recorded one.',
+      'The role prompt of the replay is not the recorded one, its task, which lists the findings, is the recorded one, and its scope block, which gives the conventions, the account of the change and the patch, is not the recorded one, apart from the paths.',
       '| critical | 4 (57%) | 2 (25%) |',
       '| recovery | not read | 2 | 1 |',
       '| `critical` raised from `major` for `unnoticed` | 1 | 0 |',

@@ -214,8 +214,15 @@ const listOr = (items: readonly string[], none: string): string[] => (items.leng
 
 const sidesOf = (recorded: RankingFacts, replayed: RankingFacts, read: (facts: RankingFacts) => number | string): string[] => [String(read(recorded)), String(read(replayed))];
 
-/** The comparison as Markdown: the same facts of both rankings side by side, then what the replay changed. `same` says whether both workers were sent the same role prompt and the same task. */
-export function renderRankingComparison(run: string, recorded: RankingSide, replayed: RankingSide, comparison: RankingComparison, same: { readonly rolePrompt: boolean; readonly task: boolean }): string {
+/** Which parts of the prompt of a replay are the ones the recorded worker was sent. */
+export interface SameAsRecorded {
+  readonly rolePrompt: boolean;
+  readonly task: boolean;
+  readonly scopeBlock: boolean;
+}
+
+/** The comparison as Markdown: the same facts of both rankings side by side, then what the replay changed. `same` says whether both workers were sent the same role prompt, the same task and the same scope block. */
+export function renderRankingComparison(run: string, recorded: RankingSide, replayed: RankingSide, comparison: RankingComparison, same: SameAsRecorded): string {
   const one = recorded.facts;
   const other = replayed.facts;
   const row = (name: string, read: (facts: RankingFacts) => number | string): string[] => [name, ...sidesOf(one, other, read)];
@@ -228,11 +235,12 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
   ];
   const mergedLines = (name: string, facts: RankingFacts): string[] => facts.merged.findings.map((entry) => `${name}, ${entry.id} with ${idList(entry.members)}: ${listed([...(entry.confirmed.length === 0 ? [] : [`CONFIRMED ${idList(entry.confirmed)}`]), ...(entry.plausible.length === 0 ? [] : [`PLAUSIBLE ${idList(entry.plausible)}`])])}.`);
   const { pairs } = comparison;
+  const recordedOr = (is: boolean): string => (is ? 'the recorded one' : 'not the recorded one');
   return `${[
     `# The ranking of run ${run}, replayed`,
     '',
     `Recorded: ${side(recorded)}. Replayed: ${side(replayed)}.`,
-    `The role prompt of the replay is ${same.rolePrompt ? 'the recorded one' : 'not the recorded one'}, and its task, which lists the findings, is ${same.task ? 'the recorded one' : 'not the recorded one'}.`,
+    `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
     '',
     '## Severities',
     '',
