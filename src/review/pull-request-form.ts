@@ -29,7 +29,7 @@ import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { minorSettingNames, recordedMinorOf } from '../checkpoint/publish-fold.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { approvingPolicies, leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
-import { repositoryLocation } from '../checkpoint/review-fold.ts';
+import { repositoryLocation, type CandidateState } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
 import type { CitedLines, ConditionSentence } from './explanation.ts';
@@ -692,9 +692,13 @@ function problemBlocks(view: FormView, finding: FindingView, say: Speaker): stri
   return paragraphs.map((paragraph, index) => [index === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
 
+/** The place of a candidate: its line as a link, or the words for a candidate with no place in the repository. */
+const candidatePlace = (view: FormView, candidate: CandidateState): string =>
+  (repositoryLocation(candidate) === null ? view.words.noPlace : locationLink(view, { path: candidate.file!, line: candidate.line! }));
+
 /** The places of some candidates of a finding, each once, as links, since a reader of the pull request knows no id of a candidate (PD4 of the unconfirmed part of a merged finding). */
 const candidatePlaces = (view: FormView, candidates: readonly Resolved[]): string =>
-  valueList([...new Set(candidates.map(({ candidate }) => (repositoryLocation(candidate) === null ? view.words.noPlace : locationLink(view, { path: candidate.file!, line: candidate.line! }))))]);
+  valueList([...new Set(candidates.map(({ candidate }) => candidatePlace(view, candidate)))]);
 
 /**
  * What is not confirmed of a finding that is confirmed in part, and why
@@ -1935,11 +1939,9 @@ function notExaminedSection(view: Page, say: Speaker): Section {
   const written = view.notExamined === null ? [] : say.paragraphs(view.notExamined).map((paragraph) => [paragraph]);
   if (count === 0 || cut) return { lines: blocks([words.notExaminedHeading], ...written, items) };
   const entries = view.refuted.map(({ candidate, claim, why }) => {
-    const location = repositoryLocation(candidate) === null ? null : { path: candidate.file!, line: candidate.line! };
-    const place = location === null ? words.noPlace : locationLink(view, location);
     const said = claim === null ? recordedWords(view, 'finder', sentenceText(say.words(candidate.summary))) : sentenceText(say.prose(claim));
     const refutedBecause = why === null ? factsLine([[words.evidenceLabel, words.inReport]]) : `${words.refutedWhyLabel} ${sentenceText(say.prose(why))}`;
-    return `- ${place}: ${said} ${refutedBecause}`;
+    return `- ${candidatePlace(view, candidate)}: ${said} ${refutedBecause}`;
   });
   return { lines: blocks([words.notExaminedHeading], ...written, items, details(labeledValue(words.refutedSummary, String(count)), entries)) };
 }
