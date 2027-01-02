@@ -145,7 +145,7 @@ export interface SweepReplayOptions extends LaunchOptions {
   /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
   readonly output: string;
   readonly runtime: string;
-  /** The roles directory whose prompts the replay runs with, in place of the ones the run pinned. Its policy gives the launch settings only on another runtime than the recorded worker ran on. */
+  /** The roles directory whose prompts the replay runs with, in place of the ones the run pinned. Its policy gives the launch settings of a worker only on another runtime than the recorded worker of the role ran on, or when the run launched none. */
   readonly rolesRoot: string;
   /** Write the prompt of the first attempt and the facts of the recorded sweep, and launch nothing. */
   readonly printTask?: boolean;

@@ -23,12 +23,14 @@
 // runtime, and the role policy's on another. --roles is this checkout's
 // roles/ by default. --verify also runs the deduplication and the
 // verifiers that follow a sweep on the new candidates, so each gets a
-// verdict. These workers run with the settings of the recorded ones, or
-// with the role policy's on another runtime, whatever --model and --effort
-// say. --print-task writes the prompt of the first attempt and the facts
-// of the recorded sweep, and launches nothing, also with --verify. The
-// script exits 1 when no answer was accepted, and with --verify also when
-// a new candidate got no verdict.
+// verdict. These workers run with the settings of the recorded workers of
+// their roles. On another runtime, or when the run launched no worker of
+// the role, they run with the role policy's. For example, a run that never
+// had 2 candidates to compare launched no deduplication. --model and
+// --effort do not change these settings. --print-task writes the prompt of
+// the first attempt and the facts of the recorded sweep, and launches
+// nothing, also with --verify. The script exits 1 when no answer was
+// accepted, and with --verify also when a new candidate got no verdict.
 // A run that read related repositories gets its related trees made again
 // under <output>/related, from the run's store, which is only read, from a
 // clone that related.clones of this machine names, or else from the
