@@ -8,7 +8,7 @@
 import type { FoldedDecision, RankedFinding, Spend } from '../checkpoint/events.ts';
 import { capitalized, factsTable, idList } from '../review/markdown.ts';
 import { decisionCounts, decisionKinds, leaveReasons, severities, type DecisionKind, type LeaveReason, type Severity } from '../review/vocabulary.ts';
-import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded } from './comparison.ts';
+import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded } from './comparison.ts';
 import { readingWords, readSeverityValues, severityAxes, type AxisReading, type AxisValue } from './severity-values.ts';
 
 type Effect = AxisValue<'effect'>;
@@ -52,9 +52,6 @@ function decidedFindings(findings: readonly ReadFinding[], decisions: readonly F
     return { read, decision };
   });
 }
-
-/** A record of one value for each key. */
-const recordOf = <K extends string, V>(keys: readonly K[], of: (key: K) => V): Record<K, V> => Object.fromEntries(keys.map((key) => [key, of(key)])) as Record<K, V>;
 
 /** The effects in the order of the rubric, and the findings that give none of them plainly. */
 const effectRows = [...severityAxes.effect, 'notRead'] as const;

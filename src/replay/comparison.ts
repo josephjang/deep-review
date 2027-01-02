@@ -1,8 +1,8 @@
 /**
  * What the replays of merge-rank and the decider share to compare a replay
  * with the recorded worker: which parts of the prompt are the recorded
- * ones, and the parts of the comparison as Markdown that do not depend on
- * what the role answers.
+ * ones, the builder of the records that both count in, and the parts of
+ * the comparison as Markdown that do not depend on what the role answers.
  */
 import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -94,6 +94,9 @@ export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker
       : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
   ];
 }
+
+/** A record of one value for each key, in the order of the keys. */
+export const recordOf = <K extends string, V>(keys: readonly K[], of: (key: K) => V): Record<K, V> => Object.fromEntries(keys.map((key) => [key, of(key)])) as Record<K, V>;
 
 /** The columns of a table that puts both sides beside each other. */
 export const sideColumns = ['', 'Recorded', 'Replayed'] as const;

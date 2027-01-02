@@ -8,7 +8,7 @@
 import type { RankedFinding, Spend } from '../checkpoint/events.ts';
 import { counted, factsTable, idList, listed } from '../review/markdown.ts';
 import { severities, type Severity, type Verdict } from '../review/vocabulary.ts';
-import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
+import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
 import { pairsOf } from './samples.ts';
 import { axisNames, readingWords, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
 
@@ -102,9 +102,6 @@ const ratio = (part: number, whole: number): number | null => (whole === 0 ? nul
 /** The candidates of a finding, primary first. */
 const candidatesOf = (finding: RankedFinding): string[] => [finding.id, ...finding.members];
 
-/** A record of one value for each severity, most severe first. */
-const bySeverity = <T>(of: (severity: Severity) => T): Record<Severity, T> => Object.fromEntries(severities.map((severity) => [severity, of(severity)])) as Record<Severity, T>;
-
 /** Where a `critical` comes from: one of the parts that `RankingFacts` counts. */
 type CriticalOrigin = Exclude<keyof RankingFacts['critical'], 'count'>;
 
@@ -139,7 +136,7 @@ export function rankingFacts(ranking: readonly RankedFinding[], verdictOf: (id: 
   });
   return {
     findings: ranking.length,
-    severities: bySeverity((severity) => {
+    severities: recordOf(severities, (severity) => {
       const count = ranking.filter((finding) => finding.severity === severity).length;
       return { count, share: ratio(count, ranking.length) };
     }),
@@ -177,7 +174,7 @@ export function compareRankings(recorded: readonly RankedFinding[], replayed: re
   const both = [...recordedPairs].filter((pair) => replayedPairs.has(pair)).length;
   const matchedBy = replayed.map((finding) => ({ finding, recorded: matches.filter(({ match }) => match === finding).map((entry) => entry.finding.id) }));
   return {
-    matrix: bySeverity((from) => bySeverity((to) => matches.filter(({ finding, match }) => finding.severity === from && match.severity === to).length)),
+    matrix: recordOf(severities, (from) => recordOf(severities, (to) => matches.filter(({ finding, match }) => finding.severity === from && match.severity === to).length)),
     changed: matches.filter(({ finding, match }) => finding.severity !== match.severity).map(({ finding, match }) => ({
       id: finding.id,
       replayedId: match.id,
