@@ -6,7 +6,7 @@
  * is read here.
  */
 import type { RankedFinding, Spend } from '../checkpoint/events.ts';
-import { counted, idList, listed } from '../review/markdown.ts';
+import { counted, factsTable, idList, listed } from '../review/markdown.ts';
 import { severities, type Severity, type Verdict } from '../review/vocabulary.ts';
 import { axisNames, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisReading, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
 
@@ -211,9 +211,6 @@ const readingWords = (reading: AxisReading): string => (reading.kind === 'read' 
 
 const valueWords = (values: SeverityReading): string => axisNames.map((axis) => `${axis} ${readingWords(values[axis])}`).join(', ');
 
-/** A table of Markdown: its header, then its rows. */
-const table = (header: readonly string[], rows: readonly (readonly string[])[]): string[] => [header, header.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`);
-
 /** A list, or the words that stand for an empty one. */
 const listOr = (items: readonly string[], none: string): string[] => (items.length === 0 ? [none] : items.map((item) => `- ${item}`));
 
@@ -241,7 +238,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     '## Severities',
     '',
-    ...table(columns, [
+    ...factsTable(columns, [
       row('Findings', (facts) => facts.findings),
       ...severities.map((severity) => row(severity, ({ severities: { [severity]: { count, share } } }) => `${String(count)} (${percent(share)})`)),
     ]),
@@ -250,16 +247,16 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     'A value is read from the words of the reason. "Not read" counts the reasons that name no value of the axis, or more than one.',
     '',
-    ...table(['Axis', 'Value', 'Recorded', 'Replayed'], axisNames.flatMap((axis) => [...severityAxes[axis], 'notRead'].map((value) => [axis, value === 'notRead' ? 'not read' : value, ...sidesOf(one, other, (facts) => (facts.values[axis] as Readonly<Record<string, number>>)[value]!)]))),
+    ...factsTable(['Axis', 'Value', 'Recorded', 'Replayed'], axisNames.flatMap((axis) => [...severityAxes[axis], 'notRead'].map((value) => [axis, value === 'notRead' ? 'not read' : value, ...sidesOf(one, other, (facts) => (facts.values[axis] as Readonly<Record<string, number>>)[value]!)]))),
     '',
-    ...table(columns, [
+    ...factsTable(columns, [
       row('`unnoticed` among the findings with the effect `loss` or `wrong` whose recovery was read', ({ unnoticedOfLossOrWrong: { count, of, share } }) => `${String(count)} of ${String(of)} (${percent(share)})`),
       row('The same findings whose recovery was not read', (facts) => facts.unnoticedOfLossOrWrong.recoveryNotRead),
     ]),
     '',
     '## Where the severities come from',
     '',
-    ...table(columns, [
+    ...factsTable(columns, [
       row('`critical` findings', (facts) => facts.critical.count),
       row('`critical` from the table of effect and reach', (facts) => facts.critical.fromTable),
       row('`critical` raised from `major` for `unnoticed`', (facts) => facts.critical.raisedForUnnoticed),
@@ -272,7 +269,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     '## Merged findings',
     '',
-    ...table(columns, [
+    ...factsTable(columns, [
       row('Findings that hold more than one candidate', (facts) => facts.merged.count),
       row('Those that hold CONFIRMED and PLAUSIBLE candidates', (facts) => facts.merged.mixed),
       ['Pairs of candidates in one finding', String(pairs.recorded), String(pairs.replayed)],
@@ -285,7 +282,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     'A recorded finding is matched with the replayed finding that holds its primary candidate. Each row holds the recorded findings of one severity, and the columns give the severity of their matches.',
     '',
-    ...table(['Recorded', ...severities.map((severity) => `Replayed ${severity}`)], severities.map((from) => [from, ...severities.map((to) => String(comparison.matrix[from][to]))])),
+    ...factsTable(['Recorded', ...severities.map((severity) => `Replayed ${severity}`)], severities.map((from) => [from, ...severities.map((to) => String(comparison.matrix[from][to]))])),
     '',
     `### Findings with another severity: ${String(comparison.changed.length)}`,
     '',
@@ -305,7 +302,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     'The input tokens include the cached ones.',
     '',
-    ...table(columns, [
+    ...factsTable(columns, [
       spendRow('Workers', (spend) => String(spend.workers)),
       spendRow('Input tokens', (spend) => reported(spend.inputTokens)),
       spendRow('Cached input tokens', (spend) => reported(spend.cachedInputTokens)),
