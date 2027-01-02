@@ -67,12 +67,20 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
   const toolsOf = ({ argv }: Recorded): string => argv[argv.indexOf('--tools') + 1]!;
 
   it('gives each attempt a shell, and the spend of its own worker beside that of both', async () => {
-    const { attempts, spend } = await attemptsOf({ decider: [{ output: { answer: 'refuse' }, costUsd: 0.5 }, { output: { answer: 'ok' }, costUsd: 0.25 }] });
+    const { attempts, accepted, spend } = await attemptsOf({ decider: [{ output: { answer: 'refuse' }, costUsd: 0.5 }, { output: { answer: 'ok' }, costUsd: 0.25 }] });
 
     assert.deepEqual(attempts.map(({ checked, spend: own }) => [checked, own.workers, own.costUsd]), [[{ kind: 'refused', reason: 'it is refused' }, 1, 0.5], [{ kind: 'accepted', value: 'ok' }, 1, 0.25]]);
+    assert.deepEqual(accepted, { workerId: attempts[1]!.workerId, value: 'ok' });
     assert.deepEqual([spend.workers, spend.costUsd], [2, 0.75]);
     assert.deepEqual(JSON.parse(readFileSync(join(output, answerFileName(1)), 'utf8')), { answer: 'refuse' });
     assert.ok(toolsOf(seen()).split(',').includes('Bash'), toolsOf(seen()));
+  });
+
+  it('launches no worker after an accepted answer, and has no accepted answer when the check refuses each one', async () => {
+    const first = await attemptsOf({ decider: { output: { answer: 'ok' } } });
+    assert.deepEqual([first.attempts.length, first.accepted], [1, { workerId: first.attempts[0]!.workerId, value: 'ok' }]);
+    const none = await attemptsOf({ decider: { output: { answer: 'refuse' } } });
+    assert.deepEqual([none.attempts.map(({ checked }) => checked.kind), none.accepted], [['refused', 'refused'], null]);
   });
 
   it('withholds the token for gh from the worker of a run of a pull request, and from no other', async () => {

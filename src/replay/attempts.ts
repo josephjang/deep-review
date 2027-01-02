@@ -44,9 +44,11 @@ export interface Attempt<T> {
   readonly spend: Spend;
 }
 
-/** The launches of a replay in order, and what they spent together. The last one is the accepted one, if any was. */
+/** The launches of a replay in order, and what they spent together. */
 export interface Attempts<T> {
   readonly attempts: readonly Attempt<T>[];
+  /** What the accepted answer gives, and the worker that gave it; null when the check accepted none. */
+  readonly accepted: { readonly workerId: string; readonly value: T } | null;
   readonly spend: Spend;
 }
 
@@ -153,7 +155,8 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
     const environment = input.pullRequest ? withoutVariables(options.environment ?? process.env, ghTokenVariables, platform) : options.environment;
     const attempts: Attempt<T>[] = [];
     const refused: string[] = [];
-    while (attempts.length < maxReplayAttempts && attempts.at(-1)?.checked.kind !== 'accepted') {
+    let accepted: Attempts<T>['accepted'] = null;
+    while (attempts.length < maxReplayAttempts && accepted === null) {
       const attempt = attempts.length + 1;
       const prompt = input.promptOf(refused);
       input.write(promptFileName(attempt), prompt);
@@ -162,10 +165,11 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
       const checked = checkedAnswer(receipt, input.check);
       attempts.push({ attempt, workerId: receipt.workerId, checked, spend });
       options.log(`attempt ${String(attempt)} of ${String(maxReplayAttempts)}: ${checked.kind}${checked.kind === 'accepted' ? '' : `: ${checked.reason}`} (${String(spend.seconds)} s, ${spend.costUsd === null ? 'no cost reported' : `${spend.costUsd.toFixed(2)} USD`})`);
+      if (checked.kind === 'accepted') accepted = { workerId: receipt.workerId, value: checked.value };
       // Only a refusal of the check is named to the next attempt, as the decision phase names only those (R9 of the settled choice).
       if (checked.kind === 'refused') refused.push(checked.reason);
     }
-    return { attempts, spend: spendOf(settledWorkers(replay.fold(run.id)), adapter) };
+    return { attempts, accepted, spend: spendOf(settledWorkers(replay.fold(run.id)), adapter) };
   } finally {
     replay.close();
   }

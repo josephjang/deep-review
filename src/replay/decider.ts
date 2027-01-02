@@ -361,7 +361,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     return { runId: state.id, attempts: [], decisions: null, review: null };
   }
 
-  const { attempts: launched } = await runAttempts({
+  const { attempts: launched, accepted } = await runAttempts({
     options,
     runtimes,
     adapter,
@@ -378,7 +378,6 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     write,
   });
   const attempts = launched.map(({ attempt, workerId, checked, spend }): DeciderAttempt => ({ attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds: spend.seconds, costUsd: spend.costUsd }));
-  const last = launched.at(-1)!;
 
   const launch = {
     run: state.id,
@@ -389,12 +388,12 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     roles: options.rolesRoot,
     roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${settings.from === 'recorded' ? 'the model, effort, timeout and budget of the recorded decider\'s launch' : 'the model, effort, timeout and budget of the roles\' policy, since the run recorded no decider launch on this runtime'}.`,
   };
-  if (last.checked.kind !== 'accepted') {
+  if (accepted === null) {
     write(factsFileName, `${JSON.stringify({ ...launch, attempts, accepted: false }, null, 2)}\n`);
     log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so nothing is rendered`);
     return { runId: state.id, attempts, decisions: null, review: null };
   }
-  const decided = withDecisions(state, last.workerId, last.checked.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)), options.engine);
+  const decided = withDecisions(state, accepted.workerId, accepted.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)), options.engine);
   const decisions = decided.review!.decisions!;
   write(decisionsFileName, `${JSON.stringify(decisions, null, 2)}\n`);
   let review: string | null = null;
