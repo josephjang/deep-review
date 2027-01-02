@@ -89,12 +89,12 @@ Table 2. What each search looks for, in the words of each surface.
 | `SCAN` | errors in changed lines | 바뀐 줄의 오류 |
 | `REMOVALS` | behavior that the change removed | 변경으로 사라진 동작 |
 | `RIPPLE` | effects on other code | 다른 코드에 미치는 영향 |
-| `FOOTGUNS` | known pitfalls of the language | 언어에서 흔히 하는 실수 |
+| `FOOTGUNS` | known pitfalls of the programming language | 프로그래밍 언어에서 흔한 실수 |
 | `WRAPPERS` | errors in code that wraps other code | 다른 코드를 감싸는 코드의 오류 |
-| `EFFICIENCY` | unnecessary work | 불필요한 작업 |
+| `EFFICIENCY` | wasted time or memory | 시간이나 메모리의 낭비 |
 | `DESIGN` | design problems | 설계 문제 |
-| `DUPLICATION` | repeated code | 중복 코드 |
-| `ALTITUDE` | fixes that do not reach the cause | 원인까지 닿지 않은 수정 |
+| `DUPLICATION` | repeated or unneeded code | 중복되거나 필요 없는 코드 |
+| `ALTITUDE` | changes that treat only a symptom | 증상만 고친 변경 |
 | `CONVENTIONS` | code that breaks a repository rule | 저장소의 규칙을 어긴 코드 |
 | The sweep | problems of any kind | 모든 종류의 문제 |
 
