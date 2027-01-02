@@ -53,7 +53,7 @@ import { deciderTask } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
-import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord } from './attempts.ts';
+import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
 import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
 import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDecisionComparison, type DecisionComparison, type DecisionFacts, type ReadFinding } from './decision-facts.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -402,7 +402,8 @@ function factsLine({ findings, decisions, byEffect, effectNone: { findings: none
   return `${String(findings)} findings, ${Object.entries(decisions).map(([kind, count]) => `${String(count)} ${kind}`).join(', ')}; a fix for ${String(fixed)} of the ${String(none)} with the effect none, ${String(withoutRejected.count)} of these with no rejected alternative${notRead === 0 ? '' : `; the effect of ${String(notRead)} is not read`}`;
 }
 
-export interface DeciderReplayOptions {
+/** What the replay reads and where it writes, what its launches read, and the two settings that a measurement varies. */
+export interface DeciderReplayOptions extends LaunchOptions {
   /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
   readonly checkpoint: string;
   /** The id of the run, or the start of it. */
@@ -412,8 +413,6 @@ export interface DeciderReplayOptions {
   /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
   readonly output: string;
   readonly runtime: string;
-  readonly executable: string;
-  readonly executableArgs?: readonly string[];
   /**
    * The roles directory whose decider prompt the replay runs with, in place
    * of the one the run pinned. Its policy gives the launch settings only on
@@ -429,10 +428,7 @@ export interface DeciderReplayOptions {
   readonly printTask?: boolean;
   /** The engine version the replay's own checkpoint and the rendered review name. */
   readonly engine: string;
-  readonly log: (line: string) => void;
   readonly runtimes?: RuntimeRegistry;
-  readonly environment?: NodeJS.ProcessEnv;
-  readonly scratchRoot?: string;
   readonly platform?: NodeJS.Platform;
 }
 
