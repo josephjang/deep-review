@@ -100,6 +100,7 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
     runtimes: input.runtimes,
     pinned: settings.pinned,
     platform: input.platform,
+    toolsPath: settings.toolsPath,
     ...(environment === undefined ? {} : { environment }),
     ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
   });

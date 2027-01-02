@@ -40,7 +40,7 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
       runtimes,
       adapter: runtimes.get('claude'),
       platform: process.platform,
-      settings: { from: 'recorded', model: 'fake-model', effort: 'high', timeoutMs: 30_000, budgetUsd: null, pinned: {} },
+      settings: { from: 'recorded', model: 'fake-model', effort: 'high', timeoutMs: 30_000, budgetUsd: null, pinned: {}, toolsPath: [] },
       label: 'decider decision:decision',
       outputSchema: answerSchema,
     } as const;

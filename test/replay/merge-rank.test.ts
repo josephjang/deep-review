@@ -14,8 +14,8 @@ import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
-import { baseEnvironment, fakeClaude, fakeCodex } from '../helpers/launcher.ts';
-import { writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
+import { baseEnvironment, fakeClaude, fakeCodex, type Recorded } from '../helpers/launcher.ts';
+import { firstOnPath, withToolsPath, writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { ReviewSandbox, reportText } from '../helpers/review-sandbox.ts';
 
 const replayScript = resolve(import.meta.dirname, '../../scripts/replay-merge-rank.ts');
@@ -177,6 +177,22 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.ok(policy[0] !== 'recorded-model' && policy[1] === 'high', `the policy's model and effort: ${policy.join(', ')}`);
     assert.deepEqual(await settings('named', { model: 'other-model', effort: 'max' }), ['other-model', 'max', true, true, 'recorded', ['model', 'effort']]);
     assert.deepEqual(await settings('named-effort', { ...codex, effort: 'medium' }), [policy[0], 'medium', false, false, 'policy', ['effort']]);
+  });
+
+  it('puts the directories of tools.path that the run recorded first on the PATH of its worker, on the recorded runtime and on another, and names them in the log', async () => {
+    const tools = [join(box.directory, 'tools', 'bin'), join(box.directory, 'more-tools')];
+    const checkpoint = checkpointOf(withToolsPath(rows, tools));
+    const record = join(box.directory, 'tools-launch.json');
+    const environment = { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, FAKE_RECORD: record };
+    for (const [runtime, fake] of [['claude', fakeClaude], ['codex', fakeCodex]] as const) {
+      const lines: string[] = [];
+      await replay({ 'merge-rank': { output: replayedAnswer } }, { checkpoint, output: newDirectory('tools'), runtime, executableArgs: [fake], environment, log: (line) => lines.push(line) });
+      assert.deepEqual(firstOnPath(JSON.parse(readFileSync(record, 'utf8')) as Recorded, 2), tools, runtime);
+      assert.ok(lines.includes(`the directories of tools.path that the run recorded are first on the worker's PATH: ${tools.join(', ')}`), lines.join('\n'));
+    }
+    const lines: string[] = [];
+    await replay({}, { output: newDirectory('no-tools'), printTask: true, log: (line) => lines.push(line) });
+    assert.ok(!lines.some((line) => line.includes('tools.path')), 'nothing is said for a run that recorded none');
   });
 
   it('runs the role prompt of the roles directory it is given, and says that it is not the recorded one', async () => {

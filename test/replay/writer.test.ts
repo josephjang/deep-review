@@ -11,6 +11,7 @@ import type { WriterOutputV5, WriterOutputV6 } from '../../src/review/schemas.ts
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { assertWriterReads, assessorAnswer } from '../helpers/fake-runtime.ts';
 import { baseEnvironment, fakeClaude, fakeCodex, type Recorded } from '../helpers/launcher.ts';
+import { firstOnPath, withToolsPath, writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
@@ -127,6 +128,16 @@ describe('replayWriter', { timeout: 600_000 }, () => {
       else assert.ok(seen.argv.includes('sandbox_mode="read-only"'));
     });
   }
+
+  it('puts the directories of tools.path that the run recorded first on the PATH of the writer', async () => {
+    box.script({ writer: { output: answerV5() } });
+    const tools = [join(box.directory, 'tools', 'bin')];
+    const checkpoint = newDirectory('tools-checkpoint');
+    writeRecordedCheckpoint(checkpoint, withToolsPath(box.checkpoint.ledger.events(runId), tools), box.checkpoint.root);
+    const record = join(box.directory, 'tools-launch.json');
+    await replay({ checkpoint, output: newDirectory('tools'), environment: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, FAKE_RECORD: record } });
+    assert.deepEqual(firstOnPath(JSON.parse(readFileSync(record, 'utf8')) as Recorded, 1), tools);
+  });
 
   it('launches one writer at version 5, checks its answer as the explanation phase would, and writes its size, time, cost and each part that fails', async () => {
     const answer = answerV5();

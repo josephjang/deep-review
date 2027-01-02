@@ -9,7 +9,8 @@ import { assessorPromptFileName, assessorSamplesFileName, assessorSummaryFileNam
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { PreflightError } from '../../src/runtime/errors.ts';
 import { assessorAnswer, type Script } from '../helpers/fake-runtime.ts';
-import { baseEnvironment, fakeClaude, fakeCodex, sleep, until } from '../helpers/launcher.ts';
+import { baseEnvironment, fakeClaude, fakeCodex, sleep, until, type Recorded } from '../helpers/launcher.ts';
+import { firstOnPath, withToolsPath, writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
 // The replay of the assessor (R16, M2, TD11 of the risk of a change).
@@ -118,6 +119,15 @@ describe('replayAssessor', { timeout: 600_000 }, () => {
   it('runs on another runtime with the policy\'s settings for it, and the recorded prompt', async () => {
     const results = await replay({}, { output: newOutput() }, 'codex');
     assert.deepEqual([results.runtime, results.samples[0]!.answer?.grade, results.samples[0]!.costUsd], ['codex', 'low', null]);
+  });
+
+  it('puts the directories of tools.path that the run recorded first on the PATH of each sample', async () => {
+    const tools = [join(box.directory, 'tools', 'bin')];
+    const checkpoint = newOutput();
+    writeRecordedCheckpoint(checkpoint, withToolsPath(box.checkpoint.ledger.events(runId), tools), box.checkpoint.root);
+    const record = join(box.directory, 'tools-launch.json');
+    await replay({}, { checkpoint, output: newOutput(), environment: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, FAKE_RECORD: record } });
+    assert.deepEqual(firstOnPath(JSON.parse(readFileSync(record, 'utf8')) as Recorded, 1), tools);
   });
 
   it('refuses a tree that differs, an output directory inside the tree or that holds anything, and no sample', async () => {

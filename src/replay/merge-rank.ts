@@ -47,7 +47,7 @@ import { replayPrompt, splitRoleText, type PromptRewrite } from './prompt.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts, type SameAsRecorded } from './ranking-facts.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
 import { treeDifferences, writeWhole } from './run.ts';
-import { replaySettings, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replaySettings, type ReplaySettings } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the accepted ranking, its indexes resolved to the ids of the candidates, in the order of the report. */
@@ -226,6 +226,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   log(`replaying the merge-rank of run ${state.id}: ${String(input.length)} candidates, read up to sequence ${String(state.lastSequence)}, before its ranking`);
   log(`the recorded ranking, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(facts.recorded.ranking)}`);
   log(`the worker runs on ${adapter.name} ${settings.model} at effort ${settings.effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
+  logToolsPath(settings, log);
   log(`the role prompt of ${options.rolesRoot} is ${sameAsRecorded.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${sameAsRecorded.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${sameAsRecorded.scopeBlock ? '' : 'not '}the same`);
   mkdirSync(output, { recursive: true });
   await makeReplayTrees({

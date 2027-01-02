@@ -1,7 +1,8 @@
 import { cpSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
 import { Ledger, type EventRow } from '../../src/checkpoint/ledger.ts';
+import type { Recorded } from './launcher.ts';
 
 /**
  * A closed checkpoint at `root` that holds one run as `rows` gives it,
@@ -20,4 +21,21 @@ export function writeRecordedCheckpoint(root: string, rows: readonly EventRow[],
     ledger.close();
   }
   cpSync(join(recordedRoot, evidenceDirectoryName), join(root, evidenceDirectoryName), { recursive: true });
+}
+
+/** The rows of a run as one configured with `directories` for `tools.path` has them. */
+export function withToolsPath(rows: readonly EventRow[], directories: readonly string[]): EventRow[] {
+  return rows.map((row) => {
+    if (row.kind !== 'review.configured') return row;
+    const payload = JSON.parse(row.payload) as { settings: { values: Record<string, unknown>; layers: Record<string, string> } };
+    payload.settings.values['tools.path'] = directories;
+    payload.settings.layers['tools.path'] = 'clone';
+    return { ...row, payload: JSON.stringify(payload) };
+  });
+}
+
+/** The first `count` directories on the PATH that a fake worker recorded. */
+export function firstOnPath({ environment }: Recorded, count: number): string[] {
+  const path = Object.entries(environment).find(([name]) => name.toUpperCase() === 'PATH')?.[1] ?? '';
+  return path.split(delimiter).slice(0, count);
 }
