@@ -6,12 +6,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
+import type { EventRow } from '../../src/checkpoint/ledger.ts';
 import { factsFileName, replayDecider, type DeciderReplayFacts, type DeciderReplayOptions, type DeciderReplayOutcome } from '../../src/replay/decider.ts';
 import { parseUnitLabel } from '../../src/review/labels.ts';
 import { namesRefusal } from '../../src/review/tasks.ts';
-import type { Script } from '../helpers/fake-runtime.ts';
+import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { found, noLeads, fixtureAccount, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
+import { writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
 /** The deciders that the run of `box` launched, in order. */
@@ -39,6 +41,28 @@ async function replayOf(box: ReviewSandbox, change: Partial<DeciderReplayOptions
   return { outcome, facts: JSON.parse(readFileSync(join(change.output ?? output, factsFileName), 'utf8')) as DeciderReplayFacts, lines };
 }
 
+/** A closed checkpoint in the sandbox that holds the run of `box` as `rows` gives it, with its blobs. */
+function checkpointOf(box: ReviewSandbox, rows: readonly EventRow[]): string {
+  const root = join(box.directory, 'recorded-checkpoint');
+  writeRecordedCheckpoint(root, rows, box.checkpoint.root);
+  return root;
+}
+
+/** A review whose deciders the check refuses, since a superseded finding names itself, each at a cost of 0.5 USD; two of them block the decision phase. */
+const blockingScript: Script = { ...reviewScript, decider: { output: deciderAnswer([{ decision: 'leave', reason: 'superseded', supersededBy: 0 }, {}, {}]), costUsd: 0.5 } };
+
+/** Run the review of `blockingScript` twice, so its decision phase is blocked, run again and blocked again. */
+async function blockTwice(box: ReviewSandbox): Promise<void> {
+  box.script(blockingScript);
+  for (const entry of ['first', 'second']) {
+    const outcome = await box.review('claude');
+    assert.ok(outcome.kind === 'blocked' && outcome.blocker.phase === 'decision', `${entry}: ${JSON.stringify(outcome)}`);
+  }
+}
+
+/** The recorded worker of the facts, the number of workers that its spend counts, and their cost. */
+const countedOf = ({ recorded }: DeciderReplayFacts): unknown[] => [recorded!.workerId, recorded!.spend.workers, recorded!.spend.costUsd];
+
 describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
   it('was told of no refusal when only the text of a finding quotes the section on one', async (t) => {
     const box = ReviewSandbox.forTest(t);
@@ -55,5 +79,51 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     assert.deepEqual([facts.recorded!.workerId, facts.recorded!.toldOfRefusal], [decider!.workerId, false]);
     assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
     assert.doesNotMatch(readFileSync(outcome.comparison!, 'utf8'), /later worker/);
+  });
+
+  it('is the last one of a run whose decision phase was blocked, run again and blocked again, with the spend of them all', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    await blockTwice(box);
+    const deciders = decidersOf(box);
+    assert.equal(deciders.length, 4);
+
+    const { facts } = await replayOf(box, { printTask: true });
+
+    assert.deepEqual(countedOf(facts), [deciders[3]!.workerId, 4, 2]);
+    assert.deepEqual([facts.recorded!.decisions, facts.recorded!.noDecisions], [null, `Run ${box.run().id} recorded no decisions`]);
+    assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
+  });
+
+  it('is the last one before decisions that this engine cannot read, which follow a blocked decision phase', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    await blockTwice(box);
+    box.script({ ...reviewScript, decider: { output: deciderAnswer([{}, {}, {}]), costUsd: 0.25 } });
+    reportText(await box.review('claude'));
+    const deciders = decidersOf(box);
+    assert.equal(deciders.length, 5);
+    const rows = box.checkpoint.ledger.events(box.run().id).map((row) => (row.kind === 'decisions.recorded' ? { ...row, payload: JSON.stringify({ ...JSON.parse(row.payload), decisions: [{ id: 'SCAN-1' }] }) } : row));
+
+    const { facts } = await replayOf(box, { checkpoint: checkpointOf(box, rows), printTask: true });
+
+    assert.deepEqual(countedOf(facts), [deciders[4]!.workerId, 5, 2.25]);
+    assert.equal(facts.recorded!.decisions, null);
+    assert.match(facts.recorded!.noDecisions!, /^Event \d+ \(decisions\.recorded@\d+\) has a payload its schema rejects/);
+    assert.doesNotMatch(facts.recorded!.noDecisions!, /are counted/);
+  });
+
+  it('is read up to the first end of the decision phase when this engine cannot read what follows, and the reason says so', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    await blockTwice(box);
+    const [, second] = decidersOf(box);
+    const rows = box.checkpoint.ledger.events(box.run().id);
+    const end = rows.findIndex(({ kind, payload }) => kind === 'phase.finished' && (JSON.parse(payload) as { phase: string }).phase === 'decision');
+    const unknown = rows.map((row, index) => (index === end + 1 ? { ...row, version: 99 } : row));
+
+    const { facts } = await replayOf(box, { checkpoint: checkpointOf(box, unknown), printTask: true });
+
+    assert.deepEqual(countedOf(facts), [second!.workerId, 2, 1]);
+    const { noDecisions } = facts.recorded!;
+    assert.ok(noDecisions!.startsWith(`Run ${box.run().id} recorded no decisions. Run ${box.run().id} holds ${rows[end + 1]!.kind}@99 at sequence `), noDecisions!);
+    assert.ok(noDecisions!.endsWith(', after its decision phase first finished, which this engine cannot read. Only the deciders launched before the decision phase first finished are counted'), noDecisions!);
   });
 });
