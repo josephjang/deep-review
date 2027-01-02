@@ -14,6 +14,7 @@ import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
+import { git } from '../helpers/git.ts';
 import { baseEnvironment, fakeClaude, fakeCodex, type Recorded } from '../helpers/launcher.ts';
 import { firstOnPath, withToolsPath, writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { ReviewSandbox, reportText } from '../helpers/review-sandbox.ts';
@@ -266,5 +267,20 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.deepEqual([read<MergeRankFacts>(output, mergeRankFactsFileName).model, read<MergeRankFacts>(output, mergeRankFactsFileName).effort], ['named-model', 'low']);
     assert.equal(run({ 'merge-rank': { exit: 1 } }, newDirectory('script')).status, 1);
     assert.equal(run({}, newDirectory('script'), '--print-task').status, 0);
+  });
+});
+
+describe('replayMergeRank on a run that reviewed uncommitted changes', { timeout: 600_000 }, () => {
+  it('takes the tree that holds those changes, and refuses a clean checkout of the same commit with the name of each file', async (t) => {
+    const box = ReviewSandbox.forTest(t, recordedScript);
+    git(box.repo, 'reset', '-q', '--soft', 'HEAD~1');
+    reportText(await box.review('claude'));
+    assert.equal(box.run().scope!.mode, 'worktree');
+    const clean = join(box.directory, 'clean');
+    git(box.directory, 'clone', '-q', box.repo, clean);
+    const printed = (tree: string, output: string): Promise<MergeRankReplayOutcome> => replayMergeRank({ checkpoint: box.checkpoint.root, run: box.run().id, tree, output: join(box.directory, output), runtime: 'claude', executable: process.execPath, executableArgs: [fakeClaude], rolesRoot: box.rolesRoot, engine: '0.0.0-test', log: () => {}, environment: baseEnvironment, scratchRoot: box.scratchRoot, printTask: true });
+
+    assert.deepEqual((await printed(box.repo, 'reviewed')).facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
+    await assert.rejects(printed(clean, 'refused'), (error: unknown) => error instanceof ReplayRefusedError && /is not the tree run .* reviewed: src\/a\.ts is modified; src\/b\.ts is deleted; src\/gone\.ts is restored$/.test(error.message));
   });
 });

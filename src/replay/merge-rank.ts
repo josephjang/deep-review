@@ -140,7 +140,7 @@ export interface MergeRankReplayOptions extends LaunchOptions {
   readonly checkpoint: string;
   /** The id of the run, or the start of it. */
   readonly run: string;
-  /** A checkout of the repository at the commit the run reviewed, holding no change: where the worker runs. */
+  /** A checkout of the repository at the commit the run reviewed, with the files as the run reviewed them: where the worker runs. It holds no change for a run of committed changes, and exactly the reviewed ones for a run of uncommitted changes. */
   readonly tree: string;
   /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
   readonly output: string;
@@ -166,12 +166,13 @@ export interface MergeRankReplayOutcome {
 /**
  * Replay the merge-rank of a recorded run. In order: read the run up to its
  * ranking and refuse one that `foldBeforeRanking` refuses; refuse a tree
- * that is not the reviewed commit, unchanged, and an output directory
- * inside it, holding anything, or inside the recorded checkpoint, which is
- * only read; build the prompt with the roles given; then, unless only
- * printing the task, launch up to `maxReplayAttempts` workers, and from an
- * accepted answer write the ranking and the comparison. The facts are
- * written in each case: with no accepted answer they hold those of the
+ * that does not hold the reviewed commit with the files as the run reviewed
+ * them, the uncommitted changes of a run of those included, and an output
+ * directory inside it, holding anything, or inside the recorded checkpoint,
+ * which is only read; build the prompt with the roles given; then, unless
+ * only printing the task, launch up to `maxReplayAttempts` workers, and
+ * from an accepted answer write the ranking and the comparison. The facts
+ * are written in each case: with no accepted answer they hold those of the
  * recorded ranking alone.
  */
 export async function replayMergeRank(options: MergeRankReplayOptions): Promise<MergeRankReplayOutcome> {
