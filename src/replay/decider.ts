@@ -342,8 +342,8 @@ function foldOrReason(run: RecordedRun, prefix: readonly DecodedEvent[], where: 
   }
 }
 
-/** What `facts.json` holds: what the replay ran with, the decisions of both deciders counted and compared, and, for an accepted answer, what the gate's metrics read. */
-export interface DeciderReplayFacts extends Partial<DeciderFacts> {
+/** What `facts.json` holds with and without an accepted answer: what the replay ran with, the recorded decisions counted, and the launches. */
+interface DeciderReplayCommonFacts {
   readonly run: string;
   readonly runtime: string;
   readonly model: string;
@@ -352,8 +352,6 @@ export interface DeciderReplayFacts extends Partial<DeciderFacts> {
   readonly settingsFrom: ReplaySettings['from'];
   readonly named: readonly NamedSetting[];
   readonly roles: string;
-  /** What the decider ran with in a sentence; absent when nothing was launched. */
-  readonly roleNote?: string;
   /** Null for a run that launched no decider, which has no prompt to compare. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
   readonly sameAsRecorded: SameAsRecorded | null;
   /** The findings whose reason does not give exactly one effect, with what it names. */
@@ -369,12 +367,34 @@ export interface DeciderReplayFacts extends Partial<DeciderFacts> {
   };
   /** The launches in order; none when the task was only printed. */
   readonly attempts: readonly AttemptRecord[];
-  readonly accepted: boolean;
-  /** What the launches spent together, the facts of the accepted decisions, and their comparison with the recorded ones; each null when nothing gives it. */
-  readonly spend: Spend | null;
-  readonly replayed: DecisionFacts | null;
+}
+
+/** The facts of a replay with an accepted answer, which also hold what the gate's metrics read. */
+interface AcceptedReplayFacts extends DeciderReplayCommonFacts, DeciderFacts {
+  readonly accepted: true;
+  /** What the decider ran with in a sentence. */
+  readonly roleNote: string;
+  /** What the launches spent together. */
+  readonly spend: Spend;
+  /** The facts of the accepted decisions. */
+  readonly replayed: DecisionFacts;
+  /** How the accepted decisions differ from the recorded ones; null when this engine reads no decisions of the run. */
   readonly comparison: DecisionComparison | null;
 }
+
+/** The facts of a replay with no accepted answer, or of one that only printed the task, which have no new decisions. */
+interface UnacceptedReplayFacts extends DeciderReplayCommonFacts {
+  readonly accepted: false;
+  /** What the decider ran with in a sentence; absent when nothing was launched. */
+  readonly roleNote?: string;
+  /** What the launches spent together; null when nothing was launched. */
+  readonly spend: Spend | null;
+  readonly replayed: null;
+  readonly comparison: null;
+}
+
+/** What `facts.json` holds: what the replay ran with, the decisions of both deciders counted and compared, and, for an accepted answer, what the gate's metrics read. */
+export type DeciderReplayFacts = AcceptedReplayFacts | UnacceptedReplayFacts;
 
 /** The facts of the decisions of a decider in one line of the log. */
 function factsLine({ findings, decisions, byEffect, effectNone: { findings: none, fixed, withoutRejected } }: DecisionFacts): string {
@@ -469,7 +489,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const same = compared === null ? null : sameAsRecorded({ prompt: promptOf([]), task: taskOf([]), scopeBlock: block, recorded: compared, state, evidence, tree, output });
   const read = readFindings(findings.map((entry) => entry.finding));
   // The facts when nothing was launched, as the printed task writes them; a launch overrides what it gives.
-  const facts: DeciderReplayFacts = {
+  const facts: UnacceptedReplayFacts = {
     run: state.id,
     runtime: adapter.name,
     model: settings.model,
@@ -538,12 +558,12 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   });
   const attempts = launched.map(attemptRecord);
 
-  const launchedFacts: DeciderReplayFacts = {
+  const launchedFacts = {
     ...facts,
     roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : 'the roles\' policy, since the run recorded no decider launch on this runtime'}.`,
     attempts,
     spend,
-  };
+  } satisfies UnacceptedReplayFacts;
   if (accepted === null) {
     writeFacts(launchedFacts);
     log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so nothing is rendered`);
