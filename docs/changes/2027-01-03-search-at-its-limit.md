@@ -96,7 +96,7 @@ Table 2. What each search looks for, in the posted review. The report uses the n
 | `DUPLICATION` | repeated code | 중복 코드 | duplication |
 | `ALTITUDE` | fixes that do not reach the cause | 원인까지 닿지 않은 수정 | altitude |
 | `CONVENTIONS` | code that breaks a rule of the repository | 저장소의 규칙을 어긴 코드 | conventions |
-| The sweep | problems that the other searches missed | 다른 탐색이 놓친 문제 | last |
+| The sweep | problems of any kind | 모든 종류의 문제 | last |
 
 ## Product decisions
 
