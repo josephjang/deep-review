@@ -169,6 +169,23 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     }]);
   });
 
+  it('writes the recorded decisions, both attempts and what they spent when the check refuses both answers, and no new decisions', async () => {
+    // A fix of SWEEP-1 that settles no choice, though its verifier named one: the check refuses it each time.
+    box.script({ decider: { output: deciderAnswer([{}, {}, { decision: 'fix' }]), costUsd: 0.5 } });
+    const output = newDirectory('refused-twice');
+
+    const outcome = await replay({ output });
+
+    assert.deepEqual([outcome.decisions, outcome.review, outcome.comparison], [null, null, null]);
+    const facts = factsOf(output);
+    assert.deepEqual([facts.accepted, facts.replayed, facts.comparison, 'choices' in facts], [false, null, null, false]);
+    assert.deepEqual(facts.attempts, outcome.attempts);
+    assert.deepEqual([facts.attempts.map((attempt) => attempt.outcome), facts.spend!.workers, facts.spend!.costUsd], [['refused', 'refused'], 2, 1]);
+    assert.match(facts.roleNote!, /of the recorded decider's launch\.$/);
+    assert.deepEqual(facts.recorded.decisions!.decisions, { fix: 2, leave: 1, ask: 0 });
+    for (const name of [decisionsFileName, reviewFileName, comparisonFileName]) assert.ok(!existsSync(join(output, name)), name);
+  });
+
   it('renders the review as publish --dry-run prints it, from the accepted decisions and no writer', async () => {
     box.script({ decider: { output: deciderAnswer([{ decision: 'ask', edits: false }, {}, { decision: 'leave', reason: 'outside-change-not-regression' }]) } });
     const output = newDirectory('rendered');
