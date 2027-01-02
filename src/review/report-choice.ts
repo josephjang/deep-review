@@ -13,7 +13,6 @@
  * fix run), and passes over the runs that lack it the same way.
  */
 import { isUnreadable, type Checkpoint } from '../checkpoint/checkpoint.ts';
-import { EvidenceError } from '../checkpoint/errors.ts';
 import type { ReportWritten } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
@@ -67,13 +66,12 @@ export type ReadableNow =
   | { readonly kind: 'earlier-report'; readonly run: string; readonly path: string }
   | { readonly kind: 'findings'; readonly run: string; readonly count: number; readonly decided: boolean };
 
-/** The path of a report's record, or null when the evidence store does not hold it whole. */
+/** The path of a report's record, or null when it cannot be read for any reason, a file error included, since what can be read is a hint that never fails the command that asks for it. */
 function recordPath(evidence: Pick<EvidenceStore, 'pathOf'>, written: ReportWritten): string | null {
   try {
     return evidence.pathOf(written.report);
-  } catch (error) {
-    if (error instanceof EvidenceError) return null;
-    throw error;
+  } catch {
+    return null;
   }
 }
 
