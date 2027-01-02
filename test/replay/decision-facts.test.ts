@@ -20,10 +20,11 @@ const fix = (id: string, rejected = 0): FoldedDecision => ({ id, decision: 'fix'
 const leave = (id: string, reason: LeaveReason): FoldedDecision => ({ id, decision: 'leave', fix: null, leave: { reason, supersededBy: reason === 'superseded' ? 'A-1' : null }, ask: null, departure: null, grounds: 'g', settled: [], origin: null, match: null });
 const ask = (id: string): FoldedDecision => ({ id, decision: 'ask', fix: null, leave: null, ask: { question: 'q', options: [{ option: 'a', cost: 'c', rule: 'r', edits: false }, { option: 'b', cost: 'c', rule: 'r', edits: true }], recommended: 0, applied: 0, searched: ['s'] }, departure: null, grounds: 'g', settled: [], origin: null, match: null });
 
-const recorded = decisionFacts(findings, [fix('A-1'), fix('A-2'), fix('A-3', 1), leave('A-4', 'settled'), fix('A-5'), ask('A-6')]);
+const recordedDecisions = [fix('A-1'), fix('A-2'), fix('A-3', 1), leave('A-4', 'settled'), fix('A-5'), ask('A-6')];
+const recorded = decisionFacts(findings, recordedDecisions);
 const replayedDecisions = [fix('A-1'), leave('A-2', 'settled'), fix('A-3', 1), leave('A-4', 'superseded'), ask('A-5'), ask('A-6')];
 const replayed = decisionFacts(findings, replayedDecisions);
-const comparison = compareDecisions(findings, [fix('A-1'), fix('A-2'), fix('A-3', 1), leave('A-4', 'settled'), fix('A-5'), ask('A-6')], replayedDecisions);
+const comparison = compareDecisions(findings, recordedDecisions, replayedDecisions);
 
 describe('decisionFacts', () => {
   it('counts the decisions, each reason of a leave, and the decisions of each severity', () => {
