@@ -108,7 +108,7 @@ describe('a run that stopped before its report', { timeout: 900_000, concurrency
   });
 
   /** What both the last line of stderr and the refusals of `report` say of a run that wrote a report before the step it blocked in. */
-  const earlierReport = (box: ReviewSandbox, path: string): string => `. Run ${shortRunId(box.run().id)} wrote a report before this step, and that report can be read now: ${path}`;
+  const earlierReport = (box: ReviewSandbox, path: string): string => `. Run ${shortRunId(box.run().id)} wrote a report before it worked again, and that report can be read now: ${path}`;
   /** The copy of the run's report, which exists. */
   const copyOf = (box: ReviewSandbox): string => {
     const copy = reportCopyPath(box.checkpoint.root, box.run());
