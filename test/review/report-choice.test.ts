@@ -62,6 +62,11 @@ function reopened(): RunState {
   const reopening = { at: '2026-09-27T01:00:00.000Z', units: [], reportBefore: review.report!, answerPassesBefore: 0, repairAnswered: false };
   return { ...run, review: { ...review, report: null, reportSetAsideBy: 'reopened-fix-pass', fix: { ...review.fix!, reopenings: [reopening] } } };
 }
+/** A continued run that works again in a later answer pass; its read-only report and the later one have different hashes. */
+function passingAfterContinuation(): RunState {
+  const run = passing().fold();
+  return { ...run, review: { ...run.review!, continuedFrom: continuedRun().review().continuedFrom } };
+}
 
 describe('noReportWords (R9 of the questions in the chat)', () => {
   const blocker = { code: 'budget', detail: 'd', action: blockerActions.budget };
@@ -119,8 +124,7 @@ describe('reportSetAside (R4 of the decisions of a stopped run)', () => {
   });
 
   it('gives the last one for a continued run that then opened an answer pass, and none while a report is current or before the first', () => {
-    const continuedFrom = { ...continuedRun().review().continuedFrom!, report: { ...readOnlyReported().review().report!, report: { sha256: '9'.repeat(64), bytes: 9 } } };
-    assert.deepEqual(reportSetAside({ ...passing().review(), continuedFrom }), decidedFixRun().review().report);
+    assert.deepEqual(reportSetAside(passingAfterContinuation().review!), decidedFixRun().review().report);
     assert.equal(reportSetAside(continuedToReport().review()), null);
     assert.equal(reportSetAside(pullRequestDecided().review()), null);
   });
@@ -184,12 +188,15 @@ describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
   });
 
   it('gives the earlier report alone for a run that works again: its copy, else its record, and nothing when neither file exists', (t) => {
-    for (const [step, run] of [['answer pass', passing()], ['continuation', continuedRun()], ['reopened fix pass', reopened()]] as const) {
+    const fixed = decidedFixRun().review().report!.report.sha256;
+    const readOnly = readOnlyReported().review().report!.report.sha256;
+    assert.notEqual(fixed, readOnly, 'a path tells the two reports apart');
+    for (const [step, run, earlier] of [['answer pass', passing(), fixed], ['continuation', continuedRun(), readOnly], ['reopened fix pass', reopened(), fixed], ['answer pass of a continued run', passingAfterContinuation(), fixed]] as const) {
       const state = run instanceof History ? run.fold() : run;
       const both = of(t, state, { copy: true, record: true });
       assert.deepEqual(both.readable, { kind: 'earlier-report', run: state.id, path: both.copy }, step);
       const record = of(t, state, { record: true });
-      assert.deepEqual(record.readable, { kind: 'earlier-report', run: state.id, path: record.record(reportSetAside(state.review!)!.report.sha256) }, step);
+      assert.deepEqual(record.readable, { kind: 'earlier-report', run: state.id, path: record.record(earlier) }, step);
       assert.equal(of(t, state).readable, null, step);
     }
   });
