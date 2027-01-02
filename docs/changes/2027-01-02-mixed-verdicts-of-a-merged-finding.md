@@ -10,7 +10,11 @@ When one candidate of a finding is CONFIRMED, each text that a person reads give
 
 The reason of a PLAUSIBLE verdict has one of two kinds. `fact` is a condition that the verifier did not settle. `choice` is a problem that is there, with a choice that remains, such as a correction outside the change.
 
-A candidate leaves an unconfirmed fact in three cases. Its reason has the kind `fact`. No verifier examined it. Or its PLAUSIBLE verdict is from a run that is older than the kinds, so nothing on the record says that the problem is there.
+The verdicts of a review of a pull request record the kind. The verdicts of a review with no pull request, such as a review of a local change, do not record it. The verdicts that an older engine gave to a pull request do not record it either.
+
+Each candidate comes from one angle, which says what its review pass looked for. `RIPPLE`, for example, looks for code elsewhere that the change breaks. The angles `DESIGN`, `DUPLICATION` and `ALTITUDE` are the design angles: they look for code that is hard to maintain, and not for a failure.
+
+A candidate leaves an unconfirmed fact in three cases. No verifier examined it. Its reason has the kind `fact`. Or its PLAUSIBLE verdict records no kind, and its angle is not a design angle (PD13).
 
 A finding is mixed when at least one of its candidates is CONFIRMED and at least one is PLAUSIBLE. A mixed finding is confirmed in part when at least one of its candidates leaves an unconfirmed fact. The position of that candidate in the finding has no effect.
 
@@ -22,7 +26,7 @@ The review of [pull request #184](https://github.com/josephjang/deep-review/pull
 
 The title of the posted comment is the claim of the first candidate, and the comment says `Verdict: CONFIRMED`. The report says `Fixed. Major, CONFIRMED.` A reader who decides on the fix or on the merge from these words takes an assumption for a fact.
 
-This case is frequent. In the 45 recorded reviews of this repository, 32 of the 67 merged findings are mixed, and 13 of these 32 are confirmed in part. In 2 of the 13, the first candidate, whose claim names the finding, is the one that is not confirmed. In the other 19 mixed findings, each PLAUSIBLE candidate has the kind `choice`. The author keeps the records of these reviews outside the repository.
+Merged findings are often mixed. In the 45 recorded reviews of this repository, 32 of the 67 merged findings are mixed, and 5 of these 32 are confirmed in part. In 2 of the 5, the first candidate, whose claim names the finding, is the one that is not confirmed. In the other 27 mixed findings, each PLAUSIBLE candidate leaves a choice. The author keeps the records of these reviews outside the repository.
 
 ## Goals
 
@@ -50,6 +54,10 @@ The JSON gets no field and no new kind of value, and the field `verdict` of a fi
 
 The report does not show the recorded reason of a finding whose candidates are all PLAUSIBLE. Its verdict already says that the finding is not confirmed, so nobody takes it for a fact. This change keeps the bytes of that finding.
 
+### NG6: No new record of the kind
+
+A review with no pull request still does not record the kind of a reason. To record it there changes what such a run writes to the ledger, so it is a change of its own. PD13 says how this change reads a verdict with no kind.
+
 ## Requirements
 
 ### R1: The report says that a finding is confirmed in part
@@ -62,9 +70,9 @@ After the line `Where:`, the block of each mixed finding has one line for each c
 
 ### R3: A reason that the ledger does not have
 
-When no verifier examined a candidate, its line in the report says so. When the run is older than the kinds, the line gives the evidence of the candidate, because its verifier wrote the reason there. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for an older run too. The form `requests` needs none, because a run that is older than the kinds never has that form.
+When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too. The form `requests` needs none, because each run with that form records the kind.
 
-For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place, with the cleaning and the limits of each other recorded text.
+For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place. It gets the cleaning and the limits of each other recorded text.
 
 ### R4: The form `report` of the posted review says that a finding is confirmed in part
 
@@ -78,11 +86,15 @@ The form `requests` is for an author who does not know deep-review. Its first li
 
 ### R6: A choice is never shown as a part that is not confirmed
 
-A candidate with the kind `choice` has a problem that is there. To call it not confirmed makes the reader doubt an established problem. The posted review and the task of the writer thus do not change for a mixed finding with no unconfirmed fact. In a finding that has both kinds, the title, the line of the verdict and the texts give only the fact as not confirmed. The fold of the form `report` names the place of a candidate with a choice under words of its own: `The problem is there, and a choice remains`.
+A candidate that leaves a choice has a problem that is there. To call it not confirmed makes the reader doubt an established problem. The posted review and the task of the writer thus do not change for a mixed finding with no unconfirmed fact.
+
+In a finding that has both kinds, the title, the line of the verdict and the texts give only the fact as not confirmed. The fold of the form `report` names the place of a candidate with the kind `choice` under words of its own: `The problem is there, and a choice remains`. A candidate whose verdict records no kind is under `PLAUSIBLE` there, because its record does not say that the problem is there.
 
 ### R7: The writer knows which part is not confirmed
 
-The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed` of each such finding, and for the short text `unconfirmed` in a run of the form `requests`. This includes a finding whose only unconfirmed candidate is one that no verifier examined, because only the writer can say which part that is in the language of the review. The check of the answer holds the writer to the same list, and its failure text says that the finding is confirmed in part.
+The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed` of each such finding, and for the short text `unconfirmed` in a run of the form `requests`. This includes a finding whose only unconfirmed candidate is one that no verifier examined. Only the writer can say in the language of the review which part that is.
+
+The check of the answer holds the writer to the same list, and its failure text says that the finding is confirmed in part.
 
 ### R8: The lists of the fixes name a fix of a finding that is confirmed in part
 
@@ -92,9 +104,9 @@ The table of the fixes, in the brief and in the report, gives the mark `confirme
 
 ### R9: The setting `counted` shows a fix of a finding that is confirmed in part
 
-With `publish.minor.fix = "counted"`, the review leaves out a minor fix and gives only the number of such fixes. A minor fix of a finding that is confirmed in part is in the list of the minor findings in full, as a fix on a PLAUSIBLE verdict is.
+With `publish.minor.fix = "counted"`, the review leaves out a minor fix and gives only the number of such fixes. The list of the minor findings gives a minor fix of a finding that is confirmed in part in full. It does the same for a fix on a PLAUSIBLE verdict.
 
-[The proposal of that setting](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd4-counted-leaves-out-only-a-confirmed-fix-that-needs-nothing) limits `counted` to a confirmed fix that needs nothing from a person, for two reasons that hold here too. The line with the number says that each such fix is CONFIRMED. The list of R8 names a fix that is confirmed in part, and a reader must find the text of a fix that the list names.
+[The proposal of that setting](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd4-counted-leaves-out-only-a-confirmed-fix-that-needs-nothing) limits `counted` to a confirmed fix that needs nothing from a person, for two reasons that hold here too. The line with the number says that each such fix is CONFIRMED. The list of R8 names a fix that is confirmed in part, and a reader must find the text of that fix.
 
 ### R10: English and Korean
 
@@ -112,7 +124,7 @@ In the report, each finding that is not mixed gives the same bytes as before thi
 
 ### PD2: Only an unconfirmed fact gives a mark
 
-A mark on each mixed finding would give more marks: 32 in place of 13 in the recorded reviews of this repository. In 19 of these 32, the mark would tell the reader to doubt a problem that is there. The purpose of the mark is to stop a wrong belief, so it stands only where a belief can be wrong.
+A mark on each mixed finding gives more marks: 32 in place of 5 in the recorded reviews of this repository. In 27 of these 32, the mark tells the reader to doubt a problem that is there. The purpose of the mark is to stop a wrong belief, so it stands only where a belief can be wrong.
 
 ### PD3: `in part` stands beside CONFIRMED, and no third verdict exists
 
@@ -148,7 +160,7 @@ The tasks of the decider, of the fixers and of the valuer already give each cand
 
 ### PD10: The trailer of a commit says `CONFIRMED in part`
 
-The trailer `Deep-review:` of a commit names each finding with its verdict. The subject and the body of that commit state the problem, so a reader of the commit takes the verdict as the verdict of that statement. The trailer of a finding that is confirmed in part thus says `CONFIRMED in part`. No program in this repository reads the trailer. The tables of the verdicts in the form `report` still count the merged verdicts, because a count states no claim of a finding.
+The trailer `Deep-review:` of a commit names each finding with its verdict. The subject and the body of that commit state the problem. A reader of the commit takes the verdict as the verdict of that statement. The trailer of a finding that is confirmed in part thus says `CONFIRMED in part`. No program in this repository reads the trailer. The tables of the verdicts in the form `report` still count the merged verdicts, because a count states no claim of a finding.
 
 ### PD11: The form `report` says what `CONFIRMED in part` means
 
@@ -157,6 +169,16 @@ The form has a fold that says what CONFIRMED and PLAUSIBLE mean. A review that h
 ### PD12: A patch of more than one finding is named once
 
 One patch can fix a finding that is not confirmed and a finding that is confirmed in part. The brief names such a patch one time, in its place of today, with the finding that is not confirmed.
+
+### PD13: The angle gives the kind that a verdict does not record
+
+The rubric is the table with which a verifier chooses a verdict. For a design angle, it gives PLAUSIBLE only when the problem is there, and the correction is outside the change or needs a choice. A PLAUSIBLE verdict of a design angle thus leaves a choice. For each other angle, this change reads PLAUSIBLE as a fact that is not settled.
+
+The recorded reviews of this repository agree with this rule. The design angles have 261 PLAUSIBLE verdicts that record a kind, and each kind is `choice`. The other angles have 97 such verdicts, and 81 of them have the kind `fact`.
+
+A recorded kind always comes before the angle. A candidate that no verifier examined leaves an unconfirmed fact, whatever its angle is, because no verifier used the rubric for it. The list of the design angles is `angleClasses` in `src/review/vocabulary.ts`, which the engine already uses. A test compares this list with the rubric.
+
+The alternative is a mark for each PLAUSIBLE verdict with no kind. In the recorded reviews of this repository, it gives 8 more marks, and each of them is on a problem of a design angle. R6 says why such a mark is wrong.
 
 ## Against the vision note
 
@@ -192,17 +214,23 @@ The role prompt says that only a PLAUSIBLE finding has the text `unconfirmed`. T
 
 The mark depends on the kind that the verifier recorded. A verifier that gives a fact the kind `choice` leaves the posted review as it is today. The report still gives the reason of that candidate, because R2 includes each mixed finding.
 
+### RK3: The angle gives the wrong kind
+
+Of the 97 PLAUSIBLE verdicts of the other angles in PD13, 16 have the kind `choice`. A review with no pull request can thus give a mark to a finding whose problem is there. The report shows the evidence of that candidate, so the reader can see it. This error makes a person look once more. The opposite error lets a person believe a claim that nobody confirmed.
+
 ## Test strategy
 
 ### T1: One set of findings for each surface
 
-The tests use five findings. Two are confirmed in part: the first candidate of one is PLAUSIBLE, and the first candidate of the other is CONFIRMED. The third is mixed with only the kind `choice`. The fourth is a merged finding with one verdict, and the fifth is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
+The tests give one finding the verdicts of five cases. In two cases it is confirmed in part: in one the first candidate is PLAUSIBLE, and in the other it is CONFIRMED. In the third case it is mixed with only the kind `choice`. In the fourth case it is merged with one verdict, and in the fifth it is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
 
-More tests use one finding for each other case. They cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict that is older than the kinds, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence, the order of the patches to read first, and the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
+More tests cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict with no kind for each angle, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence and the order of the patches to read first. They also read the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
 
 ### T2: The bytes of the other findings
 
-The run that most of the tests share has a finding that is confirmed in part: one of its candidates is CONFIRMED, and no verifier examined the other. The expected texts of that finding change, and each other expected text stays. A comparison of the recorded reviews of this repository shows R11. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
+The run that most of the tests share has a finding that is confirmed in part. One of its candidates is CONFIRMED, and no verifier examined the other. The tests of the report, of the brief and of the writer expect a new text for that finding only. In the tests of the posted review, a verifier now confirms the other candidate, and the expected texts stay.
+
+A comparison of the recorded reviews of this repository shows R11. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
 
 ### T3: The task and the answer of the writer
 
