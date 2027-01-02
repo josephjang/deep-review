@@ -76,8 +76,8 @@ Table 1. The words of the entry.
 |---|---|---|
 | The report, one search | The {name} review pass returned 12 candidates, the most that one pass can return, so there can be more of their kind. | |
 | The report, more searches | The {names} review passes each returned 12 candidates, the most that one pass can return, so there can be more of their kind. | |
-| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects, so there can be more: {names}. | 다음 종류의 결함 후보는 탐색 한도인 12건을 채웠으므로 더 있을 수 있습니다: {names}. |
-| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects, so there can be more: {names}. | The same as for one search. |
+| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 한도인 결함 후보 12건에 도달했습니다. 이런 문제가 더 있을 수 있습니다: {names}. |
+| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: {names}. | The same as for one search. |
 | `requests`, the shortest form | Kinds of problem for which the search reached its limit: {n}. | 탐색 한도를 채운 결함 후보의 종류: {n}개. |
 | `report`, the label | Searches that reached their limit of candidates, so there can be more | 탐색 한도를 채워서 더 있을 수 있는 후보 |
 | `report`, the second fact | Limit for each search: 12. | 탐색마다의 한도: 12. |
@@ -86,16 +86,16 @@ Table 2. What each search looks for, in the posted review. The report uses the n
 
 | Search | English | Korean | In the report |
 |---|---|---|---|
-| `SCAN` | errors in the changed lines | 바뀐 줄의 오류 | first |
+| `SCAN` | errors in changed lines | 바뀐 줄의 오류 | first |
 | `REMOVALS` | behavior that the change removed | 변경으로 사라진 동작 | removals |
-| `RIPPLE` | code elsewhere that the change breaks | 변경 때문에 깨지는 다른 코드 | ripple effects |
+| `RIPPLE` | effects on other code | 다른 코드에 미치는 영향 | ripple effects |
 | `FOOTGUNS` | known pitfalls of the language | 언어에서 흔히 하는 실수 | footguns |
 | `WRAPPERS` | errors in code that wraps other code | 다른 코드를 감싸는 코드의 오류 | wrappers |
 | `EFFICIENCY` | unnecessary work | 불필요한 작업 | efficiency |
 | `DESIGN` | design problems | 설계 문제 | design |
 | `DUPLICATION` | repeated code | 중복 코드 | duplication |
 | `ALTITUDE` | fixes that do not reach the cause | 원인까지 닿지 않은 수정 | altitude |
-| `CONVENTIONS` | code that breaks a rule of the repository | 저장소의 규칙을 어긴 코드 | conventions |
+| `CONVENTIONS` | code that breaks a repository rule | 저장소의 규칙을 어긴 코드 | conventions |
 | The sweep | problems of any kind | 모든 종류의 문제 | last |
 
 ## Product decisions
@@ -168,7 +168,7 @@ A review can be explained by an engine before this change and posted by an engin
 
 ### T1: Each surface
 
-The tests give a run no search at the limit, one, several, and the sweep alone. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. They also read an approving review, a run that stopped before its sweep and a run of the first version of the event.
+The tests give a run no search at the limit, one, several, and the sweep alone. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names, for each single search and for the 5 searches of the largest recorded case. The tests also read an approving review, a run that stopped before its sweep and a run of the first version of the event.
 
 ### T2: The bytes of the other runs
 
