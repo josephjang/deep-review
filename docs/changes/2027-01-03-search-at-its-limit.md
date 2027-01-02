@@ -60,7 +60,7 @@ The sentence "Every review pass ran, and a verifier examined each candidate." st
 
 ### R4: The posted review, in its 2 forms and 2 languages
 
-The entry is one item of "What this review did not examine". It names each search by what it looks for, with the words of Table 2. The shortest form of each of the 2 forms names no search: `requests` gives the number of the searches, and `report` gives the label.
+The entry is one item of "What this review did not examine". It names each search by what it looks for, with the words of Table 2. In `requests`, one sentence gives 3 names at most, because a sentence of this form has 25 words at most in English and 20 word units at most in Korean. For more searches, the sentence "There can be more: {names}." of Table 1 repeats in the same item, with the next names. The shortest form of each of the 2 forms names no search: `requests` gives the number of the searches, and `report` gives the label.
 
 ### R5: The writer
 
@@ -178,7 +178,7 @@ The entry makes a posted body longer by one line. A body that was almost at its 
 
 ### T1: Each surface
 
-The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names. It reads it for each single search and for the 5 searches of the largest recorded case.
+The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names. It reads it for each single search, for the 5 searches of the largest recorded case, for the 3 searches with the longest names, and for all 11 searches.
 
 The tests also read an approving review, a run in which one search failed, and a run of the first version of the event. `report` refuses a run that stopped before its sweep. For such a run, the tests read the functions that give the entry and the statistics.
 

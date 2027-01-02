@@ -361,6 +361,16 @@ function gapsOf(page: Page): GapFacts[] {
   return gaps.flatMap((gap): GapFacts[] => (gap.kind !== 'unverified' ? [gap] : gap === unverified[0] ? [joined] : []));
 }
 
+/** The most searches that one sentence names: any 3 of their names fit the limit of a sentence in both languages, and some 4 do not (R14). */
+const maxNamesInSentence = 3;
+
+/** The line of the searches that reached their limit of candidates (R4 of a search at its limit): the sentence on the limit, then as many sentences with their names, in order, as the limit of a sentence asks for. */
+function candidateLimitLine({ fixed, words }: Page, gap: Extract<GapFacts, { readonly kind: 'candidate-limit' }>): string {
+  const names = gap.searches.map((search) => words.searches[search]);
+  const groups = Array.from({ length: Math.ceil(names.length / maxNamesInSentence) }, (_, index) => names.slice(index * maxNamesInSentence, (index + 1) * maxNamesInSentence));
+  return [countedText(fixed.gapCandidateLimit, names.length, { limit: String(gap.limit) }), ...groups.map((group) => filled(fixed.gapCandidateLimitNames, { names: valueList(group) }))].join(' ');
+}
+
 /** The lines of a gap of the review (R10): none for a gap of the fix pass, which a review on a pull request does not have. */
 function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
   const { fixed, words } = page;
@@ -382,7 +392,7 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
     case 'assessment':
       return [fixed.gapAssessment];
     case 'candidate-limit':
-      return [countedText(fixed.gapCandidateLimit, gap.searches.length, { limit: String(gap.limit), names: valueList(gap.searches.map((search) => words.searches[search])) })];
+      return [candidateLimitLine(page, gap)];
     case 'related':
       switch (gap.form) {
         case 'context':

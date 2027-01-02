@@ -123,8 +123,9 @@ export interface RequestsWords {
   readonly gapRelated: Counted;
   readonly gapRelatedFailure: string;
   readonly gapContext: string;
-  /** The searches that reached their limit of candidates, by what each looks for (R4 of a search at its limit). */
+  /** The searches that reached their limit of candidates, and a sentence with what some of them look for, which repeats until each is named (R4 of a search at its limit). */
   readonly gapCandidateLimit: Counted;
+  readonly gapCandidateLimitNames: string;
   /** The lines of the gaps in the shortest form: a count for each kind that has a name, a path or a pattern in the full form. */
   readonly gapCounts: Readonly<Record<'excluded' | 'oversized' | 'unverified' | 'others' | 'angles' | 'related' | 'contexts' | 'searches', string>>;
 
@@ -328,9 +329,10 @@ const english: RequestsWords = {
   gapRelatedFailure: 'deep-review did not find which repositories relate to this change, so it read none.',
   gapContext: 'deep-review selected the related repositories without the guidelines of {name}. Cause: {cause}.',
   gapCandidateLimit: {
-    one: 'The search for this kind of problem reached its limit of {limit} possible defects. There can be more: {names}.',
-    other: 'The search for each of these kinds of problem reached its limit of {limit} possible defects. There can be more: {names}.',
+    one: 'The search for this kind of problem reached its limit of {limit} possible defects.',
+    other: 'The search for each of these kinds of problem reached its limit of {limit} possible defects.',
   },
+  gapCandidateLimitNames: 'There can be more: {names}.',
   gapCounts: {
     excluded: 'Changed files that `scope.exclude` leaves out: {n}.',
     oversized: 'Files too large to read: {n}.',
@@ -541,9 +543,10 @@ const korean: RequestsWords = {
   gapRelatedFailure: '이 변경과 관련된 저장소를 찾지 못해서, 관련 저장소를 읽지 않았습니다.',
   gapContext: '관련 저장소를 고를 때 {name}의 지침을 사용하지 못했습니다. 원인: {cause}.',
   gapCandidateLimit: {
-    one: '다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 {limit}건까지 찾았습니다. 문제가 더 있을 수 있습니다: {names}.',
-    other: '다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 {limit}건까지 찾았습니다. 문제가 더 있을 수 있습니다: {names}.',
+    one: '다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 {limit}건까지 찾았습니다.',
+    other: '다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 {limit}건까지 찾았습니다.',
   },
+  gapCandidateLimitNames: '문제가 더 있을 수 있습니다: {names}.',
   gapCounts: {
     excluded: '`scope.exclude`가 제외한 변경 파일: {n}개.',
     oversized: '너무 커서 읽지 못한 파일: {n}개.',

@@ -9,7 +9,7 @@ import { maxCandidates } from '../../src/review/schemas.ts';
 import type { Search } from '../../src/review/vocabulary.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { jsonOf } from '../helpers/brief-json.ts';
-import { atLimit, everySearch, fiveSearches, withCandidates, withNoOtherGap } from '../helpers/candidate-limit.ts';
+import { atLimit, everySearch, fiveSearches, limitedState, withCandidates, withNoOtherGap } from '../helpers/candidate-limit.ts';
 import { inKorean } from '../helpers/minor-form.ts';
 import { dryRunOf, machine, renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
 import { partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
@@ -125,15 +125,16 @@ describe('the posted review in the form `requests` (R4)', () => {
 
   it('has one line for one search and one for more, in the 2 languages', () => {
     assert.deepEqual(limitLines(requests({ SWEEP: 12 })), ['- The search for this kind of problem reached its limit of 12 possible defects. There can be more: problems that the other searches missed.']);
-    assert.deepEqual(limitLines(requests(atLimit(fiveSearches))), [`- The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: ${five}.`]);
+    assert.deepEqual(limitLines(requests(atLimit(fiveSearches))), ['- The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: errors in changed lines, effects on other code, design problems. There can be more: changes that treat only symptoms, problems that the other searches missed.']);
     assert.deepEqual(limitLines(requests({ SWEEP: 12 }), true), ['- 다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 다른 탐색이 놓친 문제.']);
-    assert.deepEqual(limitLines(requests(atLimit(fiveSearches)), true), [`- 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: ${fiveKorean}.`]);
+    assert.deepEqual(limitLines(requests(atLimit(fiveSearches)), true), ['- 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 바뀐 줄의 오류, 변경에 영향받는 코드, 설계 문제. 문제가 더 있을 수 있습니다: 증상만 고친 변경, 다른 탐색이 놓친 문제.']);
   });
 
-  it('passes the rules of the language with the real names, for each search alone and for the 5 of the largest recorded case', () => {
-    for (const searches of [...everySearch.filter((search) => search !== 'FOOTGUNS').map((search) => [search]), fiveSearches]) {
+  it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case, for the 3 longest names and for all', () => {
+    const longest: readonly Search[] = ['FOOTGUNS', 'WRAPPERS', 'SWEEP'];
+    for (const searches of [...everySearch.filter((search) => search !== 'FOOTGUNS').map((search) => [search]), fiveSearches, longest, everySearch]) {
       for (const korean of [false, true]) {
-        const line = limitLines(requests(atLimit(searches)), korean)[0]!;
+        const line = limitLines(limitedState(requestsRun(), searches), korean)[0]!;
         assert.deepEqual(languageFailures(line.slice(2), korean ? 'ko' : 'en'), [], line);
       }
     }

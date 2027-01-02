@@ -48,5 +48,20 @@ export const fiveSearches: readonly Search[] = ['SCAN', 'RIPPLE', 'DESIGN', 'ALT
 /** Each of `searches` at the limit. */
 export const atLimit = (searches: readonly Search[]): Partial<Record<Search, number>> => Object.fromEntries(searches.map((search) => [search, maxCandidates]));
 
+/**
+ * The state of `history` with each of `searches` at the limit. The finder
+ * of FOOTGUNS fails in each history here, so no event has its candidates.
+ * When `searches` has it, the state is that of `withNoOtherGap`, in which
+ * this finder answered, with its candidates as copies of one of RIPPLE.
+ */
+export function limitedState(history: History, searches: readonly Search[]): RunState {
+  const state = withCandidates(history, atLimit(searches)).fold();
+  if (!searches.includes('FOOTGUNS')) return state;
+  const ran = withNoOtherGap(state);
+  const review = ran.review!;
+  const copies = Array.from({ length: maxCandidates }, (_, index) => ({ ...review.candidates['RIPPLE-1']!, id: `FOOTGUNS-${String(index + 1)}`, angle: 'FOOTGUNS' as const }));
+  return { ...ran, review: { ...review, candidates: { ...review.candidates, ...Object.fromEntries(copies.map((copy) => [copy.id, copy])) } } };
+}
+
 /** Each search, so a test reads each name. */
 export const everySearch: readonly Search[] = [...angles, sweepIdPrefix];
