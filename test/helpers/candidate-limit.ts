@@ -2,7 +2,7 @@
 // the tests of a search at its limit (R1, R2 of a search at its limit).
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { maxCandidates } from '../../src/review/schemas.ts';
-import { angles, sweepIdPrefix, type Angle, type Search } from '../../src/review/vocabulary.ts';
+import { sweepIdPrefix, type Angle, type Search } from '../../src/review/vocabulary.ts';
 import { candidate, rewritten, type History } from './review-history.ts';
 
 /** The search that an event of candidates records: the sweep, or the angle of its unit. */
@@ -62,6 +62,3 @@ export function limitedState(history: History, searches: readonly Search[]): Run
   const copies = Array.from({ length: maxCandidates }, (_, index) => ({ ...review.candidates['RIPPLE-1']!, id: `FOOTGUNS-${String(index + 1)}`, angle: 'FOOTGUNS' as const }));
   return { ...ran, review: { ...review, candidates: { ...review.candidates, ...Object.fromEntries(copies.map((copy) => [copy.id, copy])) } } };
 }
-
-/** Each search, so a test reads each name. */
-export const everySearch: readonly Search[] = [...angles, sweepIdPrefix];

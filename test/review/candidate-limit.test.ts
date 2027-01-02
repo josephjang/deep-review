@@ -7,10 +7,10 @@ import { languageFailures } from '../../src/review/language-rules.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { renderReport } from '../../src/review/report.ts';
 import { maxCandidates } from '../../src/review/schemas.ts';
-import type { Search } from '../../src/review/vocabulary.ts';
+import { searches, type Search } from '../../src/review/vocabulary.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { jsonOf } from '../helpers/brief-json.ts';
-import { atLimit, everySearch, fiveSearches, limitedState, withCandidates, withNoOtherGap } from '../helpers/candidate-limit.ts';
+import { atLimit, fiveSearches, limitedState, withCandidates, withNoOtherGap } from '../helpers/candidate-limit.ts';
 import { inKorean } from '../helpers/minor-form.ts';
 import { dryRunOf, machine, renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
 import { partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
@@ -133,11 +133,11 @@ describe('the posted review in the form `requests` (R4)', () => {
 
   it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case, for the 3 longest names and for all', () => {
     const longest: readonly Search[] = ['FOOTGUNS', 'WRAPPERS', 'SWEEP'];
-    for (const searches of [...everySearch.map((search) => [search]), fiveSearches, longest, everySearch]) {
+    for (const limited of [...searches.map((search) => [search]), fiveSearches, longest, searches]) {
       for (const korean of [false, true]) {
         const language = korean ? 'ko' : 'en';
-        const line = limitLines(limitedState(requestsRun(), searches), korean)[0] ?? '';
-        for (const search of searches) assert.ok(line.includes(pullRequestWordTables[language].searches[search]), `${search} in ${language}: ${line}`);
+        const line = limitLines(limitedState(requestsRun(), limited), korean)[0] ?? '';
+        for (const search of limited) assert.ok(line.includes(pullRequestWordTables[language].searches[search]), `${search} in ${language}: ${line}`);
         assert.deepEqual(languageFailures(line.slice(2), language), [], line);
       }
     }
