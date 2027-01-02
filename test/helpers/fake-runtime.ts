@@ -451,6 +451,8 @@ export interface DecidedFinding {
   readonly decision?: 'fix' | 'leave' | 'ask';
   readonly reason?: LeaveReason;
   readonly supersededBy?: number;
+  /** False for a fix that records no rejected alternative. */
+  readonly rejected?: false;
   readonly edits?: boolean;
   readonly departs?: boolean;
   readonly settledBy?: SettleStep | null;
@@ -475,7 +477,7 @@ export function deciderAnswer(findings: readonly DecidedFinding[]): unknown {
         index,
         decision,
         grounds: `fake grounds for [${String(index)}]`,
-        fix: decision === 'fix' ? { approach: `fake approach for [${String(index)}]`, rejected: [{ option: `fake alternative for [${String(index)}]`, reason: 'fake reason it was rejected' }] } : null,
+        fix: decision === 'fix' ? { approach: `fake approach for [${String(index)}]`, rejected: finding.rejected === false ? [] : [{ option: `fake alternative for [${String(index)}]`, reason: 'fake reason it was rejected' }] } : null,
         leave: decision === 'leave' ? { reason: finding.reason ?? 'outside-change-not-regression', supersededBy: finding.supersededBy ?? null } : null,
         ask: decision === 'ask'
           ? {
