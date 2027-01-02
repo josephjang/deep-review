@@ -64,8 +64,8 @@ function goodAnswer(): WriterOutputV4 {
   };
 }
 
-const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: false, inPart: false };
-const askFacts: DecisionFacts = { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false };
+const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: null };
+const askFacts: DecisionFacts = { decision: 'ask', departs: false, options: 2, unconfirmed: null };
 
 function input(decided: Readonly<Record<string, DecisionFacts>> = {}): WrittenAnswerCheckInput {
   return {
@@ -164,7 +164,7 @@ describe('the checks of the writer\'s answer of version 4', () => {
   });
 
   it('holds why a verdict is not confirmed to a PLAUSIBLE verdict that records why, and lets that text name the verdict', () => {
-    const plausible = { 'RIPPLE-1': { ...fixFacts, unconfirmed: true } };
+    const plausible: Record<string, DecisionFacts> = { 'RIPPLE-1': { ...fixFacts, unconfirmed: 'plausible' } };
     assert.deepEqual(failing(goodAnswer(), input(plausible)), { 'finding RIPPLE-1': ['RIPPLE-1 has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why'] });
     const said = withExplanation('RIPPLE-1', (explained) => {
       explained.unconfirmed = 'It stays PLAUSIBLE, not CONFIRMED, since no test reaches the empty input.';
@@ -270,8 +270,8 @@ describe('what the run holds an answer of version 4 to', () => {
   it('gives each finding to explain its decision as decided, with its departure, the count of its options and whether its verdict records why it is not confirmed', () => {
     const review = decidedRun([{ ...decisions[0], departure }, askDecision('SWEEP-1', true)]);
     assert.deepEqual([...decisionFactsOf(review)], [
-      ['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: true, inPart: true }],
-      ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }],
+      ['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: 'in-part' }],
+      ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: null }],
     ], 'RIPPLE-1 is confirmed in part, since no verifier examined SWEEP-2; SWEEP-1 is PLAUSIBLE with no verifier, so nothing records why it is not confirmed');
     assert.deepEqual(findingsLeftAsIs(review), []);
   });

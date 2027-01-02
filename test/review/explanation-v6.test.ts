@@ -309,7 +309,7 @@ describe('the short texts of the writer', () => {
       ...{ ids: ['RIPPLE-1', 'SWEEP-1'], lineCount: () => 12, left: ['SWEEP-2'], unconfirmed: 1 },
       report: { major: ['RIPPLE-1'], asks: ['SWEEP-1'], refuted: [] },
       core: { commits: null, files: ['src/a.ts'], candidates: [], held: [{ condition: 'public-interface', what: null, files: [] }], judge: 'assessor' },
-      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: false, options: 0, unconfirmed: true, inPart: false }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }]]),
+      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: false, options: 0, unconfirmed: 'plausible' }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: null }]]),
       short: { accepted: ['SWEEP-2'], openChoices: new Set(), unconfirmed: 1, removed: new Set() },
     });
     const failures = checked!.findings.get('RIPPLE-1')!.failures.join('; ');
@@ -322,7 +322,7 @@ describe('the short texts of the writer', () => {
       ...{ ids: ['RIPPLE-1', 'SWEEP-1'], lineCount: () => 12, left: ['SWEEP-2'], unconfirmed: 1 },
       report: { major: ['RIPPLE-1'], asks: ['SWEEP-1'], refuted: [] },
       core: { commits: null, files: ['src/a.ts'], candidates: [], held: [{ condition: 'public-interface', what: null, files: [] }], judge: 'assessor' },
-      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: true, inPart: true }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }]]),
+      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: 'in-part' }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: null }]]),
       short: { accepted: ['SWEEP-2'], openChoices: new Set(['RIPPLE-1']), unconfirmed: 1, removed: new Set() },
     }).short!.findings.get('RIPPLE-1')!.failures;
     assert.deepEqual(failuresOf(null), ['the entry of RIPPLE-1 in `short.findings` does not say in `unconfirmed` which part of it is not confirmed']);

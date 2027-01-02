@@ -693,19 +693,18 @@ export function checkAnswer(output: AnyWriterOutput, input: AnswerCheckInput): C
  * What the decision of a finding to explain holds an answer of version 4
  * to (R2, R3 of the review in the writer's words): whether it is a fix or
  * a question; whether the fix departs from a written rule; the count of
- * options the question records, none for a fix; and whether the finding's
- * verdict is PLAUSIBLE, a verifier examined it and its verdict records why
- * it is not confirmed, which `unconfirmed` explains, as it does the part
- * of a finding confirmed in part that is not (R7 of the unconfirmed part of
- * a merged finding).
+ * options the question records, none for a fix; and why the finding is due
+ * an `unconfirmed`, null when it is due none: `plausible` when its verdict
+ * is PLAUSIBLE, a verifier examined it and its verdict records why it is
+ * not confirmed, and `in-part` when the finding is confirmed in part, so
+ * the text is about the part that is not (R7 of the unconfirmed part of a
+ * merged finding).
  */
 export interface DecisionFacts {
   readonly decision: 'fix' | 'ask';
   readonly departs: boolean;
   readonly options: number;
-  readonly unconfirmed: boolean;
-  /** Whether the finding is confirmed in part, so `unconfirmed` is true and is about a part of it. */
-  readonly inPart: boolean;
+  readonly unconfirmed: null | 'plausible' | 'in-part';
 }
 
 /**
@@ -931,9 +930,9 @@ function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCoun
     ...(major && kind !== null ? [`${id} is a major finding and has the kind ${kind}, which only a minor finding has`] : []),
     ...(blank(action) ? [`${id} says not what deep-review would do`] : []),
     ...decisionTextFailures(id, fix, ask, facts),
-    ...(facts.unconfirmed && (unconfirmed === null || blank(unconfirmed)) ? [facts.inPart ? `${id} is CONFIRMED in part, and the explanation does not say in \`unconfirmed\` which part is not confirmed and why` : `${id} has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why`] : []),
-    ...(!facts.unconfirmed && unconfirmed !== null && blank(unconfirmed) ? [`${id} gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed`] : []),
-    ...(!facts.unconfirmed && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`] : []),
+    ...(facts.unconfirmed !== null && (unconfirmed === null || blank(unconfirmed)) ? [facts.unconfirmed === 'in-part' ? `${id} is CONFIRMED in part, and the explanation does not say in \`unconfirmed\` which part is not confirmed and why` : `${id} has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why`] : []),
+    ...(facts.unconfirmed === null && unconfirmed !== null && blank(unconfirmed) ? [`${id} gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed`] : []),
+    ...(facts.unconfirmed === null && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`] : []),
     ...verdictFailures(`the explanation of ${id}`, [title, problem, action, postedDiagram ?? '', postedChecked ?? '', ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...escapedBreakFailures(`the explanation of ${id}`, [title, problem, action, postedChecked ?? '', unconfirmed ?? '', ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...diagramFailuresOf(`the diagram of ${id}`, postedDiagram),
@@ -1053,7 +1052,7 @@ function checkShortFinding(id: string, entries: readonly ShortFinding[], facts: 
     failures: [
       ...(decided.due === null ? [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives no \`${decided.dueName}\``] : []),
       ...(decided.other === null ? [] : [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives \`${decided.otherName}\`, which only a finding decided ${decided.otherName} has`]),
-      ...dueFailures(facts.unconfirmed, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.inPart ? 'in \`unconfirmed\` which part of it is not confirmed' : 'why its PLAUSIBLE verdict is not confirmed, which its verifier recorded'}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`),
+      ...dueFailures(facts.unconfirmed !== null, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.unconfirmed === 'in-part' ? 'in \`unconfirmed\` which part of it is not confirmed' : 'why its PLAUSIBLE verdict is not confirmed, which its verifier recorded'}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has`),
       ...(facts.decision !== 'fix' || fix === null ? [] : [
         ...dueFailures(facts.departs, fix.departure, `${id} departs from a written rule, and its entry of \`short.findings\` does not say the rule, the fact against it and what the fix does`, `${id} departs from no written rule, and its entry of \`short.findings\` gives a \`departure\``),
         ...dueFailures(openChoice, fix.choice, `${id} has a choice that no decision settled, and its entry of \`short.findings\` does not give it`, `${id} has no choice that the decision left open, and its entry of \`short.findings\` gives a \`choice\``),

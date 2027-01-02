@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
+import type { DecisionFacts } from '../../src/review/explanation-checks.ts';
 import { decisionFactsOf } from '../../src/review/explanation.ts';
 import type { PublishForm } from '../../src/review/vocabulary.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
@@ -82,14 +83,11 @@ describe('a finding that is confirmed in part in the task of the writer (R7)', (
   });
 
   it('asks the checks for `unconfirmed` of each finding that is confirmed in part and of no other finding with a CONFIRMED candidate', () => {
-    const facts = (state: RunState): { readonly unconfirmed: boolean; readonly inPart: boolean } => {
-      const { unconfirmed, inPart } = decisionFactsOf(state.review!).get('RIPPLE-1')!;
-      return { unconfirmed, inPart };
-    };
-    for (const merged of ['fact', 'no-kind', 'unexamined'] as const) assert.deepEqual(facts(verdicts('confirmed', merged)), { unconfirmed: true, inPart: true }, merged);
-    for (const merged of ['choice', 'confirmed'] as const) assert.deepEqual(facts(verdicts('confirmed', merged)), { unconfirmed: false, inPart: false }, merged);
-    assert.deepEqual(facts(withAngle(verdicts('confirmed', 'no-kind'), 'SWEEP-2', 'ALTITUDE')), { unconfirmed: false, inPart: false }, 'no kind, from a design angle');
-    assert.deepEqual(facts(verdicts('fact', 'fact')), { unconfirmed: true, inPart: false }, 'each candidate is PLAUSIBLE');
+    const due = (state: RunState): DecisionFacts['unconfirmed'] => decisionFactsOf(state.review!).get('RIPPLE-1')!.unconfirmed;
+    for (const merged of ['fact', 'no-kind', 'unexamined'] as const) assert.equal(due(verdicts('confirmed', merged)), 'in-part', merged);
+    for (const merged of ['choice', 'confirmed'] as const) assert.equal(due(verdicts('confirmed', merged)), null, merged);
+    assert.equal(due(withAngle(verdicts('confirmed', 'no-kind'), 'SWEEP-2', 'ALTITUDE')), null, 'no kind, from a design angle');
+    assert.equal(due(verdicts('fact', 'fact')), 'plausible', 'each candidate is PLAUSIBLE');
   });
 
   it('keeps the task for a mixed finding with only a choice, for one verdict and for a finding that is not merged (R6, R11)', () => {

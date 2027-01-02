@@ -453,7 +453,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     dropped = answers.length === 0 ? [] : mergedForRun(review, version, answers).dropped;
     // The facts are built once: each build ranks every finding twice, and they do not depend on the finding asked about.
     const facts = decisionFactsOf(review);
-    unconfirmed = ids.filter((id) => facts.get(id)?.unconfirmed === true);
+    unconfirmed = ids.filter((id) => (facts.get(id)?.unconfirmed ?? null) !== null);
   } else {
     const answers = checkedAnswers(state, review, input, ids, null);
     dropped = answers.length === 0 ? [] : mergeAnswers(version, answers, ids).dropped;
