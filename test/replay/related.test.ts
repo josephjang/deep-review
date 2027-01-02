@@ -16,7 +16,7 @@ import { assessorPromptFileName, replayAssessor, type AssessorReplayOptions } fr
 import { promptFileName } from '../../src/replay/attempts.ts';
 import { replayDecider } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
-import { replayMergeRank } from '../../src/replay/merge-rank.ts';
+import { mergeRankFactsFileName, replayMergeRank, type MergeRankFacts } from '../../src/replay/merge-rank.ts';
 import { promptsDirectoryName, replayCheckpointDirectoryName, replayVerifier } from '../../src/replay/run.ts';
 import { replayValuer, valuerPromptFileName } from '../../src/replay/valuer.ts';
 import { replayWriter, writerPromptFileName } from '../../src/replay/writer.ts';
@@ -90,6 +90,7 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     const ranked = newOutput('merge-rank');
     await mergeRank(ranked);
     assertTree(readFileSync(join(ranked, promptFileName(1)), 'utf8'), ranked);
+    assert.deepEqual((JSON.parse(readFileSync(join(ranked, mergeRankFactsFileName), 'utf8')) as MergeRankFacts).sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true }, 'the directory of the related tree is a path, which does not count');
 
     const decider = newOutput('decider');
     await replayDecider({ ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output: decider, rolesRoot: box.rolesRoot, printTask: true, environment });
