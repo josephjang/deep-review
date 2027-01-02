@@ -61,12 +61,12 @@ import { briefMarkdown, briefOf, briefChatForm } from './review/brief.ts';
 import { findingBlockOf } from './review/report.ts';
 import { briefJson } from './review/brief-json.ts';
 import { rolesPlaceholder } from './review/continue-command.ts';
-import { refreshReportCopy, reportCopyPath, reportInputOf, stoppedContinueCommand, type CopyContext } from './review/report-copy.ts';
+import { existingReportCopy, refreshReportCopy, reportInputOf, stoppedContinueCommand, type CopyContext } from './review/report-copy.ts';
 import { roleSpendOf } from './review/spend.ts';
 import { renderStats } from './review/stats-report.ts';
 import { readableRuns, runIdOf } from './review/runs.ts';
 import { fixLines } from './review/fix-lines.ts';
-import { chooseReportRun, noReportWords, notShownLines, type ReportChoice } from './review/report-choice.ts';
+import { chooseReportRun, noReportWords, notShownLines, readableNow, readableNowWords, type ReportChoice } from './review/report-choice.ts';
 import { describeRun, listedRuns, runListLines, unreadableRunsLine, type StatusContinuation } from './review/status.ts';
 import { canonicalPath, isInside, sameDirectory } from './paths.ts';
 import { isWindowsSandbox, windowsSandboxes } from './runtime/codex.ts';
@@ -622,14 +622,22 @@ function copyContextOf(io: CommandIo, run: RunState): CopyContext & StatusContin
   };
 }
 
-/** Print how a run the command ran ended: the short form of the brief and the path of the report's copy last on stdout, exit 0, or the blocker and its action on stderr, exit 2. */
+/**
+ * Print how a run the command ran ended: the short form of the brief and
+ * the path of the report's copy last on stdout, exit 0, or the blocker and
+ * its action on stderr, exit 2. What can be read of the run now, its
+ * earlier report or the findings on its record, follows the action on its
+ * line (R1, R4, PD1 of the decisions of a stopped run), since each skill
+ * tells its host to show the blocker and the action, which end stderr, and
+ * nothing more.
+ */
 function reviewEnded(outcome: ReviewOutcome, io: CommandIo): number {
   if (outcome.kind === 'report') {
     // The short form of the brief, then the path of the copy, or of the record when no copy could be written, whose reason is on stderr (R13 of the brief of a run).
     io.stdout(`${[...outcome.shortForm, outcome.copyPath ?? outcome.reportPath].join('\n')}\n`);
     return 0;
   }
-  io.stderr(`blocked in ${outcome.blocker.phase} (${outcome.blocker.code}): ${outcome.blocker.detail}\naction: ${outcome.blocker.action}\n`);
+  io.stderr(`blocked in ${outcome.blocker.phase} (${outcome.blocker.code}): ${outcome.blocker.detail}\naction: ${outcome.blocker.action}${readableNowWords(outcome.readable)}\n`);
   return 2;
 }
 
@@ -1152,11 +1160,7 @@ function status(values: Values, io: CommandIo, root: string, worktree: string): 
         unreadable += 1;
         io.stderr(`${line}\n`);
       });
-      const copyOf = (state: RunState): string | null => {
-        const copy = reportCopyPath(checkpoint.root, state);
-        return existsSync(copy) ? copy : null;
-      };
-      const lines = [...runListLines(runs, worktree, copyOf, values.every === true), ...(unreadable === 0 ? [] : [unreadableRunsLine(unreadable)])];
+      const lines = [...runListLines(runs, worktree, (state) => existingReportCopy(checkpoint.root, state), values.every === true), ...(unreadable === 0 ? [] : [unreadableRunsLine(unreadable)])];
       io.stdout(lines.length === 0 ? 'No active run.\n' : `${lines.join('\n')}\n`);
       return 0;
     }
@@ -1167,10 +1171,9 @@ function status(values: Values, io: CommandIo, root: string, worktree: string): 
     }
     // A fix pass the run budget stopped is continued with this engine, which the line names (R15 of resumable runs).
     const context = copyContextOf(io, state);
-    const copy = reportCopyPath(checkpoint.root, state);
     // The commits of the run's change as git counts them now, in this worktree, which shares the run's objects, less those that change only paths scope.exclude left out (R12 of the questions in the chat).
     const commits = state.scope === null ? null : commitCount(worktree, state.scope.base, state.scope.head, state.scope.request.paths, state.scope.request.exclude);
-    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync(copy) ? copy : null, commits });
+    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existingReportCopy(checkpoint.root, state), commits });
     io.stdout(values.json === true ? `${JSON.stringify(described.json, null, 2)}\n` : `${described.lines.join('\n')}\n`);
     return 0;
   } finally {
@@ -1221,7 +1224,9 @@ function reportFormOf(values: Values): ReportForm {
  * worktree with no run is refused with exit 2, naming `status`; one whose
  * runs have no report with the state of the newest, naming `status --all`;
  * and a run `--run` names with no current report with its state (R9),
- * naming `status --run`.
+ * naming `status --run`. Both refusals also name what can be read of the
+ * run now: its earlier report, or the findings on its record with the
+ * command that gives them (R2, R4 of the decisions of a stopped run).
  */
 function report(values: Values, io: CommandIo, root: string, worktree: string): number {
   const form = reportFormOf(values);
@@ -1233,7 +1238,7 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
     const found = choice.run;
     if (found === null) {
       if (choice.newest === null) throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; deep-review status shows the run that is active`);
-      throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; the newest, run ${choice.newest.run}, ${choice.newest.state}; deep-review status --all lists the runs`);
+      throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; the newest, run ${choice.newest.run}, ${choice.newest.state}; deep-review status --all lists the runs${readableNowWords(choice.newest.readable)}`);
     }
     // Under the run's lock, as every other writer of the copy, so this fold cannot write over the copy of a command that appended since (R14 of the brief of a run).
     // An engine that holds it writes the copy itself; this command then writes none and names the record, since a copy never fails a command (TD6).
@@ -1242,7 +1247,7 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
       const state = checkpoint.fold(found.id);
       const review = state.review;
       if (review === null || review.report === null) {
-        throw new ReviewRefusedError(`run ${state.id} has no current report, since it ${noReportWords(state)}; deep-review status --run ${state.id} shows where it is`);
+        throw new ReviewRefusedError(`run ${state.id} has no current report, since it ${noReportWords(state)}; deep-review status --run ${state.id} shows where it is${readableNowWords(readableNow(checkpoint, state))}`);
       }
       // One context for the copy and the JSON form, so the engine's own roles are read at most once.
       const context = copyContextOf(io, state);

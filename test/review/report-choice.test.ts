@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { describe, it } from 'node:test';
+import { dirname, join, resolve } from 'node:path';
+import { describe, it, type TestContext } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
+import { EvidenceError } from '../../src/checkpoint/errors.ts';
 import { runModel, type RunState } from '../../src/checkpoint/fold.ts';
-import { chooseReportRun, noReportWords, notShownLines, shownPassedOver } from '../../src/review/report-choice.ts';
+import { chooseReportRun, noReportWords, notShownLines, readableNow, readableNowWords, type ReadableNow, shownPassedOver } from '../../src/review/report-choice.ts';
+import { reportCopyPath } from '../../src/review/report-copy.ts';
 import { shortRunId } from '../../src/review/runs.ts';
+import { reportSetAside } from '../../src/review/state.ts';
 import { blockerActions } from '../../src/review/vocabulary.ts';
 import { fixerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { baseEnvironment, node } from '../helpers/launcher.ts';
 import { testModel } from '../helpers/model.ts';
 import { git } from '../helpers/repository.ts';
-import { answer, configured, continuedRun, continuedToReport, decidedFixRun, History, triaged } from '../helpers/review-history.ts';
+import { answer, baselined, configured, continuedRun, continuedToReport, decidedFixRun, decidedOf, found as findersDone, History, mergeRanked, pullRequestDecided, readOnlyReported, triaged } from '../helpers/review-history.ts';
 import { ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
 const cli = resolve(import.meta.dirname, '../../src/cli.ts');
@@ -101,6 +104,123 @@ describe('noReportWords (R9 of the questions in the chat)', () => {
   });
 });
 
+/** The three ways a run sets its report aside and works again. */
+const passing = (): History => decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] });
+/** A reopening as the fold holds it, on a run whose report it set aside. */
+function reopened(): RunState {
+  const run = decidedFixRun().fold();
+  const review = run.review!;
+  const reopening = { at: '2026-09-27T01:00:00.000Z', units: [], reportBefore: review.report!, answerPassesBefore: 0, repairAnswered: false };
+  return { ...run, review: { ...review, report: null, reportSetAsideBy: 'reopened-fix-pass', fix: { ...review.fix!, reopenings: [reopening] } } };
+}
+
+describe('reportSetAside (R4 of the decisions of a stopped run)', () => {
+  it('gives the report that the answer pass, the continuation or the reopened fix pass set aside', () => {
+    assert.deepEqual(reportSetAside(passing().review()), decidedFixRun().review().report);
+    assert.deepEqual(reportSetAside(continuedRun().review()), readOnlyReported().review().report);
+    assert.deepEqual(reportSetAside(reopened().review!), decidedFixRun().review().report);
+  });
+
+  it('gives the last one for a continued run that then opened an answer pass, and none while a report is current or before the first', () => {
+    const continuedFrom = { ...continuedRun().review().continuedFrom!, report: { ...readOnlyReported().review().report!, report: { sha256: '9'.repeat(64), bytes: 9 } } };
+    assert.deepEqual(reportSetAside({ ...passing().review(), continuedFrom }), decidedFixRun().review().report);
+    assert.equal(reportSetAside(continuedToReport().review()), null);
+    assert.equal(reportSetAside(pullRequestDecided().review()), null);
+  });
+});
+
+describe('readableNow (R1 to R5 of the decisions of a stopped run)', () => {
+  const blocker = { code: 'worker-failed', detail: 'd', action: blockerActions['worker-failed'] };
+  /** What can be read of `run` under a checkpoint root of its own, with the copy of its report and the record of `recorded` there or not. */
+  const of = (t: TestContext, run: History | RunState, files: { copy?: boolean; record?: boolean } = {}): { readable: ReadableNow | null; copy: string; record: (sha256: string) => string } => {
+    const state = run instanceof History ? run.fold() : run;
+    const root = mkdtempSync(join(tmpdir(), 'deep-review-readable-'));
+    t.after(() => { rmSync(root, { recursive: true, force: true }); });
+    const recordOf = (sha256: string): string => join(root, 'artifacts', sha256);
+    const pathOf = ({ sha256 }: { sha256: string }): string => {
+      if (!existsSync(recordOf(sha256))) throw new EvidenceError(`Evidence is missing: ${sha256}`);
+      return recordOf(sha256);
+    };
+    const copy = reportCopyPath(root, state);
+    const earlier = state.review === null ? null : reportSetAside(state.review);
+    for (const path of [...(files.copy === true ? [copy] : []), ...(files.record === true ? [recordOf(earlier!.report.sha256)] : [])]) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, 'a report\n');
+    }
+    return { readable: readableNow({ root, evidence: { pathOf } } as unknown as Parameters<typeof readableNow>[0], state), copy, record: recordOf };
+  };
+  const findings = (t: TestContext, run: History | RunState): { count: number; decided: boolean } | null => {
+    const { readable } = of(t, run);
+    if (readable === null) return null;
+    assert.ok(readable.kind === 'findings');
+    return { count: readable.count, decided: readable.decided };
+  };
+
+  it('counts the findings of a run blocked in the explanation, and says that each has its decision', (t) => {
+    const run = pullRequestDecided().start('explanation').finish('explanation', 'blocked', 1, blocker);
+    assert.deepEqual(of(t, run).readable, { kind: 'findings', run: run.fold().id, count: 2, decided: true });
+  });
+
+  it('counts the findings of a run blocked in the decision, with no decision', (t) => {
+    assert.deepEqual(findings(t, decidedOf(mergeRanked(), null).start('decision').finish('decision', 'blocked', 1, blocker)), { count: 2, decided: false });
+  });
+
+  it('counts the findings of a fix run that blocks before it ever wrote a report', (t) => {
+    assert.deepEqual(findings(t, decidedOf(baselined().start('fixes').finish('fixes', 'blocked', 1, blocker))), { count: 2, decided: true });
+  });
+
+  it('gives the findings of a run that is abandoned or has no blocker too, since an engine that was killed leaves none', (t) => {
+    assert.deepEqual(findings(t, decidedOf(mergeRanked())), { count: 2, decided: true });
+    assert.deepEqual(findings(t, decidedOf(mergeRanked()).add('run.abandoned', { reason: 'r' })), { count: 2, decided: true });
+  });
+
+  it('gives nothing before the ranking, and for a run that found nothing, which records no ranking', (t) => {
+    assert.equal(of(t, new History().add('run.created', { worktree: '/w' })).readable, null);
+    assert.equal(of(t, triaged()).readable, null);
+    assert.equal(of(t, findersDone().start('deduplication').finish('deduplication', 'blocked', 1, blocker)).readable, null);
+  });
+
+  it('gives nothing for a run with a current report, its first or a later one', (t) => {
+    assert.equal(of(t, readOnlyReported(), { copy: true }).readable, null);
+    assert.equal(of(t, continuedToReport(), { copy: true }).readable, null);
+  });
+
+  it('gives the earlier report alone for a run that works again: its copy, else its record, and nothing when neither file exists, where status --json fails too', (t) => {
+    for (const [step, run] of [['answer pass', passing()], ['continuation', continuedRun()], ['reopened fix pass', reopened()]] as const) {
+      const state = run instanceof History ? run.fold() : run;
+      const both = of(t, state, { copy: true, record: true });
+      assert.deepEqual(both.readable, { kind: 'earlier-report', run: state.id, path: both.copy }, step);
+      const record = of(t, state, { record: true });
+      assert.deepEqual(record.readable, { kind: 'earlier-report', run: state.id, path: record.record(reportSetAside(state.review!)!.report.sha256) }, step);
+      assert.equal(of(t, state).readable, null, step);
+    }
+  });
+});
+
+describe('readableNowWords (R1 to R4 of the decisions of a stopped run)', () => {
+  const run = '00000001-0000-4000-8000-000000000000';
+  const findings = (count: number, decided: boolean): ReadableNow => ({ kind: 'findings', run, count, decided });
+  const after = 'The status command changes nothing, and its output is not the report.';
+
+  it('says nothing when there is nothing to read', () => {
+    assert.equal(readableNowWords(null), '');
+  });
+
+  it('gives the number of the findings, whether each has its decision, and the fields that hold them', () => {
+    assert.equal(readableNowWords(findings(57, true)), `. Run 00000001 has 57 findings, each with its decision, and they can be read now: deep-review status --run 00000001 --json gives them in review.ranking and review.decisions. ${after}`);
+    assert.equal(readableNowWords(findings(57, false)), `. Run 00000001 has 57 findings, with no decision recorded, and they can be read now: deep-review status --run 00000001 --json gives them in review.ranking. ${after}`);
+  });
+
+  it('speaks of one finding in the singular', () => {
+    assert.equal(readableNowWords(findings(1, true)), `. Run 00000001 has 1 finding, with its decision, and it can be read now: deep-review status --run 00000001 --json gives it in review.ranking and review.decisions. ${after}`);
+    assert.equal(readableNowWords(findings(1, false)), `. Run 00000001 has 1 finding, with no decision recorded, and it can be read now: deep-review status --run 00000001 --json gives it in review.ranking. ${after}`);
+  });
+
+  it('names the earlier report by its path alone, with no command', () => {
+    assert.equal(readableNowWords({ kind: 'earlier-report', run, path: '/c/reports/2027-01-02-00000001.md' }), '. Run 00000001 wrote a report before this step, and that report can be read now: /c/reports/2027-01-02-00000001.md');
+  });
+});
+
 describe('chooseReportRun over runs this engine cannot read (R8 of the questions in the chat)', () => {
   it('names an unreadable run of this worktree and one whose worktree it cannot read, never one of another worktree', () => {
     const root = join(mkdtempSync(join(tmpdir(), 'deep-review-report-choice-')), 'checkpoint');
@@ -118,13 +238,13 @@ describe('chooseReportRun over runs this engine cannot read (R8 of the questions
       const reader = Checkpoint.open(root, { engine: '1.0.0-reader', model: runModel });
       try {
         const words = 'cannot be read by this engine (1.0.0-reader); an engine that declares its events can show it';
-        assert.deepEqual(chooseReportRun(reader, '/here', () => {}), { run: null, passedOver: [], newest: { run: here, state: words } }, 'the later run of another worktree is not this worktree\'s newest');
+        assert.deepEqual(chooseReportRun(reader, '/here', () => {}), { run: null, passedOver: [], newest: { run: here, state: words, readable: null } }, 'the later run of another worktree is not this worktree\'s newest');
         // A creation event at a version a later build might write, so the reader cannot tell the run's worktree.
         reader.ledger.write((tx) => {
           tx.createRun({ id: 'later', createdAt: '2026-10-25T00:00:00.000Z' });
           tx.insertEvent({ runId: 'later', kind: 'run.created', version: 2, payload: '{"worktree":"/elsewhere"}', recordedAt: '2026-10-25T00:00:00.000Z', engine: '9.9.9-writer' });
         });
-        assert.deepEqual(chooseReportRun(reader, '/here', () => {}).newest, { run: 'later', state: words }, 'a run whose worktree cannot be read may be this worktree\'s, so it is named');
+        assert.deepEqual(chooseReportRun(reader, '/here', () => {}).newest, { run: 'later', state: words, readable: null }, 'a run whose worktree cannot be read may be this worktree\'s, so it is named');
       } finally {
         reader.close();
       }
