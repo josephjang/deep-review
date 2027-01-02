@@ -91,6 +91,23 @@ export type NamedSetting = (typeof namedSettings)[number];
 /** The settings that the flags of a replay named. */
 export const settingsNamed = (options: Pick<ReplayedWorker, NamedSetting>): NamedSetting[] => namedSettings.filter((name) => options[name] !== undefined);
 
+/** The head of the facts that a replay of one worker compares with the recorded one: the run, and what the worker ran with. */
+export interface ReplayedSettingsFacts {
+  readonly run: string;
+  readonly runtime: string;
+  readonly model: string;
+  readonly effort: Effort;
+  /** Where the settings that no flag named come from: the recorded launch, or the policy of the roles. */
+  readonly settingsFrom: ReplaySettings['from'];
+  /** The settings that a flag named. */
+  readonly named: readonly NamedSetting[];
+  readonly roles: string;
+}
+
+/** The head of the facts of a replay of `run`, in the order that `facts.json` has it. */
+export const settingsFacts = (run: string, runtime: string, settings: ReplaySettings, named: readonly NamedSetting[], roles: string): ReplayedSettingsFacts =>
+  ({ run, runtime, model: settings.model, effort: settings.effort, settingsFrom: settings.from, named, roles });
+
 /** What a replayed worker runs on, as the log says it, with the settings that the flags named. */
 export const runsOnWords = (runtime: string, { model, effort }: ReplaySettings, named: readonly NamedSetting[]): string =>
   `${runtime} ${model} at effort ${effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}`;
