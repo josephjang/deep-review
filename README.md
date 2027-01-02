@@ -886,7 +886,7 @@ The form `requests` does not show the record of the run. It gives no status tabl
 
 A line comment gives the number and the short title of the finding, its severity, and how deep-review checked it: "reproduced", "confirmed in the code", "confirmed", "not confirmed" or "not examined". The problem follows, then the request, or the question with its options and the recommendation. A paragraph gives the fact that deep-review did not confirm, when the record has one. The last text is the condition that closes the thread, such as "**Close this thread when** the 2 tests are on the branch and pass." For an open question, the condition is that the answer is in the thread.
 
-For a finding that is confirmed in part, the first line of its comment also says `one part not confirmed`, and the paragraph `Not confirmed.` gives that part. When more than one part is not confirmed, the line says `some parts not confirmed`, and the paragraph gives those parts.
+For a finding that is confirmed in part, the first line of its comment also says `one part not confirmed`, and the paragraph `Not confirmed.` gives that part. When more than one part is not confirmed, the line says `some parts not confirmed`, and the paragraph gives those parts. The line of a critical or major finding whose result the change accepts, in "Where an engineer must look", says the same words beside the severity, with no reason.
 
 The form tells its reader to run no command, because only the person who ran the review has the run. deep-review does not read the answers on the pull request. The person who ran the review records each one with `deep-review answer`. The severity and the grade of the risk are in English in each language.
 
