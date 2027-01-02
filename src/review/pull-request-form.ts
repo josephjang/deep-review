@@ -1571,10 +1571,11 @@ function commentCounts(view: Page): (readonly [string, string])[] {
  * person; the heading of where a person should look with its fixed
  * notice that nothing waits on its items, then each condition that
  * holds, as its label, or the fixed value that none holds or that none
- * was judged, and the number of fixes on a PLAUSIBLE verdict, as the
- * full body gives them (R16 of the status first); the fixed line that
- * no check ran in the review, or that the fix pass runs the checks,
- * then each kind of gap the run has, as its label, or that it has none;
+ * was judged, the number of fixes on a PLAUSIBLE verdict and the number
+ * of those on a verdict CONFIRMED in part, as the full body gives them
+ * (R16 of the status first); the fixed line that no check ran in the
+ * review, or that the fix pass runs the checks, then each kind of gap
+ * the run has, as its label, or that it has none;
  * the heading of the other parts and the fold about the review, with
  * the findings by severity, the meanings that the first step of the
  * order takes from the full body, the tables of the verdicts and of how
