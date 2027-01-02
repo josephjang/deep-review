@@ -16,11 +16,12 @@
 // its ledger is read, and its frozen blobs, and nothing is written there.
 // --run takes a run id or a prefix of one. --tree is a checkout of the
 // repository at the reviewed head with no change; a tree that differs is
-// refused. --output must be absent or empty. --model and --effort are the
-// recorded decider's by default on its own runtime, and the role policy's
-// on another. --roles is this checkout's roles/ by default. --print-task
-// writes the first attempt's prompt and the facts of the recorded
-// decisions, and launches nothing.
+// refused. --output must be absent or empty, and outside the tree and the
+// recorded checkpoint. --model and --effort are the recorded decider's by
+// default on its own runtime, and the role policy's on another. --roles is
+// this checkout's roles/ by default. --print-task writes the first
+// attempt's prompt and the facts of the recorded decisions, and launches
+// nothing.
 // A run that read related repositories gets its related trees made again
 // under <output>/related, from the run's store, which is only read, from a
 // clone that related.clones of this machine names, or else from the
