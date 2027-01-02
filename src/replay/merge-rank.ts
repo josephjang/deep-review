@@ -98,9 +98,6 @@ export function foldBeforeRanking(run: RecordedRun): RankedRun {
   return { state, review, scope, ranking, launch };
 }
 
-/** One launch of the replay with its tokens, each number null when the runtime reported none. */
-export interface MergeRankAttempt extends AttemptRecord, Pick<Spend, 'inputTokens' | 'cachedInputTokens' | 'outputTokens'> {}
-
 /** What the replay of a run measured. */
 export interface MergeRankFacts {
   readonly run: string;
@@ -119,7 +116,7 @@ export interface MergeRankFacts {
   /** The recorded ranking: the worker that gave it, what the phase's workers spent, and its facts. */
   readonly recorded: Pick<WorkerLaunch, 'workerId' | 'runtime' | 'model' | 'effort'> & { readonly spend: Spend; readonly ranking: RankingFacts };
   /** The launches in order; none when the task was only printed. */
-  readonly attempts: readonly MergeRankAttempt[];
+  readonly attempts: readonly AttemptRecord[];
   /** What the launches spent together, and the facts of the accepted ranking and its comparison with the recorded one; each null when nothing gives it. */
   readonly spend: Spend | null;
   readonly replayed: RankingFacts | null;
@@ -254,10 +251,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
     },
     write,
   });
-  const attempts = launched.map((attempt): MergeRankAttempt => {
-    const { inputTokens, cachedInputTokens, outputTokens } = attempt.spend;
-    return { ...attemptRecord(attempt), inputTokens, cachedInputTokens, outputTokens };
-  });
+  const attempts = launched.map(attemptRecord);
   if (accepted === null) {
     const failed: MergeRankFacts = { ...facts, attempts, spend };
     writeJson(mergeRankFactsFileName, failed);
