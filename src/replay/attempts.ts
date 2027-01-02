@@ -2,7 +2,8 @@
  * The attempts of a replay that runs one worker as a phase of a review runs
  * it: one worker, and one more when the first gave no answer that the
  * phase's check accepts. The workers are recorded in a checkpoint of the
- * replay's own under its output directory, never in the recorded one.
+ * replay's own under its output directory, never in the recorded one. The
+ * launch of one such worker is here too, for a replay without the loop.
  */
 import { join } from 'node:path';
 import { Checkpoint } from '../checkpoint/checkpoint.ts';
@@ -59,13 +60,54 @@ export interface LaunchOptions {
   readonly scratchRoot?: string;
 }
 
-/** What the attempts of a replay run with. */
-export interface AttemptsInput<T> {
+/** What every worker of a replay is launched with. */
+interface LaunchInput {
   readonly options: LaunchOptions;
   readonly runtimes: RuntimeRegistry;
   readonly adapter: RuntimeAdapter;
   readonly platform: NodeJS.Platform;
   readonly settings: ReplaySettings;
+}
+
+/** One worker of a replay: what it is launched with, and what it is asked. */
+export interface ReplayWorkerInput extends LaunchInput {
+  /** The environment the worker starts from, or undefined for this process's own. */
+  readonly environment: NodeJS.ProcessEnv | undefined;
+  readonly label: string;
+  readonly prompt: string;
+  readonly outputSchema: InvocationInput['outputSchema'];
+  /** Whether the worker gets a shell, as the phase it replays gives its role one. */
+  readonly shell: boolean;
+}
+
+/** Launch one read-only worker in the run `runId` of the replay's own checkpoint, and give its receipt and what that worker alone spent. */
+export async function launchReplayWorker(replay: Checkpoint, runId: string, input: ReplayWorkerInput): Promise<{ readonly receipt: WorkerReceipt; readonly spend: Spend }> {
+  const { options, adapter, settings, environment } = input;
+  const receipt = await runWorker(replay, runId, {
+    runtime: adapter.name,
+    executable: options.executable,
+    executableArgs: [...(options.executableArgs ?? [])],
+    model: settings.model,
+    effort: settings.effort,
+    access: 'read-only',
+    shell: input.shell,
+    prompt: input.prompt,
+    outputSchema: input.outputSchema,
+    timeoutMs: settings.timeoutMs,
+    ...(settings.budgetUsd === null ? {} : { budgetUsd: settings.budgetUsd }),
+    label: input.label,
+  }, {
+    runtimes: input.runtimes,
+    pinned: settings.pinned,
+    platform: input.platform,
+    ...(environment === undefined ? {} : { environment }),
+    ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
+  });
+  return { receipt, spend: spendOf(settledWorkers(replay.fold(runId)).filter((worker) => worker.launch.workerId === receipt.workerId), adapter) };
+}
+
+/** What the attempts of a replay run with. */
+export interface AttemptsInput<T> extends LaunchInput {
   readonly tree: string;
   readonly output: string;
   /** Whether the recorded run reviewed a pull request, whose workers are launched without the variables that hold a token for gh. */
@@ -102,7 +144,7 @@ function checkedAnswer<T>(receipt: WorkerReceipt, check: (answer: unknown) => T)
  * so nothing a worker was paid for is lost to a later failure.
  */
 export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<T>> {
-  const { options, adapter, settings, platform } = input;
+  const { options, runtimes, adapter, platform, settings, label, outputSchema } = input;
   const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: input.tree });
@@ -114,29 +156,9 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
       const attempt = attempts.length + 1;
       const prompt = input.promptOf(refused);
       input.write(promptFileName(attempt), prompt);
-      const receipt = await runWorker(replay, run.id, {
-        runtime: adapter.name,
-        executable: options.executable,
-        executableArgs: [...(options.executableArgs ?? [])],
-        model: settings.model,
-        effort: settings.effort,
-        access: 'read-only',
-        shell: true,
-        prompt,
-        outputSchema: input.outputSchema,
-        timeoutMs: settings.timeoutMs,
-        ...(settings.budgetUsd === null ? {} : { budgetUsd: settings.budgetUsd }),
-        label: input.label,
-      }, {
-        runtimes: input.runtimes,
-        pinned: settings.pinned,
-        platform,
-        ...(environment === undefined ? {} : { environment }),
-        ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
-      });
+      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes, adapter, platform, settings, environment, label, prompt, outputSchema, shell: true });
       if (receipt.output !== null) input.write(answerFileName(attempt), `${JSON.stringify(receipt.output, null, 2)}\n`);
       const checked = checkedAnswer(receipt, input.check);
-      const spend = spendOf(settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId), adapter);
       attempts.push({ attempt, workerId: receipt.workerId, checked, spend });
       options.log(`attempt ${String(attempt)} of ${String(maxReplayAttempts)}: ${checked.kind}${checked.kind === 'accepted' ? '' : `: ${checked.reason}`} (${String(spend.seconds)} s, ${spend.costUsd === null ? 'no cost reported' : `${spend.costUsd.toFixed(2)} USD`})`);
       // Only a refusal of the check is named to the next attempt, as the decision phase names only those (R9 of the settled choice).

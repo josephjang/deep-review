@@ -36,16 +36,15 @@ import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { writerOutputSchemaOf } from '../review/schemas.ts';
-import { settledWorkers, spendOf } from '../review/spend.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import { hasCore, writerTask } from '../review/writer-task.ts';
 import { assembleRoles } from '../roles/assemble.ts';
 import { withoutVariables } from '../runtime/environment.ts';
-import { runWorker } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
+import { launchReplayWorker } from './attempts.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
@@ -284,25 +283,17 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
     const run = replay.createRun({ worktree: tree });
     // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
     const environment = withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
-    const receipt = await runWorker(replay, run.id, {
-      runtime: adapter.name,
-      executable: options.executable,
-      executableArgs: [...(options.executableArgs ?? [])],
-      model: settings.model,
-      effort: settings.effort,
-      access: 'read-only',
-      shell: !adapter.capabilities.withholdShell,
+    const { receipt, spend } = await launchReplayWorker(replay, run.id, {
+      options,
+      runtimes,
+      adapter,
+      platform,
+      settings,
+      environment,
+      label: unitLabel(role, 'explanation', unitKey),
       prompt,
       outputSchema: writerOutputSchemaOf(version),
-      timeoutMs: settings.timeoutMs,
-      ...(settings.budgetUsd === null ? {} : { budgetUsd: settings.budgetUsd }),
-      label: unitLabel(role, 'explanation', unitKey),
-    }, {
-      runtimes,
-      pinned: settings.pinned,
-      platform,
-      environment,
-      ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
+      shell: !adapter.capabilities.withholdShell,
     });
     const answered = receipt.outcome === 'completed' && receipt.output !== null;
     const answerText = answered ? `${JSON.stringify(receipt.output, null, 2)}\n` : null;
@@ -322,8 +313,6 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
         }
       } else dropped = mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
     }
-    const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);
-    const spend = spendOf(settled, adapter);
     const facts: WriterFacts = {
       run: state.id,
       version,
