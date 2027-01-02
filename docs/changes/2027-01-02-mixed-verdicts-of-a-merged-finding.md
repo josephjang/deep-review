@@ -44,7 +44,7 @@ The role prompts under `roles/` keep their bytes. The task of the writer, which 
 
 ### NG4: The JSON form of the brief stays at version 12
 
-The field `verdict` of a finding in `report --json` stays the merged verdict. PD8 gives the reason.
+The JSON gets no field and no new kind of value, and the field `verdict` of a finding stays the merged verdict. PD8 gives the reason, and it names the one sentence that changes.
 
 ### NG5: The reason of a PLAUSIBLE finding that is not mixed
 
@@ -100,7 +100,7 @@ The fixed words of R3, R4, R5, R6 and R8 in the posted review are in English and
 
 ### R11: The other findings keep their bytes
 
-In the report, each finding that is not mixed gives the same bytes as before this change. The brief, the posted review and the task of the writer give the same bytes for each finding that is not confirmed in part. The JSON gives the same bytes for each finding.
+In the report, each finding that is not mixed gives the same bytes as before this change. The brief, the posted review and the task of the writer give the same bytes for each finding that is not confirmed in part. The JSON keeps its version, its fields and the kinds of its values. One sentence in it changes (PD8).
 
 ## Product and technical decisions
 
@@ -136,7 +136,9 @@ An answer that an older engine recorded has no `unconfirmed` for a finding that 
 
 ### PD8: No version 13 of the JSON
 
-A new field in the JSON needs a new version, and each reader of the JSON must then accept that version. No program in this repository reads the verdict from the JSON. The JSON names the merged candidates, and `report --finding` gives the verdict of each to a person. The field `plausible` of a fix in the JSON keeps its meaning too. A later change that needs the field can add it.
+A new field in the JSON needs a new version, and each reader of the JSON must then accept that version. No program in this repository reads the verdict from the JSON. The JSON names the merged candidates, and `report --finding` gives the verdict of each to a person. The field `plausible` of a fix in the JSON keeps its meaning too.
+
+One sentence in the JSON changes. The list `needs` holds the sentences of the brief. In a run with fixes that nobody committed, the sentence on the patches to read first also names the patches of R8. A JSON with the sentence of today says less than the brief of the same run. A later change that needs the field can add it.
 
 ### PD9: The workers that decide and fix do not change
 
