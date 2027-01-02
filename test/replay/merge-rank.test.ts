@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after, before, describe, it } from 'node:test';
-import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
+import { Checkpoint, evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
 import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
 import { ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
 import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
@@ -253,6 +253,10 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     const at = rows.findIndex((row) => row.kind === 'ranking.recorded');
     await refuses({ checkpoint: checkpointOf(rows.slice(0, at)) }, /^Run .* recorded no ranking, so it has no merge-rank to replay$/);
     await refuses({ checkpoint: checkpointOf(changed((row, payload) => (row.kind === 'ranking.recorded' ? { ...payload, findings: (payload.findings as unknown[]).slice(0, 1) } : payload))) }, /^Run .* ranked other candidates than the ones this engine reads from it, so the two rankings cannot be compared: SWEEP-1$/);
+    const ledgerAlone = checkpointOf(rows);
+    rmSync(join(ledgerAlone, evidenceDirectoryName), { recursive: true });
+    await refuses({ checkpoint: ledgerAlone }, /^.* holds no directory artifacts, so the files that run .* froze cannot be read; /);
+    assert.deepEqual(readdirSync(ledgerAlone), [ledgerFileName], 'no directory is made in the recorded checkpoint');
     await refuses({ runtime: 'codex', effort: 'max', executableArgs: [fakeCodex] }, /^Runtime codex has no effort max; it has /);
     await refuses({ tree: resolve(import.meta.dirname) }, /is not the tree run/);
     await assert.rejects(replay({}, { output: join(box.repo, 'out') }), (error: unknown) => error instanceof ReplayRefusedError && /^The output directory .* is inside the tree /.test(error.message));
