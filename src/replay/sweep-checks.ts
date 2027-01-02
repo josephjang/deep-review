@@ -124,7 +124,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
   try {
     const run = replay.createRun({ worktree: tree });
     const environment = workerEnvironment(input.state, options, platform);
-    let state: RunState = { ...input.state, review: { ...input.state.review!, limits: { ...input.state.review!.limits, runBudgetUsd: null } } };
+    let state: RunState = input.state;
     const record = (...events: NewEvent[]): void => {
       state = withEvents(state, events, options.engine);
     };
@@ -174,6 +174,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       options.log(`${unitName(unit.phase, unit.key)}, ${attemptLine(attempt, checked, spend)}`);
     };
 
+    // The spend of `usd: null` is what keeps the run budget of the recorded run out of the replay: the planner compares only a spend that it is given.
     const live = (): Live => ({ running: new Set(inFlight.keys()), spend: { usd: null, charged: 0, lost: 0 }, evidencePath: (reference) => recorded.pathOf(reference), checkSettings: noCheckSettings, claimsLost: null });
     let stopped: string | null = null;
     for (let done = false; !done;) {

@@ -48,14 +48,14 @@ describe('checkSweep', { timeout: 600_000 }, () => {
   });
 
   /** Replay the sweep with its checks in a copy of the reviewed tree, which the workers may change. */
-  const verify = async (scriptOf: (tree: string) => Script) => {
+  const verify = async (scriptOf: (tree: string) => Script, checkpoint = recordedRoot) => {
     const directory = join(box.directory, `replay-${String((directories += 1))}`);
     const [tree, output] = [join(directory, 'tree'), join(directory, 'out')];
     cpSync(box.repo, tree, { recursive: true });
     box.script(scriptOf(tree));
     const lines: string[] = [];
     const { facts, complete } = await replaySweep({
-      checkpoint: recordedRoot,
+      checkpoint,
       run: runId,
       tree,
       output,
@@ -129,5 +129,15 @@ describe('checkSweep', { timeout: 600_000 }, () => {
     assert.deepEqual(attempts.filter(({ unit }) => unit === 'sweep-verification:g1').map(({ outcome, reason }) => [outcome, reason]), [['refused', fault], ['accepted', null]]);
     assert.ok(lines.some((line) => line.startsWith(`sweep-verification:g1, attempt 1 of 2: refused: ${fault} (`)), lines.join('\n'));
     assert.ok(readFileSync(join(output, checkFileNames({ phase: 'sweep-verification', key: 'g1' }, 2).prompt), 'utf8').includes(fault));
+  });
+
+  it('runs every checker for a run whose own budget is smaller than what the replay spends', async () => {
+    const checkpoint = join(box.directory, 'small-budget');
+    const rows = box.checkpoint.ledger.events(runId).map((row) => (row.kind === 'review.configured' ? { ...row, payload: JSON.stringify({ ...JSON.parse(row.payload) as object, runBudgetUsd: 0.01 }) } : row));
+    writeRecordedCheckpoint(checkpoint, rows, box.checkpoint.root);
+    const { facts, complete, attempts } = await verify(() => ({ ...checkedScript, sweep: { output: candidates, costUsd: 0.5 }, 'deduplication:sweep-deduplication': { output: folded, costUsd: 0.5 } }), checkpoint);
+
+    assert.ok(complete);
+    assert.deepEqual([facts.checks!.stopped, attempts.map(({ unit, outcome }) => [unit, outcome])], [null, [['sweep-deduplication:sweep-deduplication', 'accepted'], ['sweep-verification:g1', 'accepted'], ['sweep-verification:g2', 'accepted']]]);
   });
 });
