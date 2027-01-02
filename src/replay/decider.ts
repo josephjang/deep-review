@@ -17,7 +17,8 @@
  * decisions also gives the settings of the replay, and what the new decider
  * is asked comes only from the run before its decisions. A run that
  * recorded none, or some that this engine cannot read, still replays, and
- * its facts say why nothing is compared.
+ * its facts say why nothing is compared. So does a run whose recorded
+ * prompt cannot be read, since only the comparison needs it.
  *
  * A measurement tool, not part of a review: it reads a copy of the
  * recorded ledger and never writes to the recorded checkpoint, records its
@@ -28,7 +29,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
-import { InvalidHistoryError } from '../checkpoint/errors.ts';
+import { EvidenceError, InvalidHistoryError } from '../checkpoint/errors.ts';
 import type { CarriedEntry, Effort, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
@@ -341,16 +342,45 @@ function foldOrReason<State extends RunState | null>(fold: () => State): { reado
   }
 }
 
+/** What the prompts that the recorded deciders were sent say of the replay. */
+interface RecordedPrompts {
+  /** Null when `notCompared` says why, and for a run that launched no decider. */
+  readonly same: SameAsRecorded | null;
+  /** Whether the decider whose launch the replay takes was told of a refusal; null when `notCompared` says why. */
+  readonly toldOfRefusal: boolean | null;
+  readonly notCompared: string | null;
+}
+
+/**
+ * The prompt of the replay compared, by `compare`, with that of the decider
+ * of `own`, or of an earlier one when that prompt tells of a refusal. Only
+ * the comparison needs these prompts and the frozen files read for it, so
+ * one that is missing or damaged is a reason in the facts and not a
+ * refusal. What the prompt of the replay itself needs is read before.
+ */
+function readRecordedPrompts(own: RecordedDecider, evidence: EvidenceStore, compare: (recorded: WorkerLaunch) => SameAsRecorded): RecordedPrompts {
+  if (own.launch === null) return { same: null, toldOfRefusal: false, notCompared: null };
+  try {
+    const compared = replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'))!;
+    return { same: compare(compared), toldOfRefusal: compared.workerId !== own.launch.workerId, notCompared: null };
+  } catch (error) {
+    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { same: null, toldOfRefusal: null, notCompared: error.message };
+    throw error;
+  }
+}
+
 /** What `facts.json` holds with and without an accepted answer: what the replay ran with, the recorded decisions counted, and the launches. */
 interface DeciderReplayCommonFacts extends ReplayedSettingsFacts {
-  /** Null for a run that launched no decider, which has no prompt to compare. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
+  /** Null for a run that launched no decider, which has no prompt to compare, and when `recorded.promptNotCompared` says why it is not known. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
   readonly sameAsRecorded: SameAsRecorded | null;
   /** The findings whose reason does not give exactly one effect, with what it names. */
   readonly effectsNotRead: readonly ReadFinding[];
   /** The recorded decider and its decisions, which are null with the reason in `noDecisions` when this engine reads none. The fields of the worker and the spend are null for a run that launched no decider. */
   readonly recorded: { readonly [Field in 'workerId' | 'runtime' | 'model' | 'effort']: WorkerLaunch[Field] | null } & {
-    /** Whether it was also told what the check refused an earlier answer for. */
-    readonly toldOfRefusal: boolean;
+    /** Whether it was also told what the check refused an earlier answer for; null when `promptNotCompared` says why it is not known. */
+    readonly toldOfRefusal: boolean | null;
+    /** Why the prompt of the replay could not be compared with the recorded one, as for a frozen file that is missing; null when it was compared, and for a run that launched no decider. */
+    readonly promptNotCompared: string | null;
     /** What every decider of the run spent; when `noDecisions` says that this engine cannot read the later ones, what those before them spent. */
     readonly spend: Spend | null;
     readonly decisions: DecisionFacts | null;
@@ -471,9 +501,8 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const taskOf = (refused: readonly string[]): string => deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: taskOf(refused) }, block);
-  // The launch whose prompt is compared: that decider, or an earlier one when its prompt tells it of a refusal.
-  const compared = own.launch === null ? null : replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'));
-  const same = compared === null ? null : sameAsRecorded({ prompt: promptOf([]), task: taskOf([]), scopeBlock: block, recorded: compared, state, evidence, tree, output });
+  const firstPrompt = promptOf([]);
+  const { same, toldOfRefusal, notCompared } = readRecordedPrompts(own, evidence, (launch) => sameAsRecorded({ prompt: firstPrompt, task: taskOf([]), scopeBlock: block, recorded: launch, state, evidence, tree, output }));
   const read = readFindings(findings.map((entry) => entry.finding));
   // The facts when nothing was launched, as the printed task writes them; a launch overrides what it gives.
   const facts: UnacceptedReplayFacts = {
@@ -485,7 +514,8 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
       runtime: own.launch?.runtime ?? null,
       model: own.launch?.model ?? null,
       effort: own.launch?.effort ?? null,
-      toldOfRefusal: compared !== null && compared.workerId !== own.launch?.workerId,
+      toldOfRefusal,
+      promptNotCompared: notCompared,
       spend: own.spend,
       decisions: own.decisions === null ? null : decisionFacts(read, own.decisions),
       noDecisions: own.noDecisions,
@@ -502,8 +532,10 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : `as the roles' policy has it, ${noLaunchReason}`}`);
   logToolsPath(settings, log);
-  if (same !== null) log(sameAsRecordedLine(options.rolesRoot, same));
-  const { decisions: recordedDecisions, noDecisions, toldOfRefusal } = facts.recorded;
+  // Null for a run that launched no decider, which has no decisions to compare either.
+  const comparedPrompt = notCompared === null ? same : { notCompared };
+  if (comparedPrompt !== null) log(sameAsRecordedLine(options.rolesRoot, comparedPrompt));
+  const { decisions: recordedDecisions, noDecisions } = facts.recorded;
   log(recordedDecisions === null ? `no recorded decisions are compared: ${noDecisions!}` : `the recorded decisions, by ${own.launch!.runtime} ${own.launch!.model} at effort ${own.launch!.effort}: ${factsLine(recordedDecisions)}`);
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): string => {
@@ -516,10 +548,9 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   };
 
   if (options.printTask === true) {
-    const prompt = promptOf([]);
-    const path = write(promptFileName(1), prompt);
+    const path = write(promptFileName(1), firstPrompt);
     writeFacts(facts);
-    log(`print task: the prompt of the first attempt, ${String(Buffer.byteLength(prompt, 'utf8'))} bytes, at ${path}; nothing was launched`);
+    log(`print task: the prompt of the first attempt, ${String(Buffer.byteLength(firstPrompt, 'utf8'))} bytes, at ${path}; nothing was launched`);
     return { runId: state.id, attempts: [], decisions: null, review: null, comparison: null };
   }
 
@@ -568,7 +599,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, toldOfRefusal: attempts.some(({ outcome }) => outcome === 'refused') },
     comparison,
     read,
-    same!,
+    comparedPrompt!,
   ));
   return { runId: state.id, attempts, decisions, review, comparison: comparisonPath };
 }
