@@ -16,7 +16,7 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
@@ -47,6 +47,7 @@ import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { maxReplayAttempts, promptFileName, runAttempts, type Checked } from './attempts.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -69,50 +70,6 @@ const unitKey = singleUnitKey('decision');
 export interface RecordedRun {
   readonly runId: string;
   readonly events: readonly DecodedEvent[];
-}
-
-/** The write-ahead log of the ledger at `path`, which holds the events that are not in the ledger file yet. */
-const logOf = (path: string): string => `${path}-wal`;
-
-/** The size and the time of the last change of `file`, which differ after each write to it, or `absent` when there is none. */
-const stampOf = (file: string): string => {
-  const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
-  return stat === undefined ? 'absent' : `${String(stat.size)} bytes at ${String(stat.mtimeNs)}`;
-};
-
-/**
- * A copy of the ledger at `path` in the directory `copy`, which leaves the
- * directory of the ledger as it was. SQLite never opens the recorded
- * ledger, since even a read-only connection writes beside it: it makes a
- * `-wal` and a `-shm` file for a closed ledger, and writes the `-shm` file
- * of a killed run again. So the ledger is copied as a file, and then its
- * write-ahead log when it has one, which SQLite reads when the copy is
- * opened. The `-shm` file is only an index of the log, which SQLite makes
- * again, so it is not copied.
- *
- * Two files copied with no change in between are one consistent state,
- * also while a run holds the ledger open: the log holds each event until it
- * is in the ledger, and SQLite checks each frame of the log. When a run
- * changed either file meanwhile, or closed the ledger, which removes the
- * log, both are copied again. `copyFile` is given by a test that changes
- * the ledger between two copies.
- */
-export function snapshotLedger(path: string, copy: string, copyFile: (from: string, to: string) => void = copyFileSync): void {
-  const target = join(copy, ledgerFileName);
-  for (;;) {
-    const ledger = stampOf(path);
-    const log = stampOf(logOf(path));
-    const unchanged = (): boolean => stampOf(path) === ledger && stampOf(logOf(path)) === log;
-    try {
-      copyFile(path, target);
-      if (log !== 'absent') copyFile(logOf(path), logOf(target));
-      if (unchanged()) return;
-    } catch (error) {
-      // A file that is gone is a change like any other, and one that is missing with no change would be missing again.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || unchanged()) throw error;
-    }
-    for (const file of [target, logOf(target)]) rmSync(file, { force: true });
-  }
 }
 
 /**
