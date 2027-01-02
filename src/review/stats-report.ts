@@ -38,22 +38,23 @@ function statisticsTable(review: ReviewState, statistics: ReportInput['statistic
   ];
 }
 
-/** The number of the candidates of a search as its row gives it, marked when it is the limit (R6 of a search at its limit). */
-const candidatesCell = (value: number | null): string => `${count(value)}${isAtLimit(value) ? ' (the limit)' : ''}`;
+/** The row of one search: its name, whether it ran, the number of its candidates, marked when it is the limit (R6 of a search at its limit), and its lead. */
+const searchRow = (name: string, status: string, candidates: number | null, lead: string): string =>
+  `| ${name} | ${status} | ${count(candidates)}${isAtLimit(candidates) ? ' (the limit)' : ''} | ${lead} |`;
 
-function angleRow(review: ReviewState, angle: Angle, candidates: string): string {
-  if (angle === 'SCAN') return `| SCAN | ${angleRan(review, angle) ? 'run (as the triage)' : 'not run'} | ${candidates} | - |`;
+function angleRow(review: ReviewState, angle: Angle, candidates: number | null): string {
+  if (angle === 'SCAN') return searchRow(angle, angleRan(review, angle) ? 'run (as the triage)' : 'not run', candidates, '-');
   const notRun = review.anglesNotRun[angle];
   const lead = review.leads?.find((entry) => entry.angle === angle)?.lead ?? null;
   const status = angleRan(review, angle) ? 'run' : notRun === undefined ? 'not run' : `not run (${tableCell(notRun)})`;
-  return `| ${angle} | ${status} | ${candidates} | ${lead === null ? 'none' : tableCell(lead)} |`;
+  return searchRow(angle, status, candidates, lead === null ? 'none' : tableCell(lead));
 }
 
 /** The rows of the searches: each angle, then the sweep, which has no lead. */
 function searchRows(review: ReviewState): string[] {
   const counts = candidateCounts(review);
   const sweep = counts.get(sweepIdPrefix) ?? null;
-  return [...angles.map((angle) => angleRow(review, angle, candidatesCell(counts.get(angle) ?? null))), `| Sweep | ${sweep === null ? 'not run' : 'run'} | ${candidatesCell(sweep)} | - |`];
+  return [...angles.map((angle) => angleRow(review, angle, counts.get(angle) ?? null)), searchRow('Sweep', sweep === null ? 'not run' : 'run', sweep, '-')];
 }
 
 /** What one role spent, as its line of the statistics says it: its workers, their wall seconds and their cost. */
