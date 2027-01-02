@@ -85,11 +85,11 @@ export function foldAtExplanation(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block that a replayed worker receives, for the replays of the writer, the valuer, merge-rank and the sweep, as `scopeBlockFor` of the controller gives it to the worker of a review: the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
+/** The scope block that a replayed worker receives, as `scopeBlockFor` of the controller gives it to the worker of a review: the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. The run must be a surveyed one: a run configured before the survey existed recorded no conventions, and is an error here. */
 export function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);
-  // Each caller reads only a surveyed run: a run that explains its review or decides its findings is one, and the replays of merge-rank and the sweep refuse any other.
+  // Each caller refuses a run from before the survey or cannot reach one, so this error marks a mistake in the caller.
   if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} predates the survey, so its scope block cannot be built again`);
   return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change), related: replayRelatedScope(review.related, output, state.id) });
 }
