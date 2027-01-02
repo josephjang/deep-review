@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -66,6 +66,31 @@ describe('snapshotLedger', () => {
     assert.deepEqual(copied, [ledgerFileName, logName, ledgerFileName].map((name) => join(recorded, name)), 'the log was gone at its copy, and the ledger alone was copied after');
     assert.ok(!existsSync(join(copy, logName)));
     assert.deepEqual(kindsIn(copy), ['first', 'second']);
+  });
+
+  it('copies the files again when a run that holds the ledger open writes an event and closes it meanwhile, and leaves nothing beside the ledger', () => {
+    const run = Ledger.open(recorded);
+    const copied: string[] = [];
+    let open = true;
+    const close = (): void => {
+      if (open) run.close();
+      open = false;
+    };
+    try {
+      append(run, 'third');
+      snapshotLedger(join(recorded, ledgerFileName), copy, (from, to) => {
+        if (copied.length === 1) append(run, 'fourth');
+        if (copied.length === 3) close();
+        copied.push(from);
+        copyFileSync(from, to);
+      });
+    } finally {
+      close();
+    }
+
+    assert.deepEqual(copied, [ledgerFileName, logName, ledgerFileName, logName, ledgerFileName].map((name) => join(recorded, name)), 'copied again after the event, and again when the close removed the log');
+    assert.deepEqual(readdirSync(recorded), [ledgerFileName]);
+    assert.deepEqual(kindsIn(copy), ['first', 'second', 'third', 'fourth']);
   });
 
   it('throws an error that no change of the ledger explains, and does not copy without end', () => {

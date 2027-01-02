@@ -299,9 +299,9 @@ describe('replayDecider', { timeout: 600_000 }, () => {
       writer.write((tx) => {
         tx.insertEvent({ runId: id, kind, version, payload, recordedAt, engine });
       });
-      // The ledger and its log as they are on the disk when the engine stops without closing the ledger.
+      // The ledger, its log and the index of the log as they are on the disk when the engine is killed.
       mkdirSync(interrupted);
-      for (const name of [ledgerFileName, `${ledgerFileName}-wal`]) copyFileSync(join(root, name), join(interrupted, name));
+      for (const name of [ledgerFileName, `${ledgerFileName}-wal`, `${ledgerFileName}-shm`]) copyFileSync(join(root, name), join(interrupted, name));
     } finally {
       writer.close();
     }

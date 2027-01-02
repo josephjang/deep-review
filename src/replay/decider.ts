@@ -19,12 +19,11 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { CarriedEntry, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
-import { busyTimeoutMs, Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
+import { Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
@@ -75,45 +74,42 @@ export interface RecordedRun {
 /** The write-ahead log of the ledger at `path`, which holds the events that are not in the ledger file yet. */
 const logOf = (path: string): string => `${path}-wal`;
 
-/** The size and the time of the last change of the ledger at `path` and of its write-ahead log, which change when a run writes an event or a checkpoint moves events from the log to the ledger. */
-const stampOf = (path: string): string => [path, logOf(path)].map((file) => {
+/** The size and the time of the last change of `file`, which differ after each write to it, or `absent` when there is none. */
+const stampOf = (file: string): string => {
   const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? 'absent' : `${String(stat.size)} bytes at ${String(stat.mtimeNs)}`;
-}).join(', ');
+};
 
 /**
  * A copy of the ledger at `path` in the directory `copy`, which leaves the
- * directory of the ledger as it was. A read-only connection to a ledger
- * that no run holds open makes a `-wal` and a `-shm` file beside it and
- * leaves both there. So such a connection is opened only when both files
- * exist and the log holds events, as while a run writes. SQLite then takes
- * one snapshot (`VACUUM INTO`), which neither a new event nor a checkpoint
- * of the log can tear. Any other ledger is copied as a file, with the log
- * that an interrupted run left, and copied again when it changed meanwhile,
- * as when a run closes it and SQLite removes the log before its copy.
- * `copyFile` is given by a test that changes the ledger between two copies.
+ * directory of the ledger as it was. SQLite never opens the recorded
+ * ledger, since even a read-only connection writes beside it: it makes a
+ * `-wal` and a `-shm` file for a closed ledger, and writes the `-shm` file
+ * of a killed run again. So the ledger is copied as a file, and then its
+ * write-ahead log when it has one, which SQLite reads when the copy is
+ * opened. The `-shm` file is only an index of the log, which SQLite makes
+ * again, so it is not copied.
+ *
+ * Two files copied with no change in between are one consistent state,
+ * also while a run holds the ledger open: the log holds each event until it
+ * is in the ledger, and SQLite checks each frame of the log. When a run
+ * changed either file meanwhile, or closed the ledger, which removes the
+ * log, both are copied again. `copyFile` is given by a test that changes
+ * the ledger between two copies.
  */
 export function snapshotLedger(path: string, copy: string, copyFile: (from: string, to: string) => void = copyFileSync): void {
   const target = join(copy, ledgerFileName);
   for (;;) {
-    const stamp = stampOf(path);
-    const logged = (statSync(logOf(path), { throwIfNoEntry: false })?.size ?? 0) > 0;
-    if (logged && existsSync(`${path}-shm`)) {
-      const source = new DatabaseSync(path, { readOnly: true, timeout: busyTimeoutMs });
-      try {
-        source.prepare('VACUUM INTO ?').run(target);
-      } finally {
-        source.close();
-      }
-      return;
-    }
+    const ledger = stampOf(path);
+    const log = stampOf(logOf(path));
+    const unchanged = (): boolean => stampOf(path) === ledger && stampOf(logOf(path)) === log;
     try {
       copyFile(path, target);
-      if (logged) copyFile(logOf(path), logOf(target));
-      if (stampOf(path) === stamp) return;
+      if (log !== 'absent') copyFile(logOf(path), logOf(target));
+      if (unchanged()) return;
     } catch (error) {
       // A file that is gone is a change like any other, and one that is missing with no change would be missing again.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || stampOf(path) === stamp) throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || unchanged()) throw error;
     }
     for (const file of [target, logOf(target)]) rmSync(file, { force: true });
   }
