@@ -103,6 +103,16 @@ const candidatesOf = (finding: RankedFinding): string[] => [finding.id, ...findi
 /** A record of one value for each severity, most severe first. */
 const bySeverity = <T>(of: (severity: Severity) => T): Record<Severity, T> => Object.fromEntries(severities.map((severity) => [severity, of(severity)])) as Record<Severity, T>;
 
+/** Where a `critical` comes from: one of the parts that `RankingFacts` counts. */
+type CriticalOrigin = Exclude<keyof RankingFacts['critical'], 'count'>;
+
+/** The origin of a `critical` finding, given what the rubric gives for its values, or null when they were not read. */
+function originOf(rubric: ReturnType<typeof severityOf> | null): CriticalOrigin {
+  if (rubric === null) return 'notRead';
+  if (rubric.severity !== 'critical') return 'againstRubric';
+  return rubric.table === 'critical' ? 'fromTable' : 'raisedForUnnoticed';
+}
+
 /** The facts of a ranking, given the verdict of each candidate on the working list. */
 export function rankingFacts(ranking: readonly RankedFinding[], verdictOf: (id: string) => Verdict): RankingFacts {
   const read = ranking.map((finding) => {
@@ -117,10 +127,8 @@ export function rankingFacts(ranking: readonly RankedFinding[], verdictOf: (id: 
   const harmful = read.filter(({ reading: { effect } }) => effect.kind === 'read' && (effect.value === 'loss' || effect.value === 'wrong')).map(({ reading }) => reading.recovery);
   const recovered = harmful.filter((recovery) => recovery.kind === 'read');
   const unnoticed = recovered.filter((recovery) => recovery.value === 'unnoticed').length;
-  const critical = read.filter(({ finding }) => finding.severity === 'critical');
-  const criticalByRubric = critical.filter(({ rubric }) => rubric?.severity === 'critical');
-  const fromTable = criticalByRubric.filter(({ rubric }) => rubric?.table === 'critical').length;
-  const criticalNotRead = critical.filter(({ rubric }) => rubric === null).length;
+  const origins = read.filter(({ finding }) => finding.severity === 'critical').map(({ rubric }) => originOf(rubric));
+  const ofOrigin = (origin: CriticalOrigin): number => origins.filter((one) => one === origin).length;
   const differ = read.flatMap(({ finding: { id, severity }, values, rubric }): TableDifference[] => (values === null || rubric === null || rubric.severity === severity ? [] : [{ id, severity, byRubric: rubric.severity, values }]));
   const notRead = read.flatMap(({ finding: { id, severity }, reading, values }): UnreadFinding[] => (values === null ? [{ id, severity, values: reading }] : []));
   const merged = ranking.filter((finding) => finding.members.length > 0).map((finding): MergedFinding => {
@@ -136,11 +144,11 @@ export function rankingFacts(ranking: readonly RankedFinding[], verdictOf: (id: 
     values: Object.fromEntries(axisNames.map((axis) => [axis, valuesOf(axis)])) as unknown as RankingFacts['values'],
     unnoticedOfLossOrWrong: { count: unnoticed, of: recovered.length, share: ratio(unnoticed, recovered.length), recoveryNotRead: harmful.length - recovered.length },
     critical: {
-      count: critical.length,
-      fromTable,
-      raisedForUnnoticed: criticalByRubric.length - fromTable,
-      againstRubric: critical.length - criticalByRubric.length - criticalNotRead,
-      notRead: criticalNotRead,
+      count: origins.length,
+      fromTable: ofOrigin('fromTable'),
+      raisedForUnnoticed: ofOrigin('raisedForUnnoticed'),
+      againstRubric: ofOrigin('againstRubric'),
+      notRead: ofOrigin('notRead'),
     },
     rubric: { read: ranking.length - notRead.length, agree: ranking.length - notRead.length - differ.length, differ, notRead },
     merged: { count: merged.length, mixed: merged.filter(({ confirmed, plausible }) => confirmed.length > 0 && plausible.length > 0).length, findings: merged },
