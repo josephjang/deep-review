@@ -32,7 +32,7 @@ import { changeShapeOf } from '../review/brief.ts';
 import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, writtenExplanationRecord, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { counted, listed } from '../review/markdown.ts';
-import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
+import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { writerOutputSchemaOf } from '../review/schemas.ts';
@@ -43,8 +43,6 @@ import { hasCore, writerTask } from '../review/writer-task.ts';
 import { assembleRoles } from '../roles/assemble.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import { runWorker } from '../runtime/launcher.ts';
-import type { RuntimeAdapter } from '../runtime/adapter.ts';
-import type { WindowsSandbox } from '../runtime/codex.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
@@ -53,6 +51,7 @@ import { ReplayRefusedError } from './errors.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { replayPlaces } from './places.ts';
 import { replayCheckpointDirectoryName, writeWhole } from './run.ts';
+import { replaySettings, type ReplaySettings } from './settings.ts';
 
 /** The file of the output directory that holds what the measure reads. */
 export const writerFactsFileName = 'facts.json';
@@ -110,16 +109,6 @@ export function changeMessagesOf(scope: ScopeState, tree: string): ChangeMessage
   }
 }
 
-/** The settings a replayed writer runs with, and whether they are the recorded writer's launch's or the role policy's. */
-export interface WriterSettings {
-  readonly from: 'recorded' | 'policy';
-  readonly model: string;
-  readonly effort: WorkerLaunch['effort'];
-  readonly timeoutMs: number;
-  readonly budgetUsd: number | null;
-  readonly pinned: { readonly codex?: { readonly windowsSandbox: WindowsSandbox } };
-}
-
 /** The first writer the run launched in its explanation phase, read from its `worker.launched` event past the cut, or null when it launched none. */
 function recordedWriterLaunch(run: RecordedRun): WorkerLaunch | null {
   for (const event of run.events) {
@@ -130,29 +119,6 @@ function recordedWriterLaunch(run: RecordedRun): WorkerLaunch | null {
     if (unit?.role === role && unit.phase === 'explanation') return parsed.data;
   }
   return null;
-}
-
-/**
- * The settings the replayed writer runs with, as the decider's replay
- * takes them: on the runtime the run's writer ran on, what that writer's
- * launch recorded, so the replay differs from the record in the prompt,
- * the task and the schema alone; on another runtime, or for a run that
- * recorded no writer launch, the role policy's for the runtime.
- */
-function writerSettings(resolved: ResolvedPolicy, adapter: RuntimeAdapter, state: RunState, recorded: WorkerLaunch | null): WriterSettings {
-  const policy = pinnedRole(resolved.roles, role);
-  const policyCodex = resolved.codex === null ? {} : { codex: resolved.codex };
-  if (recorded === null || recorded.runtime !== adapter.name) return { from: 'policy', model: policy.model, effort: policy.effort, timeoutMs: policy.timeoutMs, budgetUsd: policy.budgetUsd, pinned: policyCodex };
-  if (!adapter.capabilities.effortLevels.includes(recorded.effort)) throw new ReplayRefusedError(`The run's writer ran at effort ${recorded.effort}, which runtime ${adapter.name} no longer has; it has ${adapter.capabilities.effortLevels.join(', ')}`);
-  const recordedCodex = state.review?.configuration.codex ?? null;
-  return {
-    from: 'recorded',
-    model: recorded.model,
-    effort: recorded.effort,
-    timeoutMs: recorded.timeoutMs,
-    budgetUsd: adapter.capabilities.budgetCap ? (recorded.budgetUsd ?? policy.budgetUsd) : null,
-    pinned: recordedCodex === null ? policyCodex : { codex: recordedCodex },
-  };
 }
 
 /** A part of the answer that failed the checks, by the name the retry's task gives it, with its failures. */
@@ -170,7 +136,7 @@ export interface WriterFacts {
   readonly runtime: string;
   readonly model: string;
   readonly effort: WorkerLaunch['effort'];
-  readonly settingsFrom: WriterSettings['from'];
+  readonly settingsFrom: ReplaySettings['from'];
   readonly timeoutMs: number;
   readonly budgetUsd: number | null;
   /** The findings the writer explains, those left as is, and every ranked finding. */
@@ -278,7 +244,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const roles = assembleRoles(options.rolesRoot);
   const assembled = roles.find((candidate) => candidate.key === role);
   if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
-  const settings = writerSettings(resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), adapter, state, recordedWriterLaunch(recorded));
+  const settings = replaySettings({ resolved: resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), role, adapter, state, recorded: recordedWriterLaunch(recorded) });
   const machine = machineContextOf({ worktree: state.worktree, checkpoint: root, gitCommon: locateCheckpoint(tree).commonDir, engine: join(import.meta.dirname, '..'), workers: state.workers, environment: options.environment ?? process.env, platform });
   const language = options.language ?? reviewLanguage(review);
   const task = writerTask(state, { worktree: tree, evidence, machine, commitMessages: hasCore(version) ? changeMessagesOf(scope, tree) : null, version, language });
