@@ -16,6 +16,7 @@
     "roles": "node scripts/roles.ts",
     "replay": "node scripts/replay-verifier.ts",
     "replay-decider": "node scripts/replay-decider.ts",
+    "replay-merge-rank": "node scripts/replay-merge-rank.ts",
     "replay-writer": "node scripts/replay-writer.ts",
     "replay-assessor": "node scripts/replay-assessor.ts",
     "replay-valuer": "node scripts/replay-valuer.ts",
