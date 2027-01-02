@@ -19,7 +19,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
 import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
 import { shortAsks } from './short-asks.ts';
-import { confirmedInPart, findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
+import { confirmedInPart, findingNumbers, mergedVerdictWords, rankedFindings, refuted, resolutionOf, shownChoiceLines, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
 import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
 
@@ -155,7 +155,7 @@ function explainWords(entry: ReportFinding, version: ExplanationVersion): string
 /** One ranked finding as the writer's task gives it: its number and id, whether the writer explains it, its severity and verdict, in part with what its candidates establish for one confirmed in part, its summary and reason, its decision and the lines of its demand (`demandTaskLines`), and each candidate with its evidence. */
 function findingLines(entry: ReportFinding, number: number, explained: string | null, decision: RecordedDecision | undefined, demand: readonly string[], clean: (text: string) => string, fence: (text: string) => string): string[] {
   const part = confirmedInPart(entry);
-  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : part === null ? entry.resolution.verdict : `${entry.resolution.verdict} in part`;
+  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : mergedVerdictWords(entry);
   return [
     `#### ${String(number)}. ${entry.finding.id}: ${explained ?? 'context only, not to explain'}`,
     '',

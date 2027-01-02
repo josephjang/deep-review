@@ -4,7 +4,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefMarkdown, briefOf, type Brief } from '../../src/review/brief.ts';
 import { commitRun } from '../../src/review/commit.ts';
 import { findingBlockOf, renderReport } from '../../src/review/report.ts';
-import { confirmedInPart, mixedVerdicts, rankedFindings, type Resolved } from '../../src/review/state.ts';
+import { confirmedInPart, mergedVerdictWords, mixedVerdicts, rankedFindings, type Resolved } from '../../src/review/state.ts';
 import { angles, type Angle } from '../../src/review/vocabulary.ts';
 import { jsonOf } from '../helpers/brief-json.ts';
 import { fixerAnswer } from '../helpers/fake-runtime.ts';
@@ -74,6 +74,13 @@ describe('the candidates of a finding by what their verdicts establish (PD1, PD2
       assert.deepEqual(places('choice', angle), asChoice, `${angle}, the kind choice`);
       assert.deepEqual(places('unexamined', angle), asFact, `${angle}, no verifier`);
     }
+  });
+
+  it('gives the merged verdict in words, in part only for a finding with an unconfirmed fact beside a CONFIRMED candidate', () => {
+    const wordsOf = (primary: CandidateVerdict, merged: CandidateVerdict): string => mergedVerdictWords(entryOf(verdicts(primary, merged)));
+    for (const merged of ['fact', 'no-kind', 'unexamined'] as const) assert.equal(wordsOf('confirmed', merged), 'CONFIRMED in part', merged);
+    for (const merged of ['choice', 'confirmed'] as const) assert.equal(wordsOf('confirmed', merged), 'CONFIRMED', merged);
+    for (const merged of ['fact', 'unexamined'] as const) assert.equal(wordsOf('fact', merged), 'PLAUSIBLE', merged);
   });
 
   it('changes neither the merged verdict nor the order of the findings', () => {
