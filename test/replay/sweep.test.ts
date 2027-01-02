@@ -305,12 +305,13 @@ describe('replaySweep', { timeout: 600_000 }, () => {
       const of = (label: string) => [launches.get(label)!.runtime, launches.get(label)!.model, launches.get(label)!.effort];
       assert.deepEqual([facts.checks!.roles.verifier.model, facts.checks!.roles.verifier.effort], of(firstGroupLabel).slice(1), 'the facts say what was launched');
       assert.ok(lines.some((line) => line.endsWith('; --model and --effort set the worker of the sweep only, and not these')), lines.join('\n'));
-      return { sweep: of(sweepLabel), deduplication: of(deduplicationLabel), verifier: of(firstGroupLabel), from: facts.checks!.roles.verifier.settingsFrom };
+      return { sweep: of(sweepLabel), deduplication: of(deduplicationLabel), verifier: of(firstGroupLabel), from: facts.checks!.roles.verifier.settingsFrom, line: lines.find((line) => line.startsWith('the worker runs on ')) };
     };
     const named = { model: 'named-model', effort: 'max' } as const;
-    assert.deepEqual(await settings(named), { sweep: ['claude', 'named-model', 'max'], deduplication: ['claude', 'recorded-checker', 'low'], verifier: ['claude', 'recorded-checker', 'low'], from: 'recorded' });
+    assert.deepEqual(await settings(named), { sweep: ['claude', 'named-model', 'max'], deduplication: ['claude', 'recorded-checker', 'low'], verifier: ['claude', 'recorded-checker', 'low'], from: 'recorded', line: 'the worker runs on claude named-model at effort max (the model and effort as the flags give them), with the other settings of the recorded launch' });
     const onCodex = await settings({ runtime: 'codex', executableArgs: [fakeCodex], model: 'named-model' });
     assert.deepEqual([onCodex.sweep.slice(0, 2), onCodex.verifier[0], onCodex.from], [['codex', 'named-model'], 'codex', 'policy']);
+    assert.equal(onCodex.line, `the worker runs on codex named-model at effort ${onCodex.sweep[2]!} (the model as the flags give it), with the other settings of the policy of the roles, since the recorded worker ran on claude`);
     assert.ok(!['recorded-checker', 'named-model'].includes(onCodex.verifier[1]!), onCodex.verifier.join(' '));
   });
 

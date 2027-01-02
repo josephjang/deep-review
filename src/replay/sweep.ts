@@ -41,7 +41,7 @@ import { recordedEvidence, replayPlaces } from './places.ts';
 import { withRoleText } from './prompt.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, runsOnWords, settingsFacts, type ReplayedSettingsFacts, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, settingsFacts, workerLine, type ReplayedSettingsFacts, type ReplaySettings } from './settings.ts';
 import { checkerRoles, checkSweep, isSweepCheck, readerContext, type CheckAttempt, type Checker, type CheckerRole } from './sweep-checks.ts';
 import { compareSweeps, renderSweepComparison, sweepFacts, type SweepComparison, type SweepFacts } from './sweep-facts.ts';
 import { scopeBlockOf } from './writer.ts';
@@ -300,7 +300,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   log(`replaying the sweep of run ${state.id}: read up to sequence ${String(state.lastSequence)}, before the answer of its sweep`);
   log(`the recorded sweep, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(recordedSweep)}`);
   if (facts.recorded.missing !== null) log(`not every recorded candidate has a verdict, a severity and a decision here: ${facts.recorded.missing}`);
-  log(`the worker runs on ${runsOnWords(adapter.name, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
+  log(workerLine(adapter.name, settings, launch.runtime));
   if (checking !== null) log(`for the new candidates, ${checkersWords(adapter.name, checking.facts, checkerRoles)}`);
   logToolsPath(settings, log);
   log(sameAsRecordedLine(options.rolesRoot, same, 'candidates'));

@@ -116,6 +116,10 @@ export const settingsFacts = (run: string, runtime: string, { model, effort, fro
 export const runsOnWords = (runtime: string, { model, effort, named }: ReplaySettings): string =>
   `${runtime} ${model} at effort ${effort}${named.length === 0 ? '' : ` (the ${listed(named)} as the flags give ${named.length === 1 ? 'it' : 'them'})`}`;
 
+/** The line of the log that says what a replayed worker runs on and where its other settings come from. For a replay whose run always recorded such a worker, on `recordedRuntime`. */
+export const workerLine = (runtime: string, settings: ReplaySettings, recordedRuntime: string): string =>
+  `the worker runs on ${runsOnWords(runtime, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${recordedRuntime}`}`;
+
 /** Say which directories a replayed worker finds first on its PATH, so the operator sees why its preflight or its shell finds a tool; nothing when there are none. */
 export function logToolsPath({ toolsPath }: ReplaySettings, log: (line: string) => void): void {
   if (toolsPath.length > 0) log(`the directories of tools.path that the run recorded are first on the worker's PATH: ${toolsPath.join(', ')}`);
