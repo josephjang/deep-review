@@ -1,6 +1,7 @@
 // A run whose searches return as many candidates as a test asks for, for
 // the tests of a search at its limit (R1, R2 of a search at its limit).
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { maxCandidates } from '../../src/review/schemas.ts';
 import { angles, sweepIdPrefix, type Angle, type Search } from '../../src/review/vocabulary.ts';
 import { candidate, rewritten, type History } from './review-history.ts';
 
@@ -44,8 +45,8 @@ export function withNoOtherGap(state: RunState): RunState {
 /** The 5 searches of the largest recorded case: the first search, 3 finders and the sweep. */
 export const fiveSearches: readonly Search[] = ['SCAN', 'RIPPLE', 'DESIGN', 'ALTITUDE', sweepIdPrefix];
 
-/** Each of `searches` at the limit of 12. */
-export const atLimit = (searches: readonly Search[]): Partial<Record<Search, number>> => Object.fromEntries(searches.map((search) => [search, 12]));
+/** Each of `searches` at the limit. */
+export const atLimit = (searches: readonly Search[]): Partial<Record<Search, number>> => Object.fromEntries(searches.map((search) => [search, maxCandidates]));
 
 /** Each search, so a test reads each name. */
 export const everySearch: readonly Search[] = [...angles, sweepIdPrefix];
