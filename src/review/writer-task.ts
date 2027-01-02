@@ -19,7 +19,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
 import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
 import { shortAsks } from './short-asks.ts';
-import { findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, type ReportFinding } from './state.ts';
+import { confirmedInPart, findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, withoutKind, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
 import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
 
@@ -135,19 +135,32 @@ function candidateLines(candidate: CandidateState, primary: boolean, clean: (tex
   ];
 }
 
+/** What the verdicts of the candidates of a finding that is confirmed in part establish, as one line of its data (R7 of the unconfirmed part of a merged finding): each candidate by its id, under what the writer may state of it. */
+function partLine({ confirmed, unconfirmed, choices }: MixedVerdicts): string {
+  const named = (label: string, candidates: readonly Resolved[]): string[] => (candidates.length === 0 ? [] : [`${label}: ${idList(candidates.map(({ candidate }) => candidate.id))}`]);
+  return `    what its candidates establish: ${[
+    ...named('confirmed', confirmed),
+    ...named('the problem is there, and a choice remains', choices.filter((resolved) => !withoutKind(resolved))),
+    ...named('PLAUSIBLE, and its evidence says why', choices.filter(withoutKind)),
+    ...named('not confirmed', unconfirmed),
+  ].join('; ')}`;
+}
+
 /** What a finding to explain asks of the writer, as its heading gives it: in an answer of version 2 or later, an area for a major one and a kind for a minor one. */
 function explainWords(entry: ReportFinding, version: ExplanationVersion): string {
   if (version === 1) return 'explain it';
   return isMajor(entry) ? 'explain it, in an area' : 'explain it, with a kind';
 }
 
-/** One ranked finding as the writer's task gives it: its number and id, whether the writer explains it, its severity and verdict, its summary and reason, its decision and the lines of its demand (`demandTaskLines`), and each candidate with its evidence. */
+/** One ranked finding as the writer's task gives it: its number and id, whether the writer explains it, its severity and verdict, in part with what its candidates establish for one confirmed in part, its summary and reason, its decision and the lines of its demand (`demandTaskLines`), and each candidate with its evidence. */
 function findingLines(entry: ReportFinding, number: number, explained: string | null, decision: RecordedDecision | undefined, demand: readonly string[], clean: (text: string) => string, fence: (text: string) => string): string[] {
-  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : entry.resolution.verdict;
+  const part = confirmedInPart(entry);
+  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : part === null ? entry.resolution.verdict : `${entry.resolution.verdict} in part`;
   return [
     `#### ${String(number)}. ${entry.finding.id}: ${explained ?? 'context only, not to explain'}`,
     '',
     `    severity: ${entry.finding.severity}; verdict: ${verdict}`,
+    ...(part === null ? [] : [partLine(part)]),
     `    summary: ${clean(entry.finding.summary)}`,
     `    reason: ${clean(entry.finding.reason)}`,
     ...decisionLines(decision, entry.choices, clean),
@@ -267,9 +280,14 @@ function reportAsks(ids: readonly string[], report: ReportCheckInput): string[] 
  * the findings explained whose PLAUSIBLE verdict records why it is not
  * confirmed, each with its `unconfirmed`, which the checks give exactly
  * those and which a run recorded before verdicts said why cannot show
- * otherwise, since its evidence may say it in free text.
+ * otherwise, since its evidence may say it in free text. `inPart` has
+ * the ranked findings that are confirmed in part, in rank order, which
+ * the last paragraph is about (R7, PD6 of the unconfirmed part of a merged
+ * finding): the role prompt knows a finding as confirmed or not, so the
+ * task says which of its statements do not hold for these.
  */
-function writtenAsks(ids: readonly string[], left: readonly string[], unconfirmed: readonly string[]): string[] {
+function writtenAsks(ids: readonly string[], left: readonly string[], unconfirmed: readonly string[], inPart: readonly string[]): string[] {
+  const due = unconfirmed.filter((id) => inPart.includes(id));
   return [
     ids.length === 0
       ? 'No finding of this review asks a person to act, so you explain none: give no area and no entry in `findings`.'
@@ -282,6 +300,14 @@ function writtenAsks(ids: readonly string[], left: readonly string[], unconfirme
     unconfirmed.length === 0
       ? 'No finding you explain has a PLAUSIBLE verdict whose verifier said why it is not CONFIRMED, so give every `unconfirmed` null.'
       : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, 'finding', 'findings')} is not CONFIRMED, as its verifier recorded, and give it null for every other: ${idList(unconfirmed)}. A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
+    ...(inPart.length === 0 ? [] : [
+      '',
+      `${inPart.length === 1 ? 'This finding is' : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? 'it' : 'each'}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`,
+      ...(due.length === 0 ? [] : [
+        '',
+        `Your role prompt gives \`unconfirmed\` only to a PLAUSIBLE finding. The review needs it also for ${due.length === 1 ? 'this finding that is' : 'these findings that are'} CONFIRMED in part: ${idList(due)}. Say in it which part of the finding is not confirmed, and why: the fact on the line \`not CONFIRMED, a fact not settled\` of a candidate, what the evidence of a candidate with no such line says, or, for a candidate that no verifier examined, that nobody examined what it claims.`,
+      ]),
+    ]),
   ];
 }
 
@@ -416,6 +442,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   const ranked = rankedFindings(review);
   let dropped: readonly DroppedPart[];
   let unconfirmed: readonly string[] = [];
+  const inPart = ranked.filter((entry) => confirmedInPart(entry) !== null).map((entry) => entry.finding.id);
   if (writesReview(version)) {
     const answers = checkedWrittenAnswers(state, review, input, ids, [], version);
     dropped = answers.length === 0 ? [] : mergedForRun(review, version, answers).dropped;
@@ -434,7 +461,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   return [
     `Write every text of your answer in the language ${languageWords(language)}.`,
     '',
-    ...(writesReview(version) ? writtenAsks(ids, left, unconfirmed) : [
+    ...(writesReview(version) ? writtenAsks(ids, left, unconfirmed, inPart) : [
       ids.length === 0
         ? `No finding of this review asks a person to act, so you explain none: give the conclusion with no action, ${version === 1 ? 'the account' : 'no area'}, and no entry in \`findings\`.`
         : `Explain these ${counted(ids.length, 'finding', 'findings')}, each by its id, with an action of the conclusion and an entry of \`findings\`: ${ids.join(', ')}. Every other finding below is context, which you explain nowhere.`,

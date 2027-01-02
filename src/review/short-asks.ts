@@ -144,6 +144,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
   const limit = (field: ShortField): string => limitWords(field, primary === 'en');
   const fixes = having((id) => facts.get(id)?.decision === 'fix');
   const asks = having((id) => facts.get(id)?.decision === 'ask');
+  const inPart = having((id) => facts.get(id)?.inPart === true);
   return [
     '### The short form of the review',
     '',
@@ -178,6 +179,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
       `- \`title\`: the result that a user or an engineer sees, and not the code that causes it. ${limit('title')}.`,
       `- \`problem\`: what goes wrong, for whom, and in which condition. Name a thing from the code by what it does, and give its identifier in parentheses. ${limit('problem')}.`,
       `- \`unconfirmed\`: the fact that deep-review did not confirm, as a question that the author of the change can answer. ${limit('unconfirmed')}. ${dueFor(having((id) => facts.get(id)?.unconfirmed === true), 'No finding needs it, so give null.')}`,
+      ...(inPart.length === 0 ? [] : [`- ${inPart.length === 1 ? 'The finding' : 'The findings'} ${idList(inPart)} ${inPart.length === 1 ? 'is' : 'are'} confirmed in part. In \`title\`, \`problem\` and \`fix\` or \`ask\`, state as a fact only what is confirmed, and ask in \`unconfirmed\` about the part that is not. The review shows the words "${fixed.partNotConfirmed}" beside the title, and the sentence "${fixed.partNotExamined}" after your text for a part that no verifier examined.`]),
       ...(fixes.length === 0 ? ['- `fix`: null in each entry, because deep-review decided no fix.'] : [
         `- \`fix\`, for a finding decided \`fix\` (${idList(fixes)}), with \`ask\` null. Give:`,
         `  - \`request\`: what to change, as an instruction to the engineer. ${limit('request')}.`,

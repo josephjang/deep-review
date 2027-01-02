@@ -37,7 +37,7 @@ import { StructuralCheckError } from './errors.ts';
 import { checkAnswer, checkWrittenAnswer, gitLineCounts, heldConditions, shortTexts, type AnswerCheckInput, type CheckedAnswer, type CheckedPart, type CheckedWrittenAnswer, type CoreCheckInput, type DecisionFacts, type ReportCheckInput, type ShortCheckInput, type ShortText } from './explanation-checks.ts';
 import { languageFailures, shortLimits } from './language-rules.ts';
 import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemaV6, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5, type WriterOutputV6 } from './schemas.ts';
-import { acceptedByTheChange, openChoices, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { acceptedByTheChange, confirmedInPart, openChoices, rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
 import { singleUnitKey, type ExplanationPart, type FindingKind } from './vocabulary.ts';
 
@@ -707,7 +707,8 @@ export function findingsLeftAsIs(review: ReviewState): string[] {
  * 4 to (`DecisionFacts`): a fix or a question; whether the fix departs from
  * a written rule; the count of options the question records; and whether
  * a verifier examined the finding's PLAUSIBLE verdict and recorded why it
- * is not confirmed. The decision as decided, which no answer changes (R6
+ * is not confirmed, or whether the finding is confirmed in part. The
+ * decision as decided, which no answer changes (R6
  * of the review in the writer's words).
  */
 export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts> {
@@ -717,11 +718,13 @@ export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts>
     const decision = decided.get(entry.finding.id);
     if (!acting.has(entry.finding.id) || decision === undefined || decision.decision === 'leave') return [];
     const { resolution } = entry;
+    const inPart = confirmedInPart(entry) !== null;
     return [[entry.finding.id, {
       decision: decision.decision,
       departs: decision.decision === 'fix' && decision.departure !== null,
       options: decision.decision === 'ask' ? decision.ask.options.length : 0,
-      unconfirmed: resolution.verdict === 'PLAUSIBLE' && !resolution.unverified && resolution.unconfirmed !== null,
+      unconfirmed: inPart || (resolution.verdict === 'PLAUSIBLE' && !resolution.unverified && resolution.unconfirmed !== null),
+      inPart,
     }]];
   }));
 }
