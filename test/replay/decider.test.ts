@@ -303,6 +303,20 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.equal((JSON.parse(read(otherOutput, factsFileName)) as { settingsFrom: string }).settingsFrom, 'policy');
   });
 
+  it('has facts of an accepted answer that do not typecheck without what the gate\'s metrics read', () => {
+    // The typecheck is the assertion: each directive fails `npm run typecheck` if the facts could lack the field again.
+    type Accepted = DeciderReplayFacts & { readonly accepted: true };
+    void ((facts: Accepted): DeciderReplayFacts => facts);
+    // @ts-expect-error: an accepted answer always has its needs of a person
+    void ((facts: Omit<Accepted, 'needsAPerson'>): DeciderReplayFacts => facts);
+    // @ts-expect-error: an accepted answer always has its fixes
+    void ((facts: Omit<Accepted, 'fixes'>): DeciderReplayFacts => facts);
+    // @ts-expect-error: an accepted answer always has its findings on added lines, without which demand-of refuses the replay
+    void ((facts: Omit<Accepted, 'addedLines'>): DeciderReplayFacts => facts);
+    // @ts-expect-error: an accepted answer always has its choices
+    void ((facts: Omit<Accepted, 'choices'>): DeciderReplayFacts => facts);
+  });
+
   it('runs with the model and the effort that the flags name, and says in the facts and the log which settings they named', async () => {
     box.script({ decider: { output: deciderAnswer([{}, {}, { decision: 'leave', reason: 'settled', settledFor: ['SWEEP-1'] }]) } });
     const run = async (change: Partial<DeciderReplayOptions>) => {
