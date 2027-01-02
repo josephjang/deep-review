@@ -8,6 +8,7 @@
 import type { RankedFinding, Spend } from '../checkpoint/events.ts';
 import { counted, factsTable, idList, listed } from '../review/markdown.ts';
 import { severities, type Severity, type Verdict } from '../review/vocabulary.ts';
+import { pairsOf } from './samples.ts';
 import { axisNames, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisReading, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
 
 /** A count and its share of a whole, from 0 to 1, or null when the whole is empty. */
@@ -156,11 +157,8 @@ export function rankingFacts(ranking: readonly RankedFinding[], verdictOf: (id: 
 }
 
 /** Each pair of candidates that stand in one finding, as one key whatever their order. */
-function pairsOf(ranking: readonly RankedFinding[]): Set<string> {
-  return new Set(ranking.flatMap((finding) => {
-    const ids = candidatesOf(finding).sort();
-    return ids.flatMap((one, index) => ids.slice(index + 1).map((other) => `${one} ${other}`));
-  }));
+function mergedPairs(ranking: readonly RankedFinding[]): Set<string> {
+  return new Set(ranking.flatMap((finding) => pairsOf(candidatesOf(finding).sort()).map(([one, other]) => `${one} ${other}`)));
 }
 
 /** How `replayed` differs from `recorded`, two rankings of the same candidates. */
@@ -173,8 +171,8 @@ export function compareRankings(recorded: readonly RankedFinding[], replayed: re
     if (match === undefined) throw new Error(`The replayed ranking holds no candidate ${finding.id}, which the recorded one does`);
     return { finding, match };
   });
-  const recordedPairs = pairsOf(recorded);
-  const replayedPairs = pairsOf(replayed);
+  const recordedPairs = mergedPairs(recorded);
+  const replayedPairs = mergedPairs(replayed);
   const both = [...recordedPairs].filter((pair) => replayedPairs.has(pair)).length;
   const matchedBy = replayed.map((finding) => ({ finding, recorded: matches.filter(({ match }) => match === finding).map((entry) => entry.finding.id) }));
   return {
