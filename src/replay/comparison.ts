@@ -21,6 +21,11 @@ export interface SameAsRecorded {
   readonly scopeBlock: boolean;
 }
 
+/** Why the prompt of a replay could not be compared with the recorded one, so that nobody knows which of its parts are the recorded ones. */
+export interface NotCompared {
+  readonly notCompared: string;
+}
+
 /** The prompt of a replay, whole and in its parts, with what the recorded prompt is read with. */
 export interface ComparedPrompt {
   readonly prompt: string;
@@ -65,9 +70,10 @@ function endsWithBlock(recordedPrompt: string, block: string, places: PromptRewr
   }
 }
 
-/** The line of the log that says which parts of the prompt are the recorded ones. */
-export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded): string =>
-  `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`;
+/** The line of the log that says which parts of the prompt are the recorded ones, or why that is not known. */
+export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded | NotCompared): string => ('notCompared' in same
+  ? `it is not known whether the role prompt of ${rolesRoot}, the task and the scope block are the ones the recorded worker was sent, since its prompt could not be compared: ${same.notCompared}`
+  : `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`);
 
 /** What one side of a comparison ran on. */
 export interface ComparedWorker {
@@ -78,12 +84,14 @@ export interface ComparedWorker {
 
 const workerWords = ({ runtime, model, effort }: ComparedWorker): string => `${runtime} ${model} at effort ${effort}`;
 
-/** The first lines of a comparison: what each side ran on, and whether both workers were sent the same role prompt, the same task and the same scope block. */
-export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded): string[] {
+/** The first lines of a comparison: what each side ran on, and whether both workers were sent the same role prompt, the same task and the same scope block, or why that is not known. */
+export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded | NotCompared): string[] {
   const recordedOr = (is: boolean): string => (is ? 'the recorded one' : 'not the recorded one');
   return [
     `Recorded: ${workerWords(recorded)}. Replayed: ${workerWords(replayed)}.`,
-    `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
+    'notCompared' in same
+      ? `It is not known whether the role prompt, the task and the scope block of the replay are the recorded ones, since the recorded prompt could not be compared: ${same.notCompared}.`
+      : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
   ];
 }
 

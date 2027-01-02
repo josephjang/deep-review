@@ -8,7 +8,7 @@
 import type { FoldedDecision, RankedFinding, Spend } from '../checkpoint/events.ts';
 import { capitalized, factsTable, idList } from '../review/markdown.ts';
 import { decisionCounts, decisionKinds, leaveReasons, severities, type DecisionKind, type LeaveReason, type Severity } from '../review/vocabulary.ts';
-import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
+import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded } from './comparison.ts';
 import { readingWords, readSeverityValues, severityAxes, type AxisReading, type AxisValue } from './severity-values.ts';
 
 type Effect = AxisValue<'effect'>;
@@ -110,20 +110,23 @@ export function compareDecisions(findings: readonly ReadFinding[], recorded: rea
   return { same: both.length - changed.length - otherReason.length, changed, otherReason };
 }
 
-/** One decider of the comparison: what it ran on, what its decisions say, what its workers spent, and whether the worker that gave them was told of a refused answer. */
+/** One decider of the comparison: what it ran on, what its decisions say, what its workers spent, and whether the worker that gave them was told of a refused answer, which is null when its prompt could not be read. */
 export interface DecisionSide extends ComparedWorker {
   readonly facts: DecisionFacts;
   readonly spend: Spend;
-  readonly toldOfRefusal: boolean;
+  readonly toldOfRefusal: boolean | null;
 }
 
 const decisionWords = ({ decision, leave }: GivenDecision): string => `\`${decision}\`${leave === null ? '' : ` as \`${leave}\``}`;
 
-/** The comparison as Markdown: the facts of both deciders side by side, then each finding that they did not decide alike. `same` says whether both workers were sent the same role prompt, the same task and the same scope block. */
-export function renderDecisionComparison(run: string, recorded: DecisionSide, replayed: DecisionSide, comparison: DecisionComparison, findings: readonly ReadFinding[], same: SameAsRecorded): string {
+/** The comparison as Markdown: the facts of both deciders side by side, then each finding that they did not decide alike. `same` says whether both workers were sent the same role prompt, the same task and the same scope block, or why that is not known. */
+export function renderDecisionComparison(run: string, recorded: DecisionSide, replayed: DecisionSide, comparison: DecisionComparison, findings: readonly ReadFinding[], same: SameAsRecorded | NotCompared): string {
   const sides = [['recorded', recorded], ['replayed', replayed]] as const;
   const row = (name: string, read: (facts: DecisionFacts) => number): string[] => [name, String(read(recorded.facts)), String(read(replayed.facts))];
-  const told = sides.filter(([, side]) => side.toldOfRefusal).map(([name]) => `The ${name} decisions come from a later worker, which was also told what the check refused an earlier answer for.`);
+  const told = sides.flatMap(([name, { toldOfRefusal }]) => {
+    if (toldOfRefusal === null) return [`For the same reason it is not known whether the worker that gave the ${name} decisions was told what the check refused an earlier answer for.`];
+    return toldOfRefusal ? [`The ${name} decisions come from a later worker, which was also told what the check refused an earlier answer for.`] : [];
+  });
   /** A table with one row for each key, and in it the findings and both counts of each decision. */
   const countsTable = <K extends string>(label: string, keys: readonly K[], nameOf: (key: K) => string, read: (facts: DecisionFacts) => Readonly<Record<K, DecisionCounts>>): string[] => factsTable(
     [label, 'Findings', ...sides.flatMap(([name]) => decisionKinds.map((kind) => `${name} \`${kind}\``))],

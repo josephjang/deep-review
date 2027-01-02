@@ -173,7 +173,7 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     for (const printTask of [true, false]) {
       const { outcome, facts, lines } = await replayOf(box, { checkpoint, printTask, output: join(box.directory, `replay-${String(printTask)}`) });
 
-      assert.deepEqual(facts.recorded, { workerId: null, runtime: null, model: null, effort: null, toldOfRefusal: false, spend: null, decisions: null, noDecisions: reason });
+      assert.deepEqual(facts.recorded, { workerId: null, runtime: null, model: null, effort: null, toldOfRefusal: false, promptNotCompared: null, spend: null, decisions: null, noDecisions: reason });
       assert.deepEqual([facts.sameAsRecorded, facts.comparison, facts.settingsFrom, outcome.comparison], [null, null, 'policy', null]);
       assert.deepEqual([facts.accepted, facts.replayed?.decisions], printTask ? [false, undefined] : [true, { fix: 2, leave: 1, ask: 0 }]);
       assert.ok(lines.includes(`no recorded decisions are compared: ${reason}`), lines.join('\n'));

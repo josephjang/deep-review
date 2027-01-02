@@ -462,6 +462,51 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     }
   });
 
+  it('replays a run whose recorded decider prompt, or a file that only its comparison reads, cannot be read, and says why the prompts are not compared', async () => {
+    const rows = recordedRows();
+    const decider = rows.find((row) => row.kind === 'worker.launched' && (JSON.parse(row.payload) as WorkerLaunch).label!.startsWith('decider '))!;
+    const launch = JSON.parse(decider.payload) as WorkerLaunch;
+    const body = box.run().scope!.pullRequest!.body!;
+    const without = (sha256: string) => (): string => {
+      const root = checkpointOf(rows);
+      rmSync(join(root, evidenceDirectoryName, sha256));
+      return root;
+    };
+    box.script({ decider: { output: recordedAnswer } });
+    for (const [name, rootOf, reason] of [
+      ['no-prompt', without(launch.prompt.sha256), `Evidence is missing: ${launch.prompt.sha256}`],
+      ['no-pull-request-body', without(body.sha256), `Evidence is missing: ${body.sha256}`],
+      ['no-task-section', () => checkpointOf(rows.map((row) => (row === decider ? { ...row, payload: JSON.stringify({ ...launch, prompt: box.checkpoint.evidence.put('A prompt with no task.') }) } : row))), 'The recorded prompt has no task section, so its role prompt cannot be told from its task'],
+    ] as const) {
+      const root = rootOf();
+      for (const printTask of [true, false]) {
+        const output = newDirectory(name);
+        const lines: string[] = [];
+
+        const outcome = await replay({ checkpoint: root, output, printTask, log: (line) => lines.push(line) });
+
+        const { recorded, sameAsRecorded, comparison } = factsOf(output);
+        assert.deepEqual([sameAsRecorded, recorded.toldOfRefusal, recorded.promptNotCompared, recorded.decisions!.decisions], [null, null, reason, { fix: 2, leave: 1, ask: 0 }], name);
+        assert.ok(lines.includes(`it is not known whether the role prompt of ${box.rolesRoot}, the task and the scope block are the ones the recorded worker was sent, since its prompt could not be compared: ${reason}`), lines.join('\n'));
+        assert.ok(!lines.some((line) => line.includes('the one the recorded worker was sent')), lines.join('\n'));
+        assert.equal(comparison?.same, printTask ? undefined : 3, 'the decisions are still compared');
+        if (printTask) continue;
+        const written = readFileSync(outcome.comparison!, 'utf8');
+        assert.ok(written.includes(`\nIt is not known whether the role prompt, the task and the scope block of the replay are the recorded ones, since the recorded prompt could not be compared: ${reason}.\nFor the same reason it is not known whether the worker that gave the recorded decisions was told what the check refused an earlier answer for.\n`), written);
+        assert.doesNotMatch(written, /not the recorded one|later worker/);
+      }
+    }
+  });
+
+  it('stops when a file that the prompt of the replay itself needs cannot be read', async () => {
+    const root = checkpointOf(recordedRows());
+    const { patch } = box.run().scope!;
+    rmSync(join(root, evidenceDirectoryName, patch.sha256));
+    const output = newDirectory('no-patch');
+    await assert.rejects(replay({ checkpoint: root, output, printTask: true }), { name: 'EvidenceError', message: `Evidence is missing: ${patch.sha256}` });
+    assert.ok(!existsSync(output));
+  });
+
   it('replays a run that recorded no decisions, and compares nothing', async () => {
     const rows = recordedRows();
     const root = checkpointOf(rows.slice(0, rows.findIndex((row) => row.kind === 'decisions.recorded')));
