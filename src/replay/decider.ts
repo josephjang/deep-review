@@ -31,7 +31,6 @@ import { EvidenceStore } from '../evidence/store.ts';
 import { briefOf } from '../review/brief.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
-import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { dryRunLines } from '../review/publish.ts';
@@ -42,7 +41,6 @@ import { checkDecisions, deciderOutputSchemaFor, type DeciderOutput, type Decide
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { deciderTask } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
-import { assembleRoles } from '../roles/assemble.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord } from './attempts.ts';
@@ -51,7 +49,7 @@ import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replaySettings } from './settings.ts';
+import { logToolsPath, replayedRole } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
 export const factsFileName = 'facts.json';
@@ -311,10 +309,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
-  const roles = assembleRoles(options.rolesRoot);
-  const assembled = roles.find((candidate) => candidate.key === role);
-  if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
-  const settings = replaySettings({ resolved: resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), role, adapter, state, recorded: recordedDeciderLaunch(state) });
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: recordedDeciderLaunch(state) });
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []) }, block);

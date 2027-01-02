@@ -7,8 +7,9 @@
 import type { Effort, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { settingOf } from '../config/record.ts';
-import { pinnedRole, type ResolvedPolicy } from '../review/policy.ts';
+import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import type { ReviewRole } from '../review/vocabulary.ts';
+import { assembleRoles, type AssembledRole } from '../roles/assemble.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import type { PinnedRuntimeOptions } from '../runtime/runtimes.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -25,6 +26,16 @@ export interface ReplaySettings {
   readonly toolsPath: readonly string[];
 }
 
+/** The worker to replay: its role, the runtime it runs on, the run with the launch it recorded for the role, if any, and the settings that the operator names. */
+interface ReplayedWorker {
+  readonly role: ReviewRole;
+  readonly adapter: RuntimeAdapter;
+  readonly state: RunState;
+  readonly recorded: WorkerLaunch | null;
+  readonly model?: string | undefined;
+  readonly effort?: Effort | undefined;
+}
+
 /**
  * The settings a replayed worker of `role` runs with. On the runtime that
  * the recorded worker ran on, they are what its launch recorded, so the
@@ -34,15 +45,7 @@ export interface ReplaySettings {
  * operator names replaces that one setting in either case, and the
  * directories of `tools.path` are the run's in each case.
  */
-export function replaySettings({ resolved, role, adapter, state, recorded, model, effort: named }: {
-  readonly resolved: ResolvedPolicy;
-  readonly role: ReviewRole;
-  readonly adapter: RuntimeAdapter;
-  readonly state: RunState;
-  readonly recorded: WorkerLaunch | null;
-  readonly model?: string | undefined;
-  readonly effort?: Effort | undefined;
-}): ReplaySettings {
+export function replaySettings({ resolved, role, adapter, state, recorded, model, effort: named }: ReplayedWorker & { readonly resolved: ResolvedPolicy }): ReplaySettings {
   const policy = pinnedRole(resolved.roles, role);
   const launch = recorded?.runtime === adapter.name ? recorded : null;
   const source = launch ?? policy;
@@ -61,6 +64,20 @@ export function replaySettings({ resolved, role, adapter, state, recorded, model
     // A continuation records directories of its own for the fix pass, and each replayed role ran before it with those that the run started with.
     toolsPath: configuration === null ? [] : settingOf({ ...configuration, fixSettings: null }, 'tools.path').value ?? [],
   };
+}
+
+/**
+ * The role of a replayed worker as the roles directory `rolesRoot`
+ * assembles it, and the settings it runs with, for a replay of one worker
+ * at a time. Refused when the directory assembles no such role. The replays
+ * of the verifiers and the assessor call `replaySettings` themselves, since
+ * they also read from the policy how many workers run at once.
+ */
+export function replayedRole({ rolesRoot, platform, ...worker }: ReplayedWorker & { readonly rolesRoot: string; readonly platform: NodeJS.Platform }): { readonly assembled: AssembledRole; readonly settings: ReplaySettings } {
+  const roles = assembleRoles(rolesRoot);
+  const assembled = roles.find((candidate) => candidate.key === worker.role);
+  if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${rolesRoot} assembles no ${worker.role} role`);
+  return { assembled, settings: replaySettings({ ...worker, resolved: resolvePolicy(readPolicy(rolesRoot), roles, worker.adapter, {}, platform) }) };
 }
 
 /** Say which directories a replayed worker finds first on its PATH, so the operator sees why its preflight or its shell finds a tool; nothing when there are none. */
