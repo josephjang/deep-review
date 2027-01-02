@@ -70,7 +70,9 @@ After the line `Where:`, the block of each mixed finding has one line for each c
 
 ### R3: A reason that the ledger does not have
 
-When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too. When more than one candidate is not confirmed, a label with the places takes the place of each fixed sentence (PD4). The form `requests` needs none, because each run with that form records the kind.
+When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has.
+
+The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too. When more than one candidate is not confirmed, a label with the places takes the place of each fixed sentence (PD4). The form `requests` needs none, because each run with that form records the kind.
 
 For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place. It gets the cleaning and the limits of each other recorded text.
 
@@ -252,8 +254,14 @@ The task gives the verdict, the candidates and the instruction for a finding tha
 
 ## Verification
 
-On 2027-01-02, `npm run check` passed at the head of this change, with 5,833 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts`, `test/review/merged-verdicts-restored.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
+On 2027-01-02, `npm run check` passed at the head of this change, with 5,909 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts`, `test/review/merged-verdicts-restored.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
 
 For T2, a script gave each surface of the recorded reviews with the code before this change and with the code after it. The surfaces are the block of each finding, the brief, the JSON, the task of the writer and the posted review. In the 45 recorded reviews of this repository, with 934 findings, only the block of a mixed finding changed in the report. Each other surface changed only in a review with a finding that is confirmed in part, and no JSON changed. The same script gave the same result for 37 recorded reviews of other repositories, with 1,032 findings. The author keeps these reviews and the script outside the repository.
 
 The built engine then showed the example of the problem part. For finding 2 of the review of pull request #184, `report --finding 2` says `Fixed. Major, CONFIRMED in part.` It says that the candidate `DESIGN-6` is CONFIRMED. For the candidates `REMOVALS-2` and `SCAN-4`, it gives the fact that the verifier did not settle. The form `report` of the same review says `Verdict: CONFIRMED in part`, and its fold gives the two facts.
+
+The review of pull request #201 is a run of deep-review with the engine of this change, run `64beb431`. It gave 25 findings, each of them minor, and no question. Its fix pass fixed 22 findings, and a commit of this change names each of them. The build, the type check, lint and the tests passed after the fixes. The review left 3 findings as they are: RK1 accepts one, and the other two describe behavior that this proposal intends.
+
+A second review read only the fixes and found two small points. The failure of an earlier answer now keeps its words in a review with no finding confirmed in part (R11). PD4 now names the case of two candidates with one place. The comparison of T2 ran again after all fixes, on the same recorded reviews, and gave the same result.
+
+One point is not verified. No finding of run `64beb431` was confirmed in part, so no real writer got the new instruction of R7. The tests use a fake writer. The first review with such a finding will show how a real writer follows it.
