@@ -104,7 +104,7 @@ describe('noReportWords (R9 of the questions in the chat)', () => {
   });
 });
 
-/** The three ways a run sets its report aside and works again. */
+/** A run that works again in an answer pass. */
 const passing = (): History => decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] });
 /** A reopening as the fold holds it, on a run whose report it set aside. */
 function reopened(): RunState {
