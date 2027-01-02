@@ -112,10 +112,9 @@ export function readableNowWords(readable: ReadableNow | null): string {
   if (readable === null) return '';
   const run = shortRunId(readable.run);
   if (readable.kind === 'earlier-report') return `. Run ${run} wrote a report before this step, and that report can be read now: ${readable.path}`;
-  const one = readable.count === 1;
-  const decisions = !readable.decided ? 'with no decision recorded' : one ? 'with its decision' : 'each with its decision';
-  const fields = readable.decided ? 'review.ranking and review.decisions' : 'review.ranking';
-  return `. Run ${run} has ${counted(readable.count, 'finding', 'findings')}, ${decisions}, and ${one ? 'it' : 'they'} can be read now: deep-review status --run ${run} --json gives ${one ? 'it' : 'them'} in ${fields}. The status command changes nothing, and its output is not the report.`;
+  const [each, they, them] = readable.count === 1 ? ['with its decision', 'it', 'it'] : ['each with its decision', 'they', 'them'];
+  const [decisions, fields] = readable.decided ? [each, 'review.ranking and review.decisions'] : ['with no decision recorded', 'review.ranking'];
+  return `. Run ${run} has ${counted(readable.count, 'finding', 'findings')}, ${decisions}, and ${they} can be read now: deep-review status --run ${run} --json gives ${them} in ${fields}. The status command changes nothing, and its output is not the report.`;
 }
 
 /** A run `report` passed over: its id, and why it has no report, in the words of `noReportWords`. */
