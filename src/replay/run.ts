@@ -129,7 +129,7 @@ export interface ReplayOutcome {
   readonly spend: SampleSpend;
 }
 
-/** What one sample's verifiers are launched with, and how many run at once. */
+/** What one sample's verifiers are launched with, apart from `toolsPath`, which this replay does not pass to them, and how many run at once. */
 type VerifierSettings = ReplaySettings & { readonly concurrency: number };
 
 /** A path as the file system names it: the real path of its nearest existing ancestor, with the parts not created yet joined on. */

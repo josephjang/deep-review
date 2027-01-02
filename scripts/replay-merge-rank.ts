@@ -17,11 +17,11 @@
 // them: no change for a run of committed changes, and exactly the
 // uncommitted changes that the run reviewed for a run of those. A tree
 // that differs is refused, and the refusal names each file. --output must
-// be absent or empty. --model and --effort are the recorded worker's by
-// default on its own runtime, and the role policy's on another. --roles is
-// this checkout's roles/ by default. --print-task writes the prompt of the
-// first attempt and the facts of the recorded ranking, and launches
-// nothing.
+// be absent or empty, and outside the tree and the recorded checkpoint.
+// --model and --effort are the recorded worker's by default on its own
+// runtime, and the role policy's on another. --roles is this checkout's
+// roles/ by default. --print-task writes the prompt of the first attempt
+// and the facts of the recorded ranking, and launches nothing.
 // A run that read related repositories gets its related trees made again
 // under <output>/related, from the run's store, which is only read, from a
 // clone that related.clones of this machine names, or else from the
