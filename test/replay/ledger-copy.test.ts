@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { Ledger, ledgerFileName } from '../../src/checkpoint/ledger.ts';
-import { snapshotLedger } from '../../src/replay/ledger-copy.ts';
+import { ReplayRefusedError } from '../../src/replay/errors.ts';
+import { maxLedgerCopies, snapshotLedger } from '../../src/replay/ledger-copy.ts';
 
 const runId = 'run-1';
 const logName = `${ledgerFileName}-wal`;
@@ -91,6 +92,27 @@ describe('snapshotLedger', () => {
     assert.deepEqual(copied, [ledgerFileName, logName, ledgerFileName, logName, ledgerFileName].map((name) => join(recorded, name)), 'copied again after the event, and again when the close removed the log');
     assert.deepEqual(readdirSync(recorded), [ledgerFileName]);
     assert.deepEqual(kindsIn(copy), ['first', 'second', 'third', 'fourth']);
+  });
+
+  it('refuses a ledger that changes during each copy, and leaves no copy that is not known to be whole', () => {
+    const run = Ledger.open(recorded);
+    let ledgers = 0;
+    try {
+      assert.throws(() => {
+        snapshotLedger(join(recorded, ledgerFileName), copy, (from, to) => {
+          copyFileSync(from, to);
+          if (from.endsWith(logName)) return;
+          ledgers += 1;
+          append(run, `during copy ${String(ledgers)}`);
+        });
+      }, (error: unknown) => error instanceof ReplayRefusedError && error.message.startsWith(`The ledger ${join(recorded, ledgerFileName)} changed during each of ${String(maxLedgerCopies)} copies, `));
+    } finally {
+      run.close();
+    }
+
+    assert.equal(ledgers, maxLedgerCopies);
+    assert.deepEqual(readdirSync(copy), []);
+    assert.equal(kindsIn(recorded).length, 2 + maxLedgerCopies, 'the run lost no event');
   });
 
   it('throws an error that no change of the ledger explains, and does not copy without end', () => {

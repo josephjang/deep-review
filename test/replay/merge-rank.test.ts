@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
-import type { EventRow } from '../../src/checkpoint/ledger.ts';
+import { ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
 import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
 import { readRecordedRun } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
@@ -20,6 +21,7 @@ import { firstOnPath, withToolsPath, writeRecordedCheckpoint } from '../helpers/
 import { ReviewSandbox, reportText } from '../helpers/review-sandbox.ts';
 
 const replayScript = resolve(import.meta.dirname, '../../scripts/replay-merge-rank.ts');
+const ledgerModule = resolve(import.meta.dirname, '../../src/checkpoint/ledger.ts');
 
 /** One finding of a merge-rank answer over the candidates [0] SCAN-1, [1] SCAN-2 and [2] SWEEP-1. */
 const ranked = (primary: number, severity: string, values: string, members: number[] = []) => {
@@ -136,6 +138,27 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     const comparison = readFileSync(join(output, comparisonFileName), 'utf8');
     assert.ok(comparison.includes('- SCAN-1: critical to major. Recorded: effect wrong, reach common, recovery unnoticed. Replayed: effect wrong, reach common, recovery needs-fix.'), comparison);
     assert.deepEqual(directoryContents(recordedRoot), before, 'no file of the recorded checkpoint was made, written or removed');
+  });
+
+  it('replays a run whose engine was killed, and leaves each file of its checkpoint as it was, the log of the ledger and its index included', async () => {
+    const root = checkpointOf(rows.slice(0, -1));
+    const { kind, version, payload, recordedAt, engine } = rows.at(-1)!;
+    // The process that writes the last event is killed with the ledger open, so the event is in the log alone.
+    const writes = `
+      const { Ledger } = await import(process.argv[1]);
+      const event = JSON.parse(process.argv[3]);
+      Ledger.open(process.argv[2]).write((tx) => tx.insertEvent(event));
+      process.kill(process.pid, 'SIGKILL');
+    `;
+    const killed = spawnSync(process.execPath, ['--input-type=module', '--eval', writes, pathToFileURL(ledgerModule).href, root, JSON.stringify({ runId, kind, version, payload, recordedAt, engine })], { encoding: 'utf8' });
+    assert.notEqual(killed.status, 0, killed.stderr);
+    for (const name of [`${ledgerFileName}-wal`, `${ledgerFileName}-shm`]) assert.ok(statSync(join(root, name)).size > 0, `${name} is left: ${killed.stderr}`);
+
+    const before = directoryContents(root);
+    assert.equal(readRecordedRun(root, runId).events.at(-1)!.kind, kind, 'the event that only the log holds is read');
+    const outcome = await replay({ 'merge-rank': { output: replayedAnswer } }, { output: newDirectory('killed'), checkpoint: root });
+    assert.notEqual(outcome.ranking, null);
+    assert.deepEqual(directoryContents(root), before, 'no file of the recorded checkpoint was made, written or removed');
   });
 
   it('launches one more worker with the same prompt when the check refuses the first answer, and counts what both spent', async () => {
