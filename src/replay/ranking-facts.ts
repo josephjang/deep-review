@@ -44,7 +44,7 @@ export interface MergedFinding {
 export interface RankingFacts {
   readonly findings: number;
   readonly severities: Readonly<Record<Severity, Share>>;
-  /** How many reasons name each value of each axis, and how many name none or more than one, which count under no value. */
+  /** How many reasons give each value of each axis, and how many give the axis none or more than one, which count under no value. A reason that takes one value and names another that also fits counts under the one it takes. */
   readonly values: { readonly [A in SeverityAxis]: Readonly<Record<AxisValue<A>, number>> & { readonly notRead: number } };
   /** Among the findings with the effect `loss` or `wrong`: those with the recovery `unnoticed`, as a share of the ones whose recovery was read, and the ones whose recovery was not. */
   readonly unnoticedOfLossOrWrong: Share & { readonly of: number; readonly recoveryNotRead: number };
@@ -251,7 +251,7 @@ export function renderRankingComparison(run: string, recorded: RankingSide, repl
     '',
     '## The three values that the reasons name',
     '',
-    'A value is read from the words of the reason. "Not read" counts the reasons that name no value of the axis, or more than one.',
+    'A value is read from the words of the reason. "Not read" counts the reasons that give the axis no value, or more than one, as in `none to costly`. A value that a reason only names beside the one it takes does not count.',
     '',
     ...factsTable(['Axis', 'Value', 'Recorded', 'Replayed'], axisNames.flatMap((axis) => [...severityAxes[axis], 'notRead'].map((value) => [axis, value === 'notRead' ? 'not read' : value, ...sidesOf(one, other, (facts) => (facts.values[axis] as Readonly<Record<string, number>>)[value]!)]))),
     '',

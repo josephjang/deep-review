@@ -51,6 +51,13 @@ describe('rankingFacts', () => {
     assert.deepEqual(rankingFacts(criticals, () => 'CONFIRMED').critical, { count: 10, fromTable: 2, raisedForUnnoticed: 1, againstRubric: 3, notRead: 4 });
   });
 
+  it('counts a reason that names another value beside the one it takes under the value it takes, and one that gives an axis two values as not read', () => {
+    const reasons = ['Effect wrong (loss also fits; the lower is taken). Reach common, always also fits. Recovery needs-fix.', 'Effect none to costly. Reach rare. Recovery needs-fix.'];
+    const { values } = rankingFacts(reasons.map((reason, index) => ({ id: `A-${String(index)}`, members: [], severity: 'minor', summary: 's', reason })), () => 'CONFIRMED');
+    assert.deepEqual(values.effect, { loss: 0, wrong: 1, costly: 0, none: 0, notRead: 1 });
+    assert.deepEqual(values.reach, { always: 0, common: 1, rare: 1, notRead: 0 });
+  });
+
   it('gives the findings with more than one candidate, and which hold both verdicts', () => {
     assert.deepEqual(facts.merged, {
       count: 2,
@@ -112,6 +119,7 @@ describe('renderRankingComparison', () => {
     for (const line of [
       'Recorded: codex model-a at effort high. Replayed: claude model-b at effort low.',
       'The role prompt of the replay is not the recorded one, its task, which lists the findings, is the recorded one, and its scope block, which gives the conventions, the account of the change and the patch, is not the recorded one, apart from the paths.',
+      'A value is read from the words of the reason. "Not read" counts the reasons that give the axis no value, or more than one, as in `none to costly`. A value that a reason only names beside the one it takes does not count.',
       '| critical | 4 (57%) | 2 (25%) |',
       '| recovery | not read | 2 | 1 |',
       '| `critical` raised from `major` for `unnoticed` | 1 | 0 |',
