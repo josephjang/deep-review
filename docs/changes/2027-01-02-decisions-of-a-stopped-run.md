@@ -42,11 +42,13 @@ The messages give no number of questions. Issue [#182](https://github.com/joseph
 
 ### R1: `review` names the findings on the line of the action
 
-When `review` stops before the report and the record contains the findings, the line `action:` of stderr gets three more facts after the action. They are the number of the findings, if each has its decision, and the command that gives them. The line also says that the status command changes nothing and that its output is not the report. This is an example:
+When `review` stops with a blocker and the record contains the findings, the line `action:` of stderr gets three more facts after the action. They are the number of the findings, if each has its decision, and the command that gives them. The line also says that the status command changes nothing and that its output is not the report. This is an example:
 
 ```text
 action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run fd604c66 has 57 findings, each with its decision, and they can be read now: deep-review status --run fd604c66 --json gives them in review.ranking and review.decisions. The status command changes nothing, and its output is not the report.
 ```
+
+`review` can also stop with no blocker: at an error that the engine does not expect, when the runtime no longer passes its check during the run, or when a person ends the process. Such a stop prints no line `action:`, and its messages stay as they are. `report` gives the words for the run after that (R2).
 
 ### R2: Both refusals of `report` name the findings
 
