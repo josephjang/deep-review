@@ -713,12 +713,11 @@ const candidatePlaces = (view: FormView, candidates: readonly Resolved[]): strin
  * a label with the places of those it is about, since `this part` would
  * not say which one it means (PD4).
  */
-function partReason(view: FormView, finding: FindingView, { confirmed, unconfirmed, choices }: MixedVerdicts, say: Speaker, shape: 'folded' | 'inline'): string[] {
+function partReason(view: FormView, finding: FindingView, { confirmed, unconfirmed, choices, choicesByAngle }: MixedVerdicts, say: Speaker, shape: 'folded' | 'inline'): string[] {
   const { words } = view;
   const factsLeft = unconfirmed.flatMap(({ resolution }) => (resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
   const unexamined = unconfirmed.filter(({ resolution }) => resolution.unverified);
-  const recorded = choices.filter((resolved) => !withoutKind(resolved));
-  const plausible = [...unconfirmed, ...choices.filter(withoutKind)];
+  const plausible = [...unconfirmed, ...choicesByAngle];
   const before = plausible.filter(withoutKind);
   const noReason = (candidates: readonly Resolved[], sentence: string, label: string): string[] =>
     (candidates.length === 0 ? [] : [plausible.length === 1 ? sentence : factsLine([[label, candidatePlaces(view, candidates)]])]);
@@ -727,7 +726,7 @@ function partReason(view: FormView, finding: FindingView, { confirmed, unconfirm
   const places = factsLine([
     ['CONFIRMED', candidatePlaces(view, confirmed)],
     ['PLAUSIBLE', candidatePlaces(view, plausible)],
-    ...(recorded.length === 0 ? [] : [[words.inPartChoiceLabel, candidatePlaces(view, recorded)] as const]),
+    ...(choices.length === 0 ? [] : [[words.inPartChoiceLabel, candidatePlaces(view, choices)] as const]),
   ]);
   const written = shape === 'folded' ? finding.written?.unconfirmed ?? null : null;
   const texts = [
