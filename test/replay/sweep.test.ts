@@ -308,6 +308,27 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.match(unread.recorded.missing!, /^this engine cannot read decisions\.recorded@99 at sequence \d+, written by engine \S+$/);
   });
 
+  it('says that the cost of the recorded checks is not known, and never a part of it, when this engine cannot read an event before they ended', async () => {
+    const unreadAt = async (kind: string) => {
+      const at = rows.findIndex((row, index) => index > answeredAt() && row.kind === kind);
+      const output = newDirectory('unread');
+      const { facts: { recorded } } = await replay({ sweep: sweepScript.sweep! }, { output, checkpoint: checkpointOf(rows.map((row, index) => (index === at ? { ...row, version: 99 } : row))) });
+      return { spend: recorded.checksSpend, reason: recorded.checksSpendNotKnown, missing: recorded.missing, markdown: text(output, comparisonFileName) };
+    };
+    // The first event after the answer comes before every check, and the first verdict between the two verifiers.
+    for (const kind of ['phase.finished', 'verdicts.recorded']) {
+      const { spend, reason, markdown } = await unreadAt(kind);
+      assert.equal(spend, null, kind);
+      assert.match(reason!, new RegExp(`^this engine cannot read ${kind.replace('.', '\\.')}@99 at sequence \\d+, written by engine \\S+$`));
+      assert.ok(markdown.includes('| USD | not known | no worker ran |'), markdown);
+      assert.ok(markdown.endsWith(`\n\nWhat the checks of the recorded candidates spent is not known: ${reason!}.\n`), markdown);
+    }
+    const ranked = await unreadAt('ranking.recorded');
+    assert.match(ranked.missing!, /^this engine cannot read ranking\.recorded@99 /);
+    assert.deepEqual([ranked.spend!.costUsd, ranked.reason], [0.63, null], 'the checks ended before this event');
+    assert.ok(!ranked.markdown.includes('not known: '), ranked.markdown);
+  });
+
   it('runs the sweep and the checkers each with the settings of the recorded worker of the role, or with the policy on another runtime, and gives the flags to the sweep alone', async () => {
     const checkerLabels = Object.values(box.run().workers).map((worker) => worker.launch.label!).filter((label) => /^(deduplication|verifier) /.test(label));
     const root = launchedWith(checkerLabels, { model: 'recorded-checker', effort: 'low' });

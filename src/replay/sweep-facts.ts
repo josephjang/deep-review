@@ -12,7 +12,7 @@ import { codeSpan, factsTable, inlineText } from '../review/markdown.ts';
 import { maxCandidates } from '../review/schemas.ts';
 import { resolutionOf } from '../review/state.ts';
 import { verdicts, type Severity, type Verdict } from '../review/vocabulary.ts';
-import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded } from './comparison.ts';
+import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded, type SideSpend } from './comparison.ts';
 
 /** The finding that holds a candidate: its severity, its decision or null when the run has none, and every candidate in it, with the ones that a deduplication folded into another of them, which says whether the finding stands without this one. */
 export interface CandidateFinding {
@@ -140,11 +140,14 @@ export function compareSweeps(recorded: readonly SweepCandidate[], replayed: rea
   return { rule: placeRule, recorded: ofRecorded, replayed: ofReplayed, recordedWithoutMatch: without(ofRecorded), replayedWithoutMatch: without(ofReplayed) };
 }
 
-/** One sweep of the comparison: what gave it, its facts, what its worker spent, and what its checks spent, or null when no worker ran for them. */
+/** One sweep of the comparison: what gave it, its facts, and what its worker spent. */
 export interface SweepSide extends ComparedWorker {
   readonly facts: SweepFacts;
   readonly spend: Spend;
+  /** What its checks spent, or null when no worker ran for them or `checksSpendNotKnown` gives a reason. */
   readonly checksSpend: Spend | null;
+  /** Why nobody can say what its checks spent, or null when `checksSpend` says it. */
+  readonly checksSpendNotKnown: string | null;
 }
 
 /** What the comparison says beside the two sweeps. */
@@ -164,6 +167,13 @@ function outcomeWords({ duplicateOf, verdict, unverified, finding }: SweepCandid
     ...(finding === null ? [] : [finding.severity, ...(finding.decision === null ? [] : [`decision ${finding.decision}`]), ...(finding.candidates.length === 1 ? [] : [`in one finding with ${finding.candidates.length - 1 === 1 ? 'another candidate' : `${String(finding.candidates.length - 1)} other candidates`}`])]),
   ];
   return words.length === 0 ? null : words.join(', ');
+}
+
+/** The section on what the checks of each side spent, with the reason for a side whose cost is not known. */
+function checksCostLines(recorded: SweepSide, replayed: SweepSide): string[] {
+  const spendOfSide = ({ checksSpend, checksSpendNotKnown }: SweepSide): SideSpend => (checksSpendNotKnown === null ? checksSpend : 'not known');
+  const reasons = ([['recorded', recorded], ['replayed', replayed]] as const).flatMap(([side, { checksSpendNotKnown }]) => (checksSpendNotKnown === null ? [] : ['', `What the checks of the ${side} candidates spent is not known: ${checksSpendNotKnown}.`]));
+  return [...costSection(spendOfSide(recorded), spendOfSide(replayed), 'Cost of the deduplication and the verification after it'), ...reasons];
 }
 
 /** The comparison as Markdown: the counts of both sweeps, then the candidates by place, with both summaries where there are two, since only a person can say whether they describe one defect. */
@@ -220,6 +230,6 @@ export function renderSweepComparison(run: string, recorded: SweepSide, replayed
     '',
     ...costSection(recorded.spend, replayed.spend, 'Cost of the sweep'),
     '',
-    ...costSection(recorded.checksSpend, replayed.checksSpend, 'Cost of the deduplication and the verification after it'),
+    ...checksCostLines(recorded, replayed),
   ].join('\n')}\n`;
 }

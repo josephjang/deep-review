@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EvidenceError } from '../../src/checkpoint/errors.ts';
-import { comparedOrReason } from '../../src/replay/comparison.ts';
+import { comparedOrReason, costSection } from '../../src/replay/comparison.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
+
+describe('costSection', () => {
+  it('tells a side whose cost is not known from one for which no worker ran and from one that reported no cost', () => {
+    const spend = { workers: 1, seconds: 2, costUsd: null, costUnreported: 1, inputTokens: 7, cachedInputTokens: 0, outputTokens: 2 };
+    assert.deepEqual(costSection('not known', null).filter((line) => /^\| (Workers|USD) /.test(line)), ['| Workers | not known | no worker ran |', '| USD | not known | no worker ran |']);
+    assert.ok(costSection(spend, 'not known').includes('| USD | not reported | not known |'));
+  });
+});
 
 describe('comparedOrReason', () => {
   const failing = (error: Error) => () => comparedOrReason(() => {

@@ -109,10 +109,13 @@ export interface SweepReplayFacts extends ReplayedSettingsFacts {
   readonly sameAsRecorded: SameAsRecorded | NotCompared;
   /** The candidates that one answer of a sweep holds at most. */
   readonly limit: number;
-  /** The recorded sweep: the worker that gave it, what the workers of the phase spent, what its deduplication and its verification spent, or null when no worker ran for them, and its facts. */
+  /** The recorded sweep: the worker that gave it, what the workers of the phase spent, what its checks spent, and its facts. */
   readonly recorded: Pick<WorkerLaunch, 'workerId' | 'runtime' | 'model' | 'effort'> & {
     readonly spend: Spend;
+    /** What its deduplication and its verification spent, or null when no worker ran for them or `checksSpendNotKnown` gives a reason. It is never the cost of a part of them. */
     readonly checksSpend: Spend | null;
+    /** Why this engine cannot say what they spent, or null when `checksSpend` says it. */
+    readonly checksSpendNotKnown: string | null;
     /** Why some of its candidates have no verdict, severity or decision here, or null when none lacks one. */
     readonly missing: string | null;
     readonly sweep: SweepFacts;
@@ -177,6 +180,12 @@ function repositoryPathOf(scope: ScopeState, tree: string): PathOf {
 function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): string | null {
   if (sweep.list.every(({ verdict, finding }) => verdict === 'REFUTED' || (finding !== null && finding.decision !== null))) return null;
   return notRead ?? `run ${after.id} recorded no ${after.review!.ranking === null ? 'ranking' : 'decisions'}`;
+}
+
+/** Why the cost of the checks of the recorded candidates is not known, or null when it is: an event that this engine cannot read came before their last phase ended, so workers may have run after it. A blocked phase has not ended, since the run can enter it again. */
+function checksSpendNotKnown({ after, notRead }: SweptRun): string | null {
+  const { status } = after.review!.phases['sweep-verification'];
+  return status === 'pending' || status === 'running' || status === 'blocked' ? notRead : null;
 }
 
 /** The checkers of the new candidates by role, and the facts of each. */
@@ -285,6 +294,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   const checks = settledWorkers(after).filter((worker) => isSweepCheck(worker.launch));
   const pathOf = repositoryPathOf(scope, tree);
   const recordedSweep = sweepFacts(after.review!, pathOf);
+  const notKnown = checksSpendNotKnown(swept);
   const facts: SweepReplayFacts = {
     ...settingsFacts(state.id, adapter.name, settings, options.rolesRoot),
     sameAsRecorded: same,
@@ -295,7 +305,8 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
       model: launch.model,
       effort: launch.effort,
       spend: spendOf(sweeps, recordedAdapter),
-      checksSpend: checks.length === 0 ? null : spendOf(checks, recordedAdapter),
+      checksSpend: notKnown !== null || checks.length === 0 ? null : spendOf(checks, recordedAdapter),
+      checksSpendNotKnown: notKnown,
       missing: missingOutcomes(swept, recordedSweep),
       sweep: recordedSweep,
     },
@@ -361,7 +372,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     write(comparisonFileName, renderSweepComparison(
       state.id,
       { ...facts.recorded, facts: recordedSweep },
-      { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, checksSpend: checked?.spend ?? null },
+      { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, checksSpend: checked?.spend ?? null, checksSpendNotKnown: null },
       comparison,
       { same, recordedMissing: facts.recorded.missing, checks: checked === null ? null : checksLines(adapter.name, checked) },
     ));

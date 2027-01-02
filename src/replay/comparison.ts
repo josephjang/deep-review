@@ -122,9 +122,12 @@ export const listOr = (items: readonly string[], none: string): string[] => (ite
 /** A number a runtime may not report, which is never shown as zero. */
 const reported = (value: number | null, words: (value: number) => string = String): string => (value === null ? 'not reported' : words(value));
 
-/** The section on what the workers of each side spent. A side for which no worker ran is null, and each of its cells says so. */
-export function costSection(recorded: Spend | null, replayed: Spend | null, title = 'Cost'): string[] {
-  const row = (name: string, read: (spend: Spend) => string): string[] => [name, ...[recorded, replayed].map((spend) => (spend === null ? 'no worker ran' : read(spend)))];
+/** What the workers of one side of a comparison spent: null when no worker ran, and `not known` when workers may have run and nobody can say what they spent. */
+export type SideSpend = Spend | 'not known' | null;
+
+/** The section on what the workers of each side spent. Each cell of a side without numbers says why: that no worker ran, or that the cost is not known. */
+export function costSection(recorded: SideSpend, replayed: SideSpend, title = 'Cost'): string[] {
+  const row = (name: string, read: (spend: Spend) => string): string[] => [name, ...[recorded, replayed].map((spend) => (spend === null ? 'no worker ran' : spend === 'not known' ? spend : read(spend)))];
   return [
     `## ${title}`,
     '',
