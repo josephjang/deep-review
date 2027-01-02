@@ -15,8 +15,9 @@
  * the effect of a model, an effort or a role prompt on the decisions can be
  * measured over the same findings. The launch that gave the recorded
  * decisions also gives the settings of the replay, and what the new decider
- * is asked comes only from the run before its decisions. A run that recorded none, or some that this engine
- * cannot read, still replays, and its facts say why nothing is compared.
+ * is asked comes only from the run before its decisions. A run that
+ * recorded none, or some that this engine cannot read, still replays, and
+ * its facts say why nothing is compared.
  *
  * A measurement tool, not part of a review: it reads a copy of the
  * recorded ledger and never writes to the recorded checkpoint, records its
@@ -269,33 +270,33 @@ const deciderLaunches = (state: RunState): WorkerLaunch[] => Object.values(state
  * read, and the decisions or why there are none.
  */
 interface RecordedDecider {
-  readonly launch: WorkerLaunch;
+  /** Null for a run that launched no decider, which has no decisions and no spend either. */
+  readonly launch: WorkerLaunch | null;
   /** Every decider the run launched up to its decisions, or in the whole run when it recorded none, in order. */
   readonly launches: readonly WorkerLaunch[];
-  readonly spend: Spend;
+  readonly spend: Spend | null;
   readonly decisions: readonly FoldedDecision[] | null;
   readonly noDecisions: string | null;
 }
 
 /**
- * The decider of `run`, read with its decisions, or null when it launched
- * none. `state` is the run before its decisions, which the replay is built
- * from. The question of the replay comes from `state` alone; what is read
- * here gives the launch whose settings the replay takes, and the decisions
- * it is compared with. So decisions that this engine cannot read are a
- * reason in the facts and not a refusal.
+ * The decider of `run`, read with its decisions. `state` is the run before
+ * its decisions, and the question of the replay comes from it alone. What
+ * is read here gives the launch whose settings the replay takes, and the
+ * decisions it is compared with, so decisions that this engine cannot read
+ * are a reason in the facts and not a refusal.
  */
-function recordedDecider(run: RecordedRun, state: RunState, runtimes: RuntimeRegistry): RecordedDecider | null {
+function recordedDecider(run: RecordedRun, state: RunState, runtimes: RuntimeRegistry): RecordedDecider {
   const read = foldWithDeciders(run, state);
   const launches = deciderLaunches(read.state);
-  const launch = read.answeredBy === null ? launches.at(-1) : launches.find(({ workerId }) => workerId === read.answeredBy);
-  if (launch === undefined) return null;
+  const answered = launches.find(({ workerId }) => workerId === read.answeredBy) ?? null;
+  const launch = answered ?? launches.at(-1) ?? null;
   return {
     launch,
     launches,
-    spend: spendOf(settledWorkers(read.state).filter((worker) => isDecider(worker.launch)), runtimes.get(launch.runtime)),
-    decisions: read.answeredBy === null ? null : read.state.review!.decisions,
-    noDecisions: read.noDecisions,
+    spend: launch === null ? null : spendOf(settledWorkers(read.state).filter((worker) => isDecider(worker.launch)), runtimes.get(launch.runtime)),
+    decisions: answered === null ? null : read.state.review!.decisions,
+    noDecisions: answered !== null ? null : read.noDecisions ?? `Run ${run.runId} recorded decisions of worker ${read.answeredBy}, which is none of its deciders`,
   };
 }
 
@@ -344,19 +345,19 @@ export interface DeciderReplayFacts extends Partial<DeciderFacts> {
   readonly roles: string;
   /** What the decider ran with in a sentence; absent when nothing was launched. */
   readonly roleNote?: string;
-  /** Null for a run that launched no decider. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
+  /** Null for a run that launched no decider, which has no prompt to compare. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
   readonly sameAsRecorded: SameAsRecorded | null;
   /** The findings whose reason does not give exactly one effect, with what it names. */
   readonly effectsNotRead: readonly ReadFinding[];
-  /** The recorded decider and its decisions, which are null with the reason in `noDecisions` when this engine reads none; null for a run that launched no decider. */
-  readonly recorded: (Pick<WorkerLaunch, 'workerId' | 'runtime' | 'model' | 'effort'> & {
+  /** The recorded decider and its decisions, which are null with the reason in `noDecisions` when this engine reads none. The fields of the worker and the spend are null for a run that launched no decider. */
+  readonly recorded: { readonly [Field in 'workerId' | 'runtime' | 'model' | 'effort']: WorkerLaunch[Field] | null } & {
     /** Whether it was also told what the check refused an earlier answer for. */
     readonly toldOfRefusal: boolean;
     /** What every decider of the run spent; when `noDecisions` says that this engine cannot read the later ones, what those before them spent. */
-    readonly spend: Spend;
+    readonly spend: Spend | null;
     readonly decisions: DecisionFacts | null;
     readonly noDecisions: string | null;
-  }) | null;
+  };
   /** The launches in order; none when the task was only printed. */
   readonly attempts: readonly AttemptRecord[];
   readonly accepted: boolean;
@@ -445,14 +446,14 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const adapter = runtimes.get(options.runtime);
   // The run's own decider, whose settings the replay takes and whose decisions it is compared with.
   const own = recordedDecider(recorded, state, runtimes);
-  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: own?.launch ?? null, model: options.model, effort: options.effort });
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: own.launch, model: options.model, effort: options.effort });
   const named = settingsNamed(options);
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const taskOf = (refused: readonly string[]): string => deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: taskOf(refused) }, block);
   // The launch whose prompt is compared: that decider, or an earlier one when its prompt tells it of a refusal.
-  const compared = own === null ? null : replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'));
+  const compared = own.launch === null ? null : replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'));
   const same = compared === null ? null : sameAsRecorded({ prompt: promptOf([]), task: taskOf([]), scopeBlock: block, recorded: compared, state, evidence, tree, output });
   const read = readFindings(findings.map((entry) => entry.finding));
   const settingsFacts = {
@@ -467,12 +468,12 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const recordedFacts = {
     sameAsRecorded: same,
     effectsNotRead: effectsNotRead(read),
-    recorded: own === null ? null : {
-      workerId: own.launch.workerId,
-      runtime: own.launch.runtime,
-      model: own.launch.model,
-      effort: own.launch.effort,
-      toldOfRefusal: compared!.workerId !== own.launch.workerId,
+    recorded: {
+      workerId: own.launch?.workerId ?? null,
+      runtime: own.launch?.runtime ?? null,
+      model: own.launch?.model ?? null,
+      effort: own.launch?.effort ?? null,
+      toldOfRefusal: compared !== null && compared.workerId !== own.launch?.workerId,
       spend: own.spend,
       decisions: own.decisions === null ? null : decisionFacts(read, own.decisions),
       noDecisions: own.noDecisions,
@@ -483,10 +484,8 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
   logToolsPath(settings, log);
   if (same !== null) log(sameAsRecordedLine(options.rolesRoot, same));
-  if (recordedFacts.recorded !== null) {
-    const { runtime, model, effort, decisions, noDecisions } = recordedFacts.recorded;
-    log(decisions === null ? `no recorded decisions are compared: ${noDecisions!}` : `the recorded decisions, by ${runtime} ${model} at effort ${effort}: ${factsLine(decisions)}`);
-  }
+  const { decisions: recordedDecisions, noDecisions, toldOfRefusal } = recordedFacts.recorded;
+  log(recordedDecisions === null ? `no recorded decisions are compared: ${noDecisions!}` : `the recorded decisions, by ${own.launch!.runtime} ${own.launch!.model} at effort ${own.launch!.effort}: ${factsLine(recordedDecisions)}`);
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): string => {
     const path = join(output, name);
@@ -543,11 +542,11 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   else review = write(reviewFileName, `${renderedReview(decided, scope, { root, tree, evidence, engine: options.engine, environment: options.environment ?? process.env, platform }).join('\n')}\n`);
   const replayed = decisionFacts(read, decisions);
   log(`the replayed decisions: ${factsLine(replayed)}`);
-  const comparison = own === null || own.decisions === null ? null : compareDecisions(read, own.decisions, decisions);
+  const comparison = own.decisions === null ? null : compareDecisions(read, own.decisions, decisions);
   writeFacts({ ...launch, accepted: true, replayed, comparison, ...deciderFacts(decided) });
   const comparisonPath = comparison === null ? null : write(comparisonFileName, renderDecisionComparison(
     state.id,
-    { ...recordedFacts.recorded!, facts: recordedFacts.recorded!.decisions! },
+    { runtime: own.launch!.runtime, model: own.launch!.model, effort: own.launch!.effort, facts: recordedDecisions!, spend: own.spend!, toldOfRefusal },
     { runtime: adapter.name, model: settings.model, effort: settings.effort, facts: replayed, spend, toldOfRefusal: attempts.some(({ outcome }) => outcome === 'refused') },
     comparison,
     read,
