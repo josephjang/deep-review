@@ -35,7 +35,7 @@ import { briefOf } from '../review/brief.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
-import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
+import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { dryRunLines } from '../review/publish.ts';
@@ -51,13 +51,12 @@ import { maxRecordedTextLength, singleUnitKey } from '../review/vocabulary.ts';
 import { assembleRoles } from '../roles/assemble.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import { runWorker, type WorkerReceipt } from '../runtime/launcher.ts';
-import type { RuntimeAdapter } from '../runtime/adapter.ts';
-import type { WindowsSandbox } from '../runtime/codex.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
+import { replaySettings } from './settings.ts';
 
 /** The deciders a replay launches at most, as the decision phase gives its unit: one and one more after a failure. */
 export const deciderAttempts = 2;
@@ -309,16 +308,6 @@ function renderedReview(state: RunState, scope: ScopeState, context: { readonly 
   return dryRunLines(state, places, { form: 'report', review: form }, []);
 }
 
-/** The settings a replayed decider runs with, and whether they are the recorded decider's launch's or the role policy's. */
-export interface DeciderSettings {
-  readonly from: 'recorded' | 'policy';
-  readonly model: string;
-  readonly effort: WorkerLaunch['effort'];
-  readonly timeoutMs: number;
-  readonly budgetUsd: number | null;
-  readonly pinned: { readonly codex?: { readonly windowsSandbox: WindowsSandbox } };
-}
-
 /** The last decider the run launched before its decision phase recorded anything, or null when it launched none there. */
 function recordedDeciderLaunch(state: RunState): WorkerLaunch | null {
   const launches = Object.values(state.workers).map((worker) => worker.launch).filter((launch) => {
@@ -326,30 +315,6 @@ function recordedDeciderLaunch(state: RunState): WorkerLaunch | null {
     return unit?.role === role && unit.phase === 'decision';
   });
   return launches.at(-1) ?? null;
-}
-
-/**
- * The settings the replayed decider runs with, as `settingsOf` of the
- * verifier's replay takes them: on the runtime the run's decider ran on,
- * what that decider's launch recorded, so the replay differs from the
- * record in nothing but the roles' prompt; on another runtime, or for a run
- * that recorded no decider launch, the role policy's for the runtime.
- */
-function deciderSettings(resolved: ResolvedPolicy, adapter: RuntimeAdapter, state: RunState): DeciderSettings {
-  const policy = pinnedRole(resolved.roles, role);
-  const recorded = recordedDeciderLaunch(state);
-  const policyCodex = resolved.codex === null ? {} : { codex: resolved.codex };
-  if (recorded === null || recorded.runtime !== adapter.name) return { from: 'policy', model: policy.model, effort: policy.effort, timeoutMs: policy.timeoutMs, budgetUsd: policy.budgetUsd, pinned: policyCodex };
-  if (!adapter.capabilities.effortLevels.includes(recorded.effort)) throw new ReplayRefusedError(`The run's decider ran at effort ${recorded.effort}, which runtime ${adapter.name} no longer has; it has ${adapter.capabilities.effortLevels.join(', ')}`);
-  const recordedCodex = state.review?.configuration.codex ?? null;
-  return {
-    from: 'recorded',
-    model: recorded.model,
-    effort: recorded.effort,
-    timeoutMs: recorded.timeoutMs,
-    budgetUsd: adapter.capabilities.budgetCap ? (recorded.budgetUsd ?? policy.budgetUsd) : null,
-    pinned: recordedCodex === null ? policyCodex : { codex: recordedCodex },
-  };
 }
 
 /** One decider launch of the replay: its worker, what became of its answer, and what it spent. */
@@ -436,7 +401,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const roles = assembleRoles(options.rolesRoot);
   const assembled = roles.find((candidate) => candidate.key === role);
   if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
-  const settings = deciderSettings(resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), adapter, state);
+  const settings = replaySettings({ resolved: resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), role, adapter, state, recorded: recordedDeciderLaunch(state) });
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []) }, block);

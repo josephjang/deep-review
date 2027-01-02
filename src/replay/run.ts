@@ -25,17 +25,17 @@ import { treePath } from '../related/trees.ts';
 import { ReviewRefusedError, StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { acquireStartLock, type ReleaseLock } from '../review/lock.ts';
-import { pinnedRole, readPolicy, resolvePolicy } from '../review/policy.ts';
+import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { checkCitedVerdicts } from '../review/cited-runs.ts';
 import { checkVerdicts, verifierOutputSchemaFor, type VerifierOutput, type VerifierOutputV2, type VerifierOutputV3 } from '../review/schemas.ts';
 import { budgetSpendOf, settledWorkers, spendOf } from '../review/spend.ts';
-import { assembleRoles, type AssembledRole } from '../roles/assemble.ts';
+import { assembleRoles } from '../roles/assemble.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import type { InvocationInput } from '../runtime/contract.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import { runWorker } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
-import { defaultRuntimes, type PinnedRuntimeOptions } from '../runtime/runtimes.ts';
+import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { compareWorktree } from '../scope/compare.ts';
 import { head } from '../scope/git.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -43,6 +43,7 @@ import { replayPrompt, splitRoleText, treePlacesOf, type FrozenBlob } from './pr
 import { makeReplayTrees, replayClones } from './related.ts';
 import { groupKey, isReplayable, recordedGroups, verifierRole, type ReplayableGroup } from './recorded.ts';
 import { countsOf, nextSampleName, parseResults, recordedResults, renderSummary, sampledVerdict, withSample, withSpend, withVerdicts, type ReplayResults, type RoleTextChoice, type SampledVerdict, type SampleSpend } from './samples.ts';
+import { replaySettings, type ReplaySettings } from './settings.ts';
 
 /** The file of an output directory that holds every sample's verdicts. */
 export const resultsFileName = 'results.json';
@@ -128,15 +129,8 @@ export interface ReplayOutcome {
   readonly spend: SampleSpend;
 }
 
-/** What one sample's verifiers are launched with. */
-interface VerifierSettings {
-  readonly model: string;
-  readonly effort: Effort;
-  readonly timeoutMs: number;
-  readonly budgetUsd: number | null;
-  readonly pinned: PinnedRuntimeOptions;
-  readonly concurrency: number;
-}
+/** What one sample's verifiers are launched with, and how many run at once. */
+type VerifierSettings = ReplaySettings & { readonly concurrency: number };
 
 /** A path as the file system names it: the real path of its nearest existing ancestor, with the parts not created yet joined on. */
 function canonicalPath(path: string): string {
@@ -166,29 +160,6 @@ export function treeDifferences(state: RunState, tree: string): string[] {
     ...comparison.files.filter((file) => file.outcome !== 'unchanged').map((file) => `${file.path} is ${file.outcome}`),
     ...comparison.outside.map((path) => `${path} is changed or untracked`),
   ];
-}
-
-/**
- * The settings a sample's verifiers run with: on the recorded runtime, what
- * the recorded verifiers ran with, so a replay differs from the record in
- * nothing but the sample; on another runtime, the role policy's for it.
- * `model` and `effort` override either.
- */
-function settingsOf(options: ReplayOptions, roles: readonly AssembledRole[], adapter: RuntimeAdapter, state: RunState, recorded: WorkerLaunch, platform: NodeJS.Platform): VerifierSettings {
-  const resolved = resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform);
-  const policy = pinnedRole(resolved.roles, verifierRole);
-  const same = recorded.runtime === adapter.name;
-  const effort = options.effort ?? (same ? recorded.effort : policy.effort);
-  if (!adapter.capabilities.effortLevels.includes(effort)) throw new ReplayRefusedError(`Runtime ${adapter.name} has no effort ${effort}; it has ${adapter.capabilities.effortLevels.join(', ')}`);
-  const recordedCodex = state.review?.configuration.codex ?? null;
-  return {
-    model: options.model ?? (same ? recorded.model : policy.model),
-    effort,
-    timeoutMs: same ? recorded.timeoutMs : policy.timeoutMs,
-    budgetUsd: adapter.capabilities.budgetCap ? ((same ? recorded.budgetUsd : null) ?? policy.budgetUsd) : null,
-    pinned: same && recordedCodex !== null ? { codex: recordedCodex } : resolved.codex === null ? {} : { codex: resolved.codex },
-    concurrency: options.concurrency ?? resolved.concurrency,
-  };
 }
 
 /** What a set of workers of a run spent, as a sample keeps it. */
@@ -461,7 +432,8 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
   const roles = assembleRoles(options.rolesRoot);
-  const settings = settingsOf(options, roles, adapter, state, replayable[0]!.launch, platform);
+  const resolved = resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform);
+  const settings: VerifierSettings = { ...replaySettings({ resolved, role: verifierRole, adapter, state, recorded: replayable[0]!.launch, model: options.model, effort: options.effort }), concurrency: options.concurrency ?? resolved.concurrency };
   const roleText = options.roleText === 'current' ? roles.find((role) => role.key === verifierRole)?.prompt ?? null : null;
   if (options.roleText === 'current' && roleText === null) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${verifierRole} role`);
   const blobs: FrozenBlob[] = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: source.evidence.pathOf(reference) }));

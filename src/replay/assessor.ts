@@ -22,22 +22,22 @@ import { treePath } from '../related/trees.ts';
 import { checkAssessment } from '../review/assessment.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { unitLabel } from '../review/labels.ts';
-import { pinnedRole, readPolicy, resolvePolicy } from '../review/policy.ts';
+import { readPolicy, resolvePolicy } from '../review/policy.ts';
 import { assessorOutputSchema, type AssessorOutput } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { assessmentUnitKey, riskGrades, type RiskGrade } from '../review/vocabulary.ts';
 import { assembleRoles } from '../roles/assemble.ts';
-import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import { withoutVariables } from '../runtime/environment.ts';
 import { runWorker } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
-import { defaultRuntimes, type PinnedRuntimeOptions } from '../runtime/runtimes.ts';
+import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { replayPlaces } from './places.ts';
 import { replayPrompt, treePlacesOf } from './prompt.ts';
 import { makeReplayTrees, replayClones } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
+import { replaySettings } from './settings.ts';
 
 /** The files of an output directory: every sample with the count of each grade, the summary rendered from them, and the prompt each sample was sent. */
 export const assessorSamplesFileName = 'samples.json';
@@ -114,27 +114,6 @@ function recordedLaunch(state: RunState): WorkerLaunch {
   return launch;
 }
 
-/** The settings a sample runs with: on the recorded runtime the ones the run pinned for its assessor, as its launch recorded them, and on another the role policy's for it. */
-interface AssessorSettings {
-  readonly model: string;
-  readonly effort: WorkerLaunch['effort'];
-  readonly timeoutMs: number;
-  readonly budgetUsd: number | null;
-  readonly pinned: PinnedRuntimeOptions;
-  readonly concurrency: number;
-}
-
-function settingsOf(options: AssessorReplayOptions, adapter: RuntimeAdapter, state: RunState, recorded: WorkerLaunch, platform: NodeJS.Platform): AssessorSettings {
-  const resolved = resolvePolicy(readPolicy(options.rolesRoot), assembleRoles(options.rolesRoot), adapter, {}, platform);
-  const policy = pinnedRole(resolved.roles, role);
-  const same = recorded.runtime === adapter.name;
-  const from = same ? recorded : policy;
-  if (!adapter.capabilities.effortLevels.includes(from.effort)) throw new ReplayRefusedError(`Runtime ${adapter.name} has no effort ${from.effort}; it has ${adapter.capabilities.effortLevels.join(', ')}`);
-  const recordedCodex = same ? (state.review?.configuration.codex ?? null) : null;
-  const codex = recordedCodex ?? resolved.codex;
-  return { model: from.model, effort: from.effort, timeoutMs: from.timeoutMs, budgetUsd: adapter.capabilities.budgetCap ? from.budgetUsd ?? policy.budgetUsd : null, pinned: codex === null ? {} : { codex }, concurrency: resolved.concurrency };
-}
-
 /** How many answers of `samples` gave each grade and each worst case. */
 export function gradeCounts(samples: readonly Pick<AssessorSample, 'answer'>[]): GradeCounts {
   const of = (read: 'grade' | 'worstCase'): Record<RiskGrade, number> => Object.fromEntries(riskGrades.map((grade) => [grade, samples.filter((sample) => sample.answer?.[read] === grade).length])) as Record<RiskGrade, number>;
@@ -197,7 +176,8 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
-  const settings = settingsOf(options, adapter, state, launch, platform);
+  const resolved = resolvePolicy(readPolicy(options.rolesRoot), assembleRoles(options.rolesRoot), adapter, {}, platform);
+  const settings = replaySettings({ resolved, role, adapter, state, recorded: launch });
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const blobs = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: evidence.pathOf(reference) }));
   const prompt = replayPrompt(evidence.read(launch.prompt).toString('utf8'), { scratch: launch.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => treePath(output, state.id, place) });
@@ -281,7 +261,7 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(settings.concurrency, options.samples) }, worker));
+    await Promise.all(Array.from({ length: Math.min(resolved.concurrency, options.samples) }, worker));
     if (refusals.length > 0) throw refusals[0];
   } finally {
     replay.close();
