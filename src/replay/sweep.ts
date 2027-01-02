@@ -134,6 +134,13 @@ export interface SweepReplayFacts extends ReplayedSettingsFacts {
   readonly comparison: SweepComparison | null;
 }
 
+/** What the replay measured once an answer was accepted. */
+interface MeasuredSweepFacts extends SweepReplayFacts {
+  readonly spend: Spend;
+  readonly replayed: SweepFacts;
+  readonly comparison: SweepComparison;
+}
+
 /** What the replay reads and where it writes, what its launches read, the two settings that a measurement varies, and whether the new candidates are checked. */
 export interface SweepReplayOptions extends LaunchOptions {
   /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
@@ -348,10 +355,10 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   }
 
   /** Write the facts and the comparison of the new sweep as `replayedRun` holds it. */
-  const measure = (replayedRun: RunState, checked: SweepReplayFacts['checks']): SweepReplayFacts => {
+  const measure = (replayedRun: RunState, checked: SweepReplayFacts['checks']): MeasuredSweepFacts => {
     const replayed = sweepFacts(replayedRun.review!);
     const comparison = compareSweeps(recordedSweep.list, replayed.list);
-    const measured: SweepReplayFacts = { ...facts, attempts, spend, replayed, checks: checked, comparison };
+    const measured: MeasuredSweepFacts = { ...facts, attempts, spend, replayed, checks: checked, comparison };
     writeFacts(measured);
     write(comparisonFileName, renderSweepComparison(
       state.id,
@@ -363,7 +370,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     return measured;
   };
   const found = measure(accepted.value, null);
-  log(`the replayed sweep: ${factsLine(found.replayed!)}`);
+  log(`the replayed sweep: ${factsLine(found.replayed)}`);
   if (checking === null) return { facts: found, complete: true };
 
   const { state: checkedRun, attempts: checkAttempts, spend: checksSpend, stopped } = await checkSweep({
@@ -373,7 +380,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     scopeBlock: block,
   });
   const verified = measure(checkedRun, { roles: checking.facts, attempts: checkAttempts, spend: checksSpend, stopped });
-  log(`the replayed sweep, checked: ${factsLine(verified.replayed!)}`);
+  log(`the replayed sweep, checked: ${factsLine(verified.replayed)}`);
   if (stopped !== null) log(`the checks stopped before their end: ${stopped}`);
-  return { facts: verified, complete: verified.replayed!.unverified + verified.replayed!.notJudged === 0 };
+  return { facts: verified, complete: verified.replayed.unverified + verified.replayed.notJudged === 0 };
 }
