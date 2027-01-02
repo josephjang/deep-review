@@ -463,12 +463,14 @@ function gapCountsOf(page: Page): GapCounts {
 /** Whether the full form names something in a gap, a path, a pattern or a number, which the shortest form leaves out: each kind with a count but the other possible defects, whose line has only a count in the 2 forms. */
 const namesGap = (page: Page): boolean => Object.entries(gapCountsOf(page)).some(([kind, count]) => kind !== 'others' && count > 0);
 
-/** The lines of the gaps in the shortest form (R16): each count, then each fixed line. */
+/** The lines of the gaps in the shortest form (R16): each count, then each fixed line, and last the count of the searches at their limit, since each of these did run (R1 of a search at its limit). */
 function gapCountLines(page: Page): string[] {
   const counts = gapCountsOf(page);
+  const countLine = (key: keyof GapCounts): string[] => (counts[key] > 0 ? [filled(page.fixed.gapCounts[key], { n: String(counts[key]) })] : []);
   return [
-    ...(Object.keys(counts) as (keyof GapCounts)[]).filter((key) => counts[key] > 0).map((key) => filled(page.fixed.gapCounts[key], { n: String(counts[key]) })),
+    ...(Object.keys(counts) as (keyof GapCounts)[]).filter((key) => key !== 'searches').flatMap(countLine),
     ...gapsOf(page).flatMap((gap) => shortestGap(page, gap).line ?? []),
+    ...countLine('searches'),
   ];
 }
 

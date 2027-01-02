@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
+import { atLimit, fiveSearches, withCandidates } from '../helpers/candidate-limit.ts';
 import { inKorean } from '../helpers/minor-form.ts';
 import { assessorFails } from '../helpers/review-history.ts';
 import { partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
@@ -70,6 +71,27 @@ describe('the lines of the gaps (R10)', () => {
       '- A stop ended 1 step of this review.',
       '- deep-review ran no check of the repository, such as a test or a build.',
     ]);
+  });
+
+  it('give in the shortest form the searches at their limit after each fixed line, as the full form does (R1 of a search at its limit)', () => {
+    const long = shortAnswer({ findings: [{ ...shortFix, title: `${'x'.repeat(70_000)}.` }, shortAsk] });
+    const run = withCandidates(requestsRun({ assess: assessorFails }), atLimit(fiveSearches)).fold();
+    const lost = Object.values(run.workers)[0]!;
+    const state = withRelated({ ...run, workers: { ...run.workers, lost: { ...lost, id: 'lost', key: 'finders:lost', status: 'lost' } as never } }, { failure: 'the worker gave no answer' });
+    const form = requestsOf(state, long);
+    assert.equal(form.leftOut.body.at(-1)?.piece, 'shortest');
+    assert.deepEqual(itemsOf(form.body), [
+      '- Findings with evidence not examined: 2.',
+      '- Parts of the review that did not run: 1.',
+      '- deep-review did not judge if the change alters a public interface or has an effect on many files.',
+      '- A stop ended 1 step of this review.',
+      '- deep-review did not find which repositories relate to this change, so it read none.',
+      '- Kinds of problem for which the search reached its limit of possible defects, so there can be more: 5.',
+      '- deep-review ran no check of the repository, such as a test or a build.',
+    ]);
+    const korean = itemsOf(requestsOf(inKorean(state), long).body, '이 리뷰가 검토하지 않은 것');
+    assert.equal(korean.length, 7);
+    assert.equal(korean.at(-2), '- 탐색이 결함 후보 한도에 도달해서 더 있을 수 있는 문제의 종류: 5개.');
   });
 
   describe('that no verifier examined', () => {
