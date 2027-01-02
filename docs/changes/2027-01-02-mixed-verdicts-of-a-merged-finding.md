@@ -1,0 +1,191 @@
+# Change Proposal: show what is not confirmed in a merged finding
+
+## Summary
+
+A candidate is a possible defect that a review pass of deep-review raised. A verifier, which is a separate worker, gives each candidate a verdict. CONFIRMED means that the verifier established the defect. PLAUSIBLE means that the verifier did not establish it in full. deep-review then merges the candidates that have one cause into one finding.
+
+When one candidate of a finding is CONFIRMED, each text that a person reads gives the whole finding as CONFIRMED. A claim of another candidate that no verifier confirmed then reads as an established fact. With this proposal, the report and the posted review say that only a part of such a finding is confirmed. They also say what is not confirmed, and why. The merged verdict, the order of the findings and what the review asks for do not change.
+
+## Terms
+
+The reason of a PLAUSIBLE verdict has one of two kinds. `fact` is a condition that the verifier did not settle. `choice` is a problem that is there, with a choice that remains, such as a correction outside the change.
+
+A candidate leaves an unconfirmed fact in three cases. Its reason has the kind `fact`. No verifier examined it. Or its PLAUSIBLE verdict is from a run that is older than the kinds, so nothing on the record says that the problem is there.
+
+A finding is mixed when at least one of its candidates is CONFIRMED and at least one is PLAUSIBLE. A mixed finding is confirmed in part when at least one of its candidates leaves an unconfirmed fact. The position of that candidate in the finding has no effect.
+
+## Problem
+
+`mergedResolution` in `src/review/state.ts` gives a finding one verdict: CONFIRMED when a candidate is CONFIRMED. It takes the evidence, and the reason why a verdict is not CONFIRMED, from the first candidate that has the merged verdict. For a mixed finding, that candidate is CONFIRMED and has no such reason. The reasons of the PLAUSIBLE candidates thus stay in the ledger, and no reader of the report or of the posted review sees them.
+
+The review of [pull request #184](https://github.com/josephjang/deep-review/pull/184) shows the result. Its finding 2 has three candidates. The first one says that an assistant that stops a review in one worktree can end the review of another worktree. Its verdict is PLAUSIBLE, and its verifier gives the reason: nobody knows if a model takes the `main.mjs` of another worktree for its own. The second candidate says that the text gives no check, and its verdict is CONFIRMED. The third one is PLAUSIBLE.
+
+The title of the posted comment is the claim of the first candidate, and the comment says `Verdict: CONFIRMED`. The report says `Fixed. Major, CONFIRMED.` A reader who decides on the fix or on the merge from these words takes an assumption for a fact.
+
+This case is frequent. In the 45 recorded reviews of this repository, 32 of the 67 merged findings are mixed, and 13 of these 32 are confirmed in part. In 2 of the 13, the first candidate, whose claim names the finding, is the one that is not confirmed. In the other 19 mixed findings, each PLAUSIBLE candidate has the kind `choice`. The author keeps the records of these reviews outside the repository.
+
+## Goals
+
+A reader who decides on a fix or on a merge never takes an unconfirmed claim for an established fact. For this, a reader of a finding that is confirmed in part sees three things. A part is not confirmed, the text says which part it is, and it says why. The writer is the worker that writes the text of the posted review. It gets the same facts, so that its text does not state the unconfirmed part as a fact.
+
+## Non-Goals
+
+### NG1: No change to the merged verdict
+
+A finding with a CONFIRMED candidate is still CONFIRMED. Its place in the order, its severity, its decision and what the review asks for stay the same. The rules of the approval read the decisions and not the verdicts, and they do not change. The setting of the minor findings that reads the verdict (`publish.minor.fix = "counted"`) still reads the merged verdict. The review gives only the number of such findings and states no claim of them, so no reader takes a claim for a fact.
+
+### NG2: No change to the ledger
+
+The ledger already has the verdict and the reason of each candidate. This change adds no event and no field.
+
+### NG3: No change to a role prompt
+
+The role prompts under `roles/` keep their bytes. The task of the writer, which the engine writes for each run, gives the new facts and the new instruction (PD6).
+
+### NG4: The JSON form of the brief stays at version 12
+
+The field `verdict` of a finding in `report --json` stays the merged verdict. PD8 gives the reason.
+
+### NG5: The reason of a PLAUSIBLE finding that is not mixed
+
+The report does not show the recorded reason of a finding whose candidates are all PLAUSIBLE. Its verdict already says that the finding is not confirmed, so nobody takes it for a fact. This change keeps the bytes of that finding.
+
+## Requirements
+
+### R1: The report says that a finding is confirmed in part
+
+The line of the status of a finding that is confirmed in part says `CONFIRMED in part`. This line is the first thing that a reader of the block sees. The line of each other mixed finding stays `CONFIRMED`, because its problem is established.
+
+### R2: The report gives the verdict of each candidate of a mixed finding
+
+After the line `Where:`, the block of each mixed finding has one line for each candidate, with the first candidate first. This includes a mixed finding whose PLAUSIBLE candidates all have the kind `choice`, because the report is the record of the run. A line gives the id and the verdict of the candidate. For a PLAUSIBLE candidate it also gives the reason in the words of the verifier, and it says which kind the reason has. The line of the CONFIRMED candidate whose evidence the block shows says so. `report --finding` prints the same block.
+
+### R3: A reason that the ledger does not have
+
+When no verifier examined a candidate, its line in the report says so. When the run is older than the kinds, the line gives the evidence of the candidate, because its verifier wrote the reason there. The posted review says in a fixed sentence which of the two cases it is.
+
+### R4: The form `report` of the posted review says that a finding is confirmed in part
+
+The values beside the title and the line of the verdict say `CONFIRMED in part`. A fold below the verdict says what is not CONFIRMED, and why. It gives the places of the candidates by their verdict, and the text of the writer. When the writer gave no text, the fold has the recorded words of each verifier, under the label that this form already uses for them.
+
+### R5: The form `requests` of the posted review says which fact is not confirmed
+
+The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The form names no verdict and no candidate.
+
+### R6: A choice is never shown as a part that is not confirmed
+
+A candidate with the kind `choice` has a problem that is there. To call it not confirmed makes the reader doubt an established problem. The posted review and the task of the writer thus do not change for a mixed finding with no unconfirmed fact. In a finding that has both kinds, the title, the line of the verdict and the texts give only the fact as not confirmed. The fold of the form `report` names the place of a candidate with a choice under words of its own: `The problem is there, and a choice remains`.
+
+### R7: The writer knows which part is not confirmed
+
+The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed`, and for the short text `unconfirmed` in a run of the form `requests`, when a verifier recorded the fact. The check of the answer holds the writer to the same list.
+
+### R8: The lists of the fixes name a fix of a finding that is confirmed in part
+
+Three places tell a person which fixes stand on a finding that is not confirmed. A person reads them to decide on a merge, and a fix with no mark there reads as a fix of a confirmed finding.
+
+The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`.
+
+### R9: English and Korean
+
+The fixed words of R3, R4, R5, R6 and R8 in the posted review are in English and in Korean. The report and the brief have English text only, as before this change.
+
+### R10: The other findings keep their bytes
+
+In the report, each finding that is not mixed gives the same bytes as before this change. The brief, the posted review and the task of the writer give the same bytes for each finding that is not confirmed in part. The JSON gives the same bytes for each finding.
+
+## Product and technical decisions
+
+### PD1: Keep the verdict of each candidate beside the merged verdict
+
+`ReportFinding` in `src/review/state.ts` gets the candidates with the resolution of each. One function, `mixedVerdicts`, divides the candidates of a mixed finding into three groups: confirmed, with an unconfirmed fact, and with a choice. A second function, `confirmedInPart`, gives the same groups only when the second group has a candidate. The report reads the first function, and each other surface reads the second one, so all surfaces agree. `mergedResolution` does not change, because the reason for its rule still applies. A finding never shows the evidence of one candidate with the runs or the reason of another.
+
+### PD2: Only an unconfirmed fact gives a mark
+
+A mark on each mixed finding would give more marks: 32 in place of 13 in the recorded reviews of this repository. In 19 of these 32, the mark would tell the reader to doubt a problem that is there. The purpose of the mark is to stop a wrong belief, so it stands only where a belief can be wrong.
+
+### PD3: `in part` stands beside CONFIRMED, and no third verdict exists
+
+A third verdict needs a place in the order, in the counts and in each rule that reads a verdict. The words `in part` change only what a person reads. They are in the line that the reader sees first, because they change what the reader checks next.
+
+### PD4: The report names candidates by id, and the posted review names places
+
+The report is the record of the run, and its reader already sees the ids in the line `Where:`. A reader of the pull request does not know these ids. The form `report` thus gives the place of each candidate as a link to the code. Two candidates can have one place. The text of the reason then says which part it is about.
+
+### PD5: The form `requests` keeps the word for how the part was checked
+
+The first line says, for example, `(major, reproduced, one part not confirmed)`. One word such as `partly confirmed` is shorter, but it removes the information that deep-review reproduced the other part.
+
+### PD6: The writer writes the text, and the task gives the instruction
+
+The writer already writes `unconfirmed` for a PLAUSIBLE finding, in the language of the review. The role prompt asks for it only for such a finding. The task of each run already lists the findings that need the text. Its section on the short texts already says which statements of the role prompt do not apply. This change uses the same method: the task says that a finding that is confirmed in part needs the text too.
+
+The alternative is to show only the recorded words of the verifier. They are in English, and they name internal parts that the author does not know.
+
+### PD7: An answer of an older run is still valid
+
+An answer that an older engine recorded has no `unconfirmed` for a finding that is confirmed in part. The forms then show the recorded words of the verifier, as they do for each text that the writer did not give. The engine does not check a recorded answer again.
+
+### PD8: No version 13 of the JSON
+
+A new field in the JSON needs a new version, and each reader of the JSON must then accept that version. No program in this repository reads the verdict from the JSON. The JSON names the merged candidates, and `report --finding` gives the verdict of each to a person. The field `plausible` of a fix in the JSON keeps its meaning too. A later change that needs the field can add it.
+
+### PD9: The workers that decide and fix do not change
+
+The tasks of the decider, of the fixers and of the valuer already give each candidate with its own verdict and evidence. The decision of each finding thus already rests on these facts.
+
+### PD10: The trailer and the counts do not change
+
+The trailer `Deep-review:` of a commit names the finding with its merged verdict, and it stays one short line. The tables of the verdicts in the form `report` count the merged verdicts. Neither one states a claim of a finding.
+
+## Against the vision note
+
+This section compares the proposal with [the vision note of 2026-12-23](../2026-12-23-vision.md).
+
+### V1: Principle 1, evidence, not trust
+
+Today a reader gets a CONFIRMED verdict for a claim that no evidence confirms. The change removes that.
+
+### V2: Principle 8, say what was not examined, and when a person must look
+
+An unconfirmed fact is what the run did not establish. The change shows it where the finding is.
+
+### V3: Principle 5, the status comes first
+
+In the form `report`, only the words `CONFIRMED in part` are in view, and the reason is in a fold. In the form `requests`, the paragraph is in view because the author can answer it. R6 leaves out the kind `choice` from both, because the author does nothing different after reading it.
+
+### V4: Principle 6, easy to understand, with little context
+
+The form `requests` uses no name of a verdict, of a worker or of a candidate.
+
+### V5: Principle 12, a real run is the gate
+
+The Verification section names the real runs of this change.
+
+## Risks
+
+### RK1: The role prompt and the task differ
+
+The role prompt says that only a PLAUSIBLE finding has the text `unconfirmed`. The task asks for it for a finding that is confirmed in part too. A writer can follow the role prompt. The check of the answer then fails for that finding, and the engine asks a second writer one time, as for each other missing text. A second failure costs the text of that finding, and the forms show the recorded words.
+
+### RK2: A wrong kind hides an unconfirmed fact
+
+The mark depends on the kind that the verifier recorded. A verifier that gives a fact the kind `choice` leaves the posted review as it is today. The report still gives the reason of that candidate, because R2 includes each mixed finding.
+
+## Test strategy
+
+### T1: One set of findings for each surface
+
+The tests use five findings. Two are confirmed in part: the first candidate of one is PLAUSIBLE, and the first candidate of the other is CONFIRMED. The third is mixed with only the kind `choice`. The fourth is a merged finding with one verdict, and the fifth is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
+
+### T2: The bytes of the other findings
+
+The existing tests of the exact text of the report, the forms, the JSON and the task of the writer pass without a change.
+
+### T3: The answer of the writer
+
+An answer with no `unconfirmed` for a finding that is confirmed in part fails the check. An answer that gives `unconfirmed` for a mixed finding with only the kind `choice` fails too, as it does today.
+
+## Verification
+
+No checks have run yet.
