@@ -32,7 +32,7 @@ A reader who decides on a fix or on a merge never takes an unconfirmed claim for
 
 ### NG1: No change to the merged verdict
 
-A finding with a CONFIRMED candidate is still CONFIRMED. Its place in the order, its severity, its decision and what the review asks for stay the same. The rules of the approval read the decisions and not the verdicts, and they do not change. The setting of the minor findings that reads the verdict (`publish.minor.fix = "counted"`) still reads the merged verdict. The review gives only the number of such findings and states no claim of them, so no reader takes a claim for a fact.
+A finding with a CONFIRMED candidate is still CONFIRMED. Its place in the order, its severity, its decision and what the review asks for stay the same. The rules of the approval read the decisions and not the verdicts, and they do not change.
 
 ### NG2: No change to the ledger
 
@@ -88,11 +88,17 @@ Three places tell a person which fixes stand on a finding that is not confirmed.
 
 The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`.
 
-### R9: English and Korean
+### R9: The setting `counted` shows a fix of a finding that is confirmed in part
+
+With `publish.minor.fix = "counted"`, the review leaves out a minor fix and gives only the number of such fixes. A minor fix of a finding that is confirmed in part is in the list of the minor findings in full, as a fix on a PLAUSIBLE verdict is.
+
+[The proposal of that setting](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd4-counted-leaves-out-only-a-confirmed-fix-that-needs-nothing) limits `counted` to a confirmed fix that needs nothing from a person, for two reasons that hold here too. The line with the number says that each such fix is CONFIRMED. The list of R8 names a fix that is confirmed in part, and a reader must find the text of a fix that the list names.
+
+### R10: English and Korean
 
 The fixed words of R3, R4, R5, R6 and R8 in the posted review are in English and in Korean. The report and the brief have English text only, as before this change.
 
-### R10: The other findings keep their bytes
+### R11: The other findings keep their bytes
 
 In the report, each finding that is not mixed gives the same bytes as before this change. The brief, the posted review and the task of the writer give the same bytes for each finding that is not confirmed in part. The JSON gives the same bytes for each finding.
 
@@ -188,11 +194,11 @@ The mark depends on the kind that the verifier recorded. A verifier that gives a
 
 The tests use five findings. Two are confirmed in part: the first candidate of one is PLAUSIBLE, and the first candidate of the other is CONFIRMED. The third is mixed with only the kind `choice`. The fourth is a merged finding with one verdict, and the fifth is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
 
-More tests use one finding for each other case. They cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict that is older than the kinds, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence, the order of the patches to read first, and the line of the form `report`.
+More tests use one finding for each other case. They cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict that is older than the kinds, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence, the order of the patches to read first, and the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
 
 ### T2: The bytes of the other findings
 
-The run that most of the tests share has a finding that is confirmed in part: one of its candidates is CONFIRMED, and no verifier examined the other. The expected texts of that finding change, and each other expected text stays. A comparison of the recorded reviews of this repository shows R10. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
+The run that most of the tests share has a finding that is confirmed in part: one of its candidates is CONFIRMED, and no verifier examined the other. The expected texts of that finding change, and each other expected text stays. A comparison of the recorded reviews of this repository shows R11. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
 
 ### T3: The task and the answer of the writer
 
