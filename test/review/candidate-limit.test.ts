@@ -4,6 +4,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { briefChatForm, briefMarkdown, briefOf, candidateCounts } from '../../src/review/brief.ts';
 import { languageFailures } from '../../src/review/language-rules.ts';
+import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { renderReport } from '../../src/review/report.ts';
 import { maxCandidates } from '../../src/review/schemas.ts';
 import type { Search } from '../../src/review/vocabulary.ts';
@@ -132,10 +133,12 @@ describe('the posted review in the form `requests` (R4)', () => {
 
   it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case, for the 3 longest names and for all', () => {
     const longest: readonly Search[] = ['FOOTGUNS', 'WRAPPERS', 'SWEEP'];
-    for (const searches of [...everySearch.filter((search) => search !== 'FOOTGUNS').map((search) => [search]), fiveSearches, longest, everySearch]) {
+    for (const searches of [...everySearch.map((search) => [search]), fiveSearches, longest, everySearch]) {
       for (const korean of [false, true]) {
-        const line = limitLines(limitedState(requestsRun(), searches), korean)[0]!;
-        assert.deepEqual(languageFailures(line.slice(2), korean ? 'ko' : 'en'), [], line);
+        const language = korean ? 'ko' : 'en';
+        const line = limitLines(limitedState(requestsRun(), searches), korean)[0] ?? '';
+        for (const search of searches) assert.ok(line.includes(pullRequestWordTables[language].searches[search]), `${search} in ${language}: ${line}`);
+        assert.deepEqual(languageFailures(line.slice(2), language), [], line);
       }
     }
   });
