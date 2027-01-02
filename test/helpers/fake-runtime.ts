@@ -184,7 +184,7 @@ function taskDecision(prompt: string, id: string): { readonly kind: 'fix' | 'ask
 function writtenFormAnswer(output: Record<string, unknown>, prompt: string): Record<string, unknown> {
   const { conclusion, ...cored } = coreFormAnswer(output, prompt);
   const actions = ((conclusion as { readonly actions?: readonly { readonly id: string; readonly sentence: string }[] } | undefined)?.actions ?? []);
-  const unconfirmed = listedIds(prompt, /^Say in `unconfirmed` why each of these \d+ findings? is not CONFIRMED, as its verifier recorded, and give it null for every other: (.+?)\. /m);
+  const unconfirmed = listedIds(prompt, /^Say in `unconfirmed` why each of these \d+ findings? is not CONFIRMED, (?:as its verifier recorded|or is CONFIRMED only in part), and give it null for every other: (.+?)\. /m);
   const left = listedIds(prompt, /^Give one entry of `left` for each of these \d+ findings? left as is, by its id, and for no other: (.+)\.$/m);
   const findings = (cored.findings as readonly { readonly id: string; readonly explanation: Record<string, unknown> | null; readonly unexplained: string | null }[]).map((entry) => {
     if (entry.explanation === null || Object.hasOwn(entry.explanation, 'action')) return entry;

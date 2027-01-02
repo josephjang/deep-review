@@ -26,6 +26,9 @@ describe('a finding that is confirmed in part in the task of the writer (R7)', (
   const taskOf = (state: RunState, form: PublishForm = 'report'): string => writerTask({ ...state, review: { ...state.review!, explanation: null } } as RunState, { ...input, version: form === 'report' ? 5 : 6 });
   const verdicts = (primary: CandidateVerdict, merged: CandidateVerdict, state = mergedRun()): RunState => withVerdicts(state, { 'RIPPLE-1': primary, 'SWEEP-2': merged });
   const lineOf = (task: string, start: string): string | undefined => task.split('\n').find((line) => line.startsWith(start));
+  const notListed = 'A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.';
+  /** The line that lists the findings due an `unconfirmed` when one of them is confirmed in part, with what it says of the PLAUSIBLE ones. */
+  const dueLine = (ids: readonly string[], plausible = ''): string => `Say in \`unconfirmed\` why each of these ${ids.length === 1 ? '1 finding' : `${String(ids.length)} findings`} is not CONFIRMED, or is CONFIRMED only in part, and give it null for every other: ${ids.join(', ')}.${plausible} For a finding CONFIRMED in part, follow the paragraph below on its \`unconfirmed\`. ${notListed}`;
   /** The lines of finding 1 that give its verdict and what its candidates establish. */
   const verdictLines = (state: RunState): (string | undefined)[] => {
     const task = taskOf(state);
@@ -47,8 +50,22 @@ describe('a finding that is confirmed in part in the task of the writer (R7)', (
     const task = taskOf(verdicts('fact', 'confirmed'));
     assert.match(task, /^This finding is CONFIRMED in part: RIPPLE-1\. .*never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one/m);
     assert.match(task, /^Your role prompt gives `unconfirmed` only to a PLAUSIBLE finding\. The review needs it also for this finding that is CONFIRMED in part: RIPPLE-1\. /m);
-    assert.match(task, /^Say in `unconfirmed` why each of these 1 finding is not CONFIRMED.*: RIPPLE-1\. /m);
+    assert.ok(task.includes(`\n${dueLine(['RIPPLE-1'])}\n`), 'the list of the texts that are due');
     assert.ok(task.includes(factOf('RIPPLE-1')), 'the task holds the reason of the verifier');
+  });
+
+  it('says of no finding confirmed in part that a verifier recorded why it is not CONFIRMED, since none may have examined the part', () => {
+    const task = taskOf(verdicts('confirmed', 'unexamined'));
+    assert.ok(task.includes(`\n${dueLine(['RIPPLE-1'])}\n`), 'the list of the texts that are due');
+    assert.doesNotMatch(task, /as its verifier recorded|what its verifier recorded/);
+    assert.match(task, /^Your role prompt gives `unconfirmed` .*for a candidate that no verifier examined, that nobody examined what it claims\.$/m);
+  });
+
+  it('keeps one list of the texts that are due for a PLAUSIBLE finding and one confirmed in part, and the sentence of before when none is in part (R11)', () => {
+    const both = mergedRun('report', 'en', [originDecisions[0]!, { ...originDecisions[0]!, id: 'SWEEP-1' }]);
+    const state = withVerdicts(both, { 'RIPPLE-1': 'confirmed', 'SWEEP-2': 'unexamined', 'SWEEP-1': 'fact' });
+    assert.ok(taskOf(state).includes(`\n${dueLine(['RIPPLE-1', 'SWEEP-1'], ' For a PLAUSIBLE finding, give what its verifier recorded.')}\n`));
+    assert.ok(taskOf(verdicts('fact', 'fact')).includes(`\nSay in \`unconfirmed\` why each of these 1 finding is not CONFIRMED, as its verifier recorded, and give it null for every other: RIPPLE-1. ${notListed}\n`));
   });
 
   it('asks for the same in the short texts of the form `requests`', () => {
