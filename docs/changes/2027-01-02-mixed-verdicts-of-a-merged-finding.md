@@ -70,7 +70,7 @@ After the line `Where:`, the block of each mixed finding has one line for each c
 
 ### R3: A reason that the ledger does not have
 
-When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too. The form `requests` needs none, because each run with that form records the kind.
+When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too, and it gives a label with places in the place of each sentence when more than one candidate is not confirmed (PD4). The form `requests` needs none, because each run with that form records the kind.
 
 For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place. It gets the cleaning and the limits of each other recorded text.
 
@@ -133,6 +133,8 @@ A third verdict needs a place in the order, in the counts and in each rule that 
 ### PD4: The report names candidates by id, and the posted review names places
 
 The report is the record of the run, and its reader already sees the ids in the line `Where:`. A reader of the pull request does not know these ids. The form `report` thus gives the place of each candidate as a link to the code. Two candidates can have one place. The text of the reason then says which part it is about.
+
+The fixed sentences of R3 say `this part`. That is clear only when the fold is about one candidate that is not confirmed. When it is about more than one, `this part` can point at a part that a verifier examined. A label then takes the place of the sentence, such as `Not examined by a verifier, since its verifier failed twice`, and the places of the candidates follow it.
 
 ### PD5: The form `requests` keeps the word for how the part was checked
 

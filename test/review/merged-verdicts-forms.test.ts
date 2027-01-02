@@ -46,6 +46,8 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
       choice: 'The problem is there, and a choice remains',
       noVerifier: 'No verifier examined this part, since its verifier failed twice.',
       before: 'The verdict of this part was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.',
+      notExamined: (places: string) => `Not examined by a verifier, since its verifier failed twice: ${places}.`,
+      recordedBefore: (places: string) => `Verdict recorded before verifiers gave their reason on its own, with its evidence in the report of the run: ${places}.`,
       look: 'Fixes on a verdict CONFIRMED in part: ',
       summaryLine: '- **Finding 1** (major, fix, CONFIRMED in part): ',
       left: '**Finding 1 (major, leave as is, CONFIRMED in part)**',
@@ -62,6 +64,8 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
       choice: '문제는 확인했고 선택이 남음',
       noVerifier: '이 부분은 검증 작업자가 두 번 실패해 아무도 검토하지 않았습니다.',
       before: '이 부분의 판정은 검증 작업자가 이유를 따로 밝히기 전에 기록되었습니다. 근거는 실행 보고서에 있습니다.',
+      notExamined: (places: string) => `검증 작업자가 두 번 실패해 아무도 검토하지 않음: ${places}.`,
+      recordedBefore: (places: string) => `검증 작업자가 이유를 따로 밝히기 전에 기록된 판정이며 근거는 실행 보고서에 있음: ${places}.`,
       look: '일부만 CONFIRMED인 판정에 기대는 수정: ',
       summaryLine: '- **지적 사항 1** (major, 수정 필요, 일부만 CONFIRMED): ',
       left: '**지적 사항 1 (major, 수정 불필요, 일부만 CONFIRMED)**',
@@ -100,7 +104,18 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
       const fold = (third: CandidateVerdict): string[] => foldOf(commentOf(withThirdCandidate(verdicts(run(), 'confirmed', 'fact'), third)), words);
       assert.deepEqual(fold('fact'), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.verifier(factOf('SWEEP-3'))]);
       assert.deepEqual(fold('choice'), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}. ${words.choice}: ${place(9)}.`, words.verifier(factOf('SWEEP-2'))]);
-      assert.deepEqual(fold('unexamined'), [`${words.summary}: ${words.fact}, ${words.unexamined}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.finder(summaryOf('SWEEP-3')), words.noVerifier]);
+      assert.deepEqual(fold('unexamined'), [`${words.summary}: ${words.fact}, ${words.unexamined}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.finder(summaryOf('SWEEP-3')), words.notExamined(place(9))]);
+    });
+
+    it(`says by its place which candidate no verifier examined when the fold is about more than one, in ${language} (PD4)`, () => {
+      const fold = (merged: CandidateVerdict, third: CandidateVerdict, answer: WriterAnswer | null = null): string[] => foldOf(commentOf(withThirdCandidate(verdicts(run(), 'confirmed', merged), third), answer), words).slice(2);
+      // The writer's text can end with the part that a verifier examined, so the words after it name the other one.
+      assert.deepEqual(fold('fact', 'unexamined', answerWith(written)), [written, words.notExamined(place(9))]);
+      assert.deepEqual(fold('unexamined', 'fact', answerWith(written)), [written, words.notExamined(place(7))]);
+      assert.deepEqual(fold('unexamined', 'unexamined', answerWith(written)), [written, words.notExamined(`${place(7)}, ${place(9)}`)]);
+      assert.deepEqual(fold('unexamined', 'no-kind'), [words.finder(summaryOf('SWEEP-2')), words.notExamined(place(7)), words.recordedBefore(place(9))]);
+      // No text is about a candidate with a recorded choice, so the sentence has one part to be about.
+      assert.deepEqual(fold('unexamined', 'choice', answerWith(written)), [written, words.noVerifier]);
     });
 
     it(`says for a part with no recorded reason what the record holds, in ${language} (R3, PD13)`, () => {
@@ -109,7 +124,7 @@ describe('a finding that is confirmed in part in the form `report` (R4, R6)', ()
       assert.deepEqual(foldOf(commentOf(verdicts(run(), 'confirmed', 'no-kind')), words), [words.summary, places, words.before]);
       // A candidate that only its angle reads as a choice stands by its verdict, since no record says that its problem is there.
       const byAngle = withAngle(withThirdCandidate(verdicts(run(), 'confirmed', 'fact'), 'no-kind'), 'SWEEP-3', 'DESIGN');
-      assert.deepEqual(foldOf(commentOf(byAngle), words), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.before]);
+      assert.deepEqual(foldOf(commentOf(byAngle), words), [`${words.summary}: ${words.fact}`, `CONFIRMED: ${place(4)}. PLAUSIBLE: ${place(7)}, ${place(9)}.`, words.verifier(factOf('SWEEP-2')), words.recordedBefore(place(9))]);
     });
 
     it(`gives the mark in the list of the findings and in the list of the fixes to look at, and says what it means, in ${language} (R8, PD11)`, () => {
