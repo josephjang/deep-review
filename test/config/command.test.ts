@@ -38,7 +38,7 @@ describe('the config command\'s text', () => {
       const read = parseConfig(layer, 'config.toml', Buffer.from(text), null);
       assert.deepEqual(read.problems, [], layer);
       assert.equal(read.file?.values.size, 0, `${layer}: every setting is a comment`);
-      for (const name of layerSettings(layer)) assert.match(text, new RegExp(`^# ${name.replaceAll('.', '\\.')} = `, 'm'), `${layer} ${name}`);
+      for (const name of layerSettings(layer)) assert.match(text, new RegExp(`^# ${RegExp.escape(name)} = `, 'm'), `${layer} ${name}`);
       // Uncommented, every line is a value the layer takes.
       const uncommented = text.replace(/^# ([a-z_.]+ = .*)$/gm, '$1');
       const all = parseConfig(layer, 'config.toml', Buffer.from(uncommented), null);
@@ -47,7 +47,13 @@ describe('the config command\'s text', () => {
     }
     assert.doesNotMatch(initText('repository', policy), /^# tools\.path = /m, 'the repository\'s file cannot set an operator-only setting');
     assert.match(initText('operator', policy), /^# budget\.usd = 60$/m, 'the role policy\'s default');
-    assert.match(initText('operator', policy), /^# runtimes\.codex\.strong = "gpt-6-astra"$/m, 'a runtime\'s own default');
+    const custom = JSON.parse(JSON.stringify(policy));
+    custom.runtimes.codex = { ...custom.runtimes.codex, strong: 'custom-astra', fast: 'custom-sol' };
+    for (const supplied of [policy, custom]) {
+      const lines = initText('operator', supplied).split('\n');
+      assert.ok(lines.includes(`# runtimes.codex.strong = "${supplied.runtimes.codex.strong}"`), 'a runtime\'s own default');
+      assert.ok(lines.includes(`# runtimes.codex.fast = "${supplied.runtimes.codex.fast}"`), 'a runtime\'s own default');
+    }
     assert.match(initText('clone', policy), /^# checks\.test = "npm test"$/m, 'an example where the engine decides');
   });
 
