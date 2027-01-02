@@ -290,6 +290,9 @@ function reportAsks(ids: readonly string[], report: ReportCheckInput): string[] 
  */
 function writtenAsks(ids: readonly string[], left: readonly string[], unconfirmed: readonly string[], inPart: readonly string[]): string[] {
   const due = unconfirmed.filter((id) => inPart.includes(id));
+  // No verifier recorded a reason for a part that none examined, so the sentence says that a verifier recorded why only when no finding of its list is confirmed in part.
+  const source = due.length === 0 ? 'as its verifier recorded' : 'or is CONFIRMED only in part';
+  const sources = due.length === 0 ? '' : ` ${due.length === unconfirmed.length ? '' : 'For a PLAUSIBLE finding, give what its verifier recorded. '}For a finding CONFIRMED in part, follow the paragraph below on its \`unconfirmed\`.`;
   return [
     ids.length === 0
       ? 'No finding of this review asks a person to act, so you explain none: give no area and no entry in `findings`.'
@@ -301,7 +304,7 @@ function writtenAsks(ids: readonly string[], left: readonly string[], unconfirme
     '',
     unconfirmed.length === 0
       ? 'No finding you explain has a PLAUSIBLE verdict whose verifier said why it is not CONFIRMED, so give every `unconfirmed` null.'
-      : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, 'finding', 'findings')} is not CONFIRMED, as its verifier recorded, and give it null for every other: ${idList(unconfirmed)}. A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
+      : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, 'finding', 'findings')} is not CONFIRMED, ${source}, and give it null for every other: ${idList(unconfirmed)}.${sources} A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
     ...(inPart.length === 0 ? [] : [
       '',
       `${inPart.length === 1 ? 'This finding is' : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? 'it' : 'each'}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`,
