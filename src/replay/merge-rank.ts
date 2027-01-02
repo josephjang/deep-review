@@ -38,7 +38,7 @@ import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, runsOnWords, settingsNamed, type NamedSetting, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsFacts, settingsNamed, type ReplayedSettingsFacts } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the accepted ranking, its indexes resolved to the ids of the candidates, in the order of the report. */
@@ -92,16 +92,7 @@ export function foldBeforeRanking(run: RecordedRun): RankedRun {
 }
 
 /** What the replay of a run measured. */
-export interface MergeRankFacts {
-  readonly run: string;
-  readonly runtime: string;
-  readonly model: string;
-  readonly effort: Effort;
-  /** Where the settings that no flag named come from: the recorded launch, or the policy of the roles. */
-  readonly settingsFrom: ReplaySettings['from'];
-  /** The settings that a flag named. */
-  readonly named: readonly NamedSetting[];
-  readonly roles: string;
+export interface MergeRankFacts extends ReplayedSettingsFacts {
   readonly sameAsRecorded: SameAsRecorded;
   /** The candidates on the working list. */
   readonly candidates: number;
@@ -180,13 +171,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const recordedWorkers = settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === role);
   const named = settingsNamed(options);
   const facts: MergeRankFacts = {
-    run: state.id,
-    runtime: adapter.name,
-    model: settings.model,
-    effort: settings.effort,
-    settingsFrom: settings.from,
-    named,
-    roles: options.rolesRoot,
+    ...settingsFacts(state.id, adapter.name, settings, named, options.rolesRoot),
     sameAsRecorded: same,
     candidates: input.length,
     recorded: { workerId: launch.workerId, runtime: launch.runtime, model: launch.model, effort: launch.effort, spend: spendOf(recordedWorkers, runtimes.get(launch.runtime)), ranking: factsOf(recordedRanking) },

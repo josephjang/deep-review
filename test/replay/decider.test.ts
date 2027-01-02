@@ -369,6 +369,7 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
     assert.deepEqual(readdirSync(output).sort(), [promptFileName(1), factsFileName].sort());
     const facts = factsOf(output);
+    assert.deepEqual(Object.keys(facts), ['run', 'runtime', 'model', 'effort', 'settingsFrom', 'named', 'roles', 'sameAsRecorded', 'effectsNotRead', 'recorded', 'attempts', 'accepted', 'spend', 'replayed', 'comparison'], 'the order of the fields in facts.json');
     assert.deepEqual([facts.accepted, facts.attempts, facts.spend, facts.replayed, facts.comparison, 'roleNote' in facts], [false, [], null, null, null, false]);
     assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
     assert.deepEqual(facts.effectsNotRead, [{ finding: 3, id: 'SWEEP-1', severity: 'minor', effect: { kind: 'not-read', named: [] } }]);

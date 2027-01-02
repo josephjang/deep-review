@@ -63,7 +63,7 @@ import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places
 import { replayedLaunch } from './recorded.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, runsOnWords, settingsNamed, type NamedSetting, type ReplaySettings } from './settings.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsFacts, settingsNamed, type ReplayedSettingsFacts } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
 export const factsFileName = 'facts.json';
@@ -342,15 +342,7 @@ function foldOrReason<State extends RunState | null>(fold: () => State): { reado
 }
 
 /** What `facts.json` holds with and without an accepted answer: what the replay ran with, the recorded decisions counted, and the launches. */
-interface DeciderReplayCommonFacts {
-  readonly run: string;
-  readonly runtime: string;
-  readonly model: string;
-  readonly effort: Effort;
-  /** Where the settings that no flag named come from: the recorded launch, or the policy of the roles. */
-  readonly settingsFrom: ReplaySettings['from'];
-  readonly named: readonly NamedSetting[];
-  readonly roles: string;
+interface DeciderReplayCommonFacts extends ReplayedSettingsFacts {
   /** Null for a run that launched no decider, which has no prompt to compare. The task is compared as the first attempt gets it, with the prompt of a recorded decider that was told of no refusal. */
   readonly sameAsRecorded: SameAsRecorded | null;
   /** The findings whose reason does not give exactly one effect, with what it names. */
@@ -485,13 +477,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const read = readFindings(findings.map((entry) => entry.finding));
   // The facts when nothing was launched, as the printed task writes them; a launch overrides what it gives.
   const facts: UnacceptedReplayFacts = {
-    run: state.id,
-    runtime: adapter.name,
-    model: settings.model,
-    effort: settings.effort,
-    settingsFrom: settings.from,
-    named,
-    roles: options.rolesRoot,
+    ...settingsFacts(state.id, adapter.name, settings, named, options.rolesRoot),
     sameAsRecorded: same,
     effectsNotRead: effectsNotRead(read),
     recorded: {

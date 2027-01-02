@@ -117,6 +117,7 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.deepEqual(readdirSync(output).sort(), [promptFileName(1), mergeRankFactsFileName].sort(), 'no answer, no ranking and no checkpoint of a worker');
     const facts = read<MergeRankFacts>(output, mergeRankFactsFileName);
     assert.deepEqual(outcome, { ranking: null, facts });
+    assert.deepEqual(Object.keys(facts), ['run', 'runtime', 'model', 'effort', 'settingsFrom', 'named', 'roles', 'sameAsRecorded', 'candidates', 'recorded', 'attempts', 'spend', 'replayed', 'comparison'], 'the order of the fields in facts.json');
     assert.deepEqual([facts.run, facts.candidates, facts.sameAsRecorded, facts.attempts, facts.spend, facts.replayed, facts.comparison], [runId, 3, { rolePrompt: true, task: true, scopeBlock: true }, [], null, null, null]);
     assert.deepEqual([facts.recorded.runtime, facts.recorded.spend.costUsd, facts.recorded.spend.inputTokens, facts.recorded.ranking.critical], ['claude', 0.25, 7, { count: 1, fromTable: 0, raisedForUnnoticed: 1, againstRubric: 0, notRead: 0 }]);
     assert.deepEqual(facts.recorded.ranking.merged, { count: 1, mixed: 1, findings: [{ id: 'SCAN-1', members: ['SCAN-2'], confirmed: ['SCAN-1'], plausible: ['SCAN-2'] }] });
