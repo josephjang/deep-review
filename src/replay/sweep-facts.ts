@@ -1,9 +1,10 @@
 /**
  * What a sweep gave, counted: its candidates, whether they reached the
- * limit of one answer, and what became of each one; and which candidates
- * of a replayed sweep are at the place of a recorded one. No model, no
- * ledger and no tree is read here: the caller gives the function that
- * reduces a path as a worker spelled it to the path of the repository.
+ * limit of one answer, and what became of each one. It also says which
+ * candidates of a replayed sweep are at the place of a recorded one. No
+ * model, no ledger and no tree is read here. The caller gives the
+ * function that reduces a path as a worker spelled it to the path of
+ * the repository.
  */
 import { decisionOf } from '../checkpoint/answer-state.ts';
 import type { RecordedDecision, Spend } from '../checkpoint/events.ts';
@@ -14,7 +15,13 @@ import { resolutionOf } from '../review/state.ts';
 import { verdicts, type Severity, type Verdict } from '../review/vocabulary.ts';
 import { comparedLines, costSection, listOr, recordOf, sideColumns, type ComparedWorker, type NotCompared, type SameAsRecorded, type SideSpend } from './comparison.ts';
 
-/** The finding that holds a candidate: its severity, its decision or null when the run has none, and every candidate in it, with the ones that a deduplication folded into another of them, which says whether the finding stands without this one. */
+/**
+ * The finding that holds a candidate, with its severity and its
+ * decision, or null when the run has none. `candidates` names every
+ * candidate in it, also the ones that a deduplication folded into
+ * another of them. So it says whether the finding stands without this
+ * one.
+ */
 export interface CandidateFinding {
   readonly id: string;
   readonly severity: Severity;
@@ -27,11 +34,12 @@ export interface SweepCandidate {
   readonly id: string;
   readonly angle: string;
   /**
-   * The place that the candidates are matched by: the one the engine located.
-   * For one that it could not locate, such as one in a deleted file or past
-   * the end of a file, `file` is the repository path that the worker's
-   * spelling names, and `line` is the worker's own. A file that the
-   * repository does not hold keeps the worker's spelling, normalized.
+   * The place that the candidates are matched by: the one the engine
+   * located. The engine cannot locate one in a deleted file or past the
+   * end of a file, for example. Then `file` is the repository path that
+   * the worker's spelling names, and `line` is the worker's own. A file
+   * that the repository does not hold keeps the worker's spelling,
+   * normalized.
    */
   readonly file: string;
   readonly line: number;
@@ -58,7 +66,7 @@ export interface SweepFacts {
   readonly list: readonly SweepCandidate[];
 }
 
-/** Every candidate of a ranked finding: its primary one, its members, and then the ones folded into any of these, which the ranking does not hold. */
+/** Every candidate of a ranked finding: its primary one, its members, and then the ones folded into any of these. The ranking does not hold the folded ones. */
 function candidatesOf(review: ReviewState, { id, members }: NonNullable<ReviewState['ranking']>[number]): string[] {
   const ranked = [id, ...members];
   const folded = Object.values(review.candidates).filter(({ duplicateOf }) => duplicateOf !== null && ranked.includes(duplicateOf));
@@ -103,11 +111,12 @@ export function sweepFacts(review: ReviewState, pathOf: PathOf): SweepFacts {
 }
 
 /**
- * How many lines apart two candidates in one file can be and still count
- * as at one place. In 145 recorded runs, which the author keeps outside
- * the repository, 83% of the pairs in one file that a deduplication called
- * one defect were at most 5 lines apart, and 22% of the other pairs in one
- * file were. At 10 lines it was 89% and 30%.
+ * How many lines apart two candidates in one file can be and still
+ * count as at one place. The value comes from 145 recorded runs, which
+ * the author keeps outside the repository. Of the pairs in one file
+ * that a deduplication called one defect, 83% were at most 5 lines
+ * apart. Of the other pairs in one file, 22% were. At 10 lines it was
+ * 89% and 30%.
  */
 export const nearLines = 5;
 
@@ -157,7 +166,7 @@ export interface SweepNotes {
   readonly recordedMissing: string | null;
   /** How the new candidates were checked, in sentences, or null when they were not. */
   readonly checks: readonly string[] | null;
-  /** Whether these checks were asked for and had not ended when the comparison was written, so that it does not say that they were left out. */
+  /** Whether these checks were asked for and had not ended when the comparison was written. Then it does not say that they were left out. */
   readonly checksPending: boolean;
 }
 
@@ -183,7 +192,7 @@ function checksCostLines(recorded: SweepSide, replayed: SweepSide): string[] {
   return [...costSection(spendOfSide(recorded), spendOfSide(replayed), 'Cost of the deduplication and the verification after it'), ...reasons];
 }
 
-/** The comparison as Markdown: the counts of both sweeps, then the candidates by place, with both summaries where there are two, since only a person can say whether they describe one defect. */
+/** The comparison as Markdown: the counts of both sweeps, then the candidates by place. It gives both summaries where there are two, since only a person can say whether they describe one defect. */
 export function renderSweepComparison(run: string, recorded: SweepSide, replayed: SweepSide, comparison: SweepComparison, { same, recordedMissing, checks, checksPending }: SweepNotes): string {
   const row = (name: string, read: (facts: SweepFacts) => number | string, checked = true): string[] => [name, String(read(recorded.facts)), checked && checks === null ? 'not checked' : String(read(replayed.facts))];
   const byId = (side: SweepSide): ReadonlyMap<string, SweepCandidate> => new Map(side.facts.list.map((candidate) => [candidate.id, candidate]));

@@ -133,7 +133,7 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
   return { receipt, spend: spendOf(settledWorkers(replay.fold(runId)).filter((worker) => worker.launch.workerId === receipt.workerId), adapter) };
 }
 
-/** The environment that each worker of a replay of `state` starts from, or undefined for this process's own. A worker of a run of a pull request gets it without the variables that hold a token for gh, as the review launched its workers (R15 of the review on the pull request). */
+/** The environment that each worker of a replay of `state` starts from, or undefined for this process's own. A worker of a run of a pull request gets it without the variables that hold a token for gh. The review launched its workers so too (R15 of the review on the pull request). */
 export function workerEnvironment(state: RunState, options: LaunchOptions, platform: NodeJS.Platform): NodeJS.ProcessEnv | undefined {
   return (state.scope?.pullRequest ?? null) === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
 }

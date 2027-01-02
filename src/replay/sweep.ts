@@ -1,21 +1,23 @@
 /**
- * Replaying a recorded run's sweep, the last search of a review: one
- * worker reads the change again after the first candidates were verified,
- * and proposes what the finders missed, up to the limit of one answer. So
- * a change of its role prompt, its model or its effort can be measured
- * over the same change and the same verified candidates: what the new
- * sweep finds, and which candidates of the recorded one it leaves out. The
- * run's ledger is read up to the answer of its sweep, the task is built
- * again by this engine as the phase builds it, one worker is launched on
- * the runtime named, and its answer is checked as the phase checks it. One
- * that gives no candidates list gets one more worker with the same task.
- * With `verify`, the new candidates then go through the deduplication and
- * the verification that follow a sweep.
+ * Replaying a recorded run's sweep, the last search of a review. One
+ * worker reads the change again after the first candidates were
+ * verified. It proposes what the finders missed, up to the limit of one
+ * answer. So a change of its role prompt, its model or its effort can
+ * be measured over the same change and the same verified candidates.
+ * The replay shows what the new sweep finds, and which candidates of
+ * the recorded one it leaves out.
  *
- * A measurement tool, not part of a review: it reads a copy of the
- * recorded ledger and never writes to the recorded checkpoint, records its
- * own workers in a checkpoint of its own under the output directory, and
- * calls real models when given a real runtime.
+ * The run's ledger is read up to the answer of its sweep, and this
+ * engine builds the task again as the phase builds it. One worker is
+ * launched on the runtime named, and its answer is checked as the phase
+ * checks it. One that gives no candidates list gets one more worker
+ * with the same task. With `verify`, the new candidates then go through
+ * the deduplication and the verification that follow a sweep.
+ *
+ * A measurement tool, not part of a review. It reads a copy of the
+ * recorded ledger and never writes to the recorded checkpoint. It
+ * records its own workers in a checkpoint of its own under the output
+ * directory. It calls real models when given a real runtime.
  */
 import { join, resolve } from 'node:path';
 import type { Effort, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
@@ -57,8 +59,9 @@ export const comparisonFileName = 'comparison.md';
 const role = 'sweep';
 const unit = { role, phase: role, key: singleUnitKey(role) } as const;
 
-/** A run folded at the answer of its sweep: its state before the answer, which the task is built from, the launch of the worker that gave it, and the run after it. */
+/** A run folded at the answer of its sweep: before it and after it, with the launch of the worker that gave it. */
 export interface SweptRun {
+  /** The run before the answer, which the task is built from. */
   readonly state: RunState;
   readonly review: ReviewState;
   readonly scope: ScopeState;
@@ -70,13 +73,14 @@ export interface SweptRun {
 }
 
 /**
- * The run folded up to the answer of its sweep and not with it, and what
- * the run made of its candidates. Refused when the run recorded no answer
- * of a sweep, when it holds an event this engine cannot read up to that
- * answer, and when its conventions were never surveyed, which the worker's
- * prompt gives. What comes after the answer only tells what became of the
- * recorded candidates, so an event there that this engine cannot read is a
- * reason in the facts and no refusal.
+ * The run folded up to the answer of its sweep and not with it, and
+ * what the run made of its candidates. Refused when the run recorded no
+ * answer of a sweep, and when it holds an event up to that answer that
+ * this engine cannot read. Refused too when its conventions were never
+ * surveyed, since the worker's prompt gives them. What comes after the
+ * answer only tells what became of the recorded candidates. So an event
+ * there that this engine cannot read is a reason in the facts and no
+ * refusal.
  */
 export function foldBeforeSweep(run: RecordedRun): SweptRun {
   const answered = run.events.findIndex((event) => event.kind === 'candidates.recorded' && (event.payload as { readonly phase?: unknown }).phase === role);
@@ -100,7 +104,7 @@ export interface CheckerFacts {
   readonly model: string;
   readonly effort: Effort;
   readonly settingsFrom: ReplaySettings['from'];
-  /** Whether its role prompt is to the byte the one that the recorded worker of the role was sent; null when the run launched none or its prompt cannot be read. */
+  /** Whether its role prompt is to the byte the one that the recorded worker of the role was sent. Null when the run launched none or its prompt cannot be read. */
   readonly rolePromptAsRecorded: boolean | null;
 }
 
@@ -154,7 +158,7 @@ interface MeasuredSweepFacts extends SweepReplayFacts {
   readonly comparison: SweepComparison;
 }
 
-/** What the replay reads and where it writes, what its launches read, the two settings that a measurement varies, and whether the new candidates are checked. */
+/** What the replay reads and where it writes, and what its launches read. Also the two settings that a measurement varies, and whether the new candidates are checked. */
 export interface SweepReplayOptions extends LaunchOptions {
   /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
   readonly checkpoint: string;
@@ -165,7 +169,7 @@ export interface SweepReplayOptions extends LaunchOptions {
   /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
   readonly output: string;
   readonly runtime: string;
-  /** The roles directory whose prompts the replay runs with, in place of the ones the run pinned. Its policy gives the launch settings of a worker only on another runtime than the recorded worker of the role ran on, or when the run launched none. */
+  /** The roles directory whose prompts the replay runs with, in place of the ones the run pinned. Its policy gives the launch settings of a worker in two cases only. The recorded worker of the role ran on another runtime, or the run launched none. */
   readonly rolesRoot: string;
   /** Write the prompt of the first attempt and the facts of the recorded sweep, and launch nothing. */
   readonly printTask?: boolean;
@@ -179,7 +183,7 @@ export interface SweepReplayOptions extends LaunchOptions {
   readonly effort?: Effort | undefined;
 }
 
-/** The path that the candidates of both sweeps are matched by: the repository path that a worker's spelling names, or its own normalized spelling for a file that the repository does not hold. */
+/** The path that the candidates of both sweeps are matched by: the repository path that a worker's spelling names. A file that the repository does not hold keeps that spelling, normalized. */
 function repositoryPathOf(scope: ScopeState, tree: string): PathOf {
   const changed = scope.files.map((file) => file.path);
   const inRepo = worktreeLookup(tree);
@@ -192,7 +196,7 @@ function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): strin
   return notRead ?? `run ${after.id} recorded no ${after.review!.ranking === null ? 'ranking' : 'decisions'}`;
 }
 
-/** Why the cost of the checks of the recorded candidates is not known, or null when it is: an event that this engine cannot read came before their last phase ended, so workers may have run after it. A blocked phase has not ended, since the run can enter it again. */
+/** Why the cost of the checks of the recorded candidates is not known, or null when it is. It is not known when an event that this engine cannot read came before their last phase ended. Workers may have run after that event. A blocked phase has not ended, since the run can enter it again. */
 function checksSpendNotKnown({ after, notRead }: SweptRun): string | null {
   const { status } = after.review!.phases['sweep-verification'];
   return status === 'pending' || status === 'running' || status === 'blocked' ? notRead : null;
@@ -204,7 +208,7 @@ interface SweepCheckers {
   readonly facts: Readonly<Record<CheckerRole, CheckerFacts>>;
 }
 
-/** The checkers of the new candidates: each role as the roles assemble it, with the settings of the last worker of that role in the recorded run, or those of the policy. */
+/** The checkers of the new candidates, each role as the roles assemble it. The settings are those of the last worker of that role in the recorded run, or those of the policy. */
 function checkersOf(swept: SweptRun, evidence: EvidenceStore, launchedWith: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): SweepCheckers {
   const { state, after } = swept;
   const launches = Object.values(after.workers).map((worker) => worker.launch);
@@ -299,19 +303,22 @@ function beforeThrowing(act: () => void, log: (line: string) => void): void {
 }
 
 /**
- * Replay the sweep of a recorded run. In order: read the run up to the
- * answer of its sweep and refuse one that `foldBeforeSweep` refuses;
- * refuse a checkpoint without the files that the run froze, and an output
- * directory inside the checkpoint, which is only read; refuse a tree that
- * does not hold the reviewed commit with the files as the run reviewed
- * them, and an output directory inside it or holding anything; build the
- * prompt with the roles given; then, unless only printing the task, launch
- * up to `maxReplayAttempts` workers, and compare the candidates of an
- * accepted answer with the recorded ones. With `verify`, these candidates
- * are then checked as a review checks them. The facts and the comparison
- * are written before the checks and again after them. An error that ends
- * the checks is thrown after this second writing, so it loses nothing that
- * the sweep or a checker was paid for.
+ * Replay the sweep of a recorded run. It first reads the run up to the
+ * answer of its sweep and refuses one that `foldBeforeSweep` refuses.
+ * It then refuses a checkpoint without the files that the run froze. It
+ * refuses an output directory inside the checkpoint, which is only
+ * read. Next it refuses a tree that does not hold the reviewed commit
+ * with the files as the run reviewed them. It refuses an output
+ * directory that is inside the tree or holds anything.
+ *
+ * It then builds the prompt with the roles given. Unless it only prints
+ * the task, it launches up to `maxReplayAttempts` workers, and compares
+ * the candidates of an accepted answer with the recorded ones. With
+ * `verify`, these candidates are then checked as a review checks them.
+ * The facts and the comparison are written before the checks and again
+ * after them. An error that ends the checks is thrown after this second
+ * writing. So it loses nothing that the sweep or a checker was paid
+ * for.
  */
 export async function replaySweep(options: SweepReplayOptions): Promise<SweepReplayOutcome> {
   const { log } = options;

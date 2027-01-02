@@ -30,9 +30,10 @@ export function withEvents(state: RunState, events: readonly NewEvent[], engine:
   return events.reduce((folded, event) => applyEvent(folded, { ...event, sequence: folded.lastSequence + 1, runId: folded.id, recordedAt: new Date().toISOString(), engine }), state);
 }
 
-/** A run folded as far as this engine can read it, and why it cannot read the event after that, or null when it read them all. */
+/** A run folded as far as this engine can read it. */
 export interface FoldedOnward {
   readonly state: RunState;
+  /** Why this engine cannot read the event after that, or null when it read them all. */
   readonly notRead: string | null;
 }
 

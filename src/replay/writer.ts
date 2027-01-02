@@ -85,7 +85,7 @@ export function foldAtExplanation(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block that a replayed worker receives, as `scopeBlockFor` of the controller gives it to the worker of a review: the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. The run must be a surveyed one: a run configured before the survey existed recorded no conventions, and is an error here. */
+/** The scope block that a replayed worker receives, as `scopeBlockFor` of the controller gives it to the worker of a review. It holds the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. The run must be a surveyed one: a run configured before the survey existed recorded no conventions, and is an error here. */
 export function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);

@@ -1,10 +1,10 @@
 /**
- * The deduplication and the verification that follow a sweep in a review,
- * for the candidates of a replayed one. The planner of the engine decides
- * each step, so the units, the attempts of each and what follows a failure
- * are those of a review. What a worker answers is checked and folded as in
- * a review too, but in memory: the workers alone are recorded, in the
- * checkpoint of the replay.
+ * The deduplication and the verification that follow a sweep in a
+ * review, for the candidates of a replayed one. The planner of the
+ * engine decides each step, so the units, the attempts of each and what
+ * follows a failure are those of a review. What a worker answers is
+ * checked and folded as in a review too, but in memory. The workers
+ * alone are recorded, in the checkpoint of the replay.
  */
 import { join, resolve } from 'node:path';
 import { Checkpoint, type NewEvent } from '../checkpoint/checkpoint.ts';
@@ -110,17 +110,19 @@ export const readerContext = (state: RunState, worktree: string, evidence: Evide
 });
 
 /**
- * Check the candidates of a replayed sweep. The planner is asked for the
- * next step until it starts the phase after the verification, or blocks as
- * a review would, for example when the deduplication failed twice, or when
- * the tree is no longer the one that the run reviewed. The worker of the
- * sweep and each checker can change the tree, so it is compared at the
- * start of each phase and before each answer is taken. The run budget of
- * the recorded run does not apply, since the replay is no part of that
- * run. An error that is no failure of a worker, such as a preflight
- * that fails, ends the checks once the workers in flight have ended. It is
- * returned beside what the checks gave until then and not thrown, so that
- * no verdict that a worker was paid for is lost.
+ * Check the candidates of a replayed sweep. The planner is asked for
+ * the next step until it starts the phase after the verification, or
+ * blocks as a review would. It blocks, for example, when the
+ * deduplication failed twice, or when the tree is no longer the one
+ * that the run reviewed. The worker of the sweep and each checker can
+ * change the tree. So it is compared at the start of each phase and
+ * before each answer is taken. The run budget of the recorded run does
+ * not apply, since the replay is no part of that run.
+ *
+ * An error that is no failure of a worker, such as a preflight that
+ * fails, ends the checks once the workers in flight have ended. It is
+ * returned beside what the checks gave until then and not thrown. So no
+ * verdict that a worker was paid for is lost.
  */
 export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> {
   const { options, adapter, platform, tree, write } = input;
@@ -179,7 +181,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       options.log(`${unitName(unit.phase, unit.key)}, ${attemptLine(attempt, checked, spend)}`);
     };
 
-    // The spend of `usd: null` is what keeps the run budget of the recorded run out of the replay: the planner compares only a spend that it is given.
+    // The spend of `usd: null` is what keeps the run budget of the recorded run out of the replay. The planner compares only a spend that it is given.
     const live = (): Live => ({ running: new Set(inFlight.keys()), spend: { usd: null, charged: 0, lost: 0 }, evidencePath: (reference) => recorded.pathOf(reference), checkSettings: noCheckSettings, claimsLost: null });
     let stopped: string | null = null;
     let failure: SweepChecks['failure'] = null;
@@ -193,7 +195,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
             else done = true;
             break;
           case 'check-worktree':
-            // The planner stops the phase when the tree differs here, since the worker of the sweep or a checker of the phase before may have changed it.
+            // The planner stops the phase when the tree differs here. The worker of the sweep or a checker of the phase before may have changed it.
             recordTreeCheck(phaseCheck(state, tree, step.phase, step.attempt, step.moment, rawMatch).payload);
             break;
           case 'plan-verification':

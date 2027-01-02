@@ -116,7 +116,7 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     }
   };
 
-  /** The prompt that the recorded run sent to the worker with this label, with the paths of the copied checkpoint and without the scratch note that the launcher adds. */
+  /** The prompt that the recorded run sent to the worker with this label. It has the paths of the copied checkpoint, and not the scratch note that the launcher adds. */
   const recordedPrompt = (label: string): string => box.promptOf(box.run(), label).replaceAll(box.checkpoint.root, recordedRoot).replace(/\n+Your scratch directory is [\s\S]*$/, '').trimEnd();
 
   it('prints the prompt that the sweep was sent, with what became of each recorded candidate, and launches nothing', async () => {

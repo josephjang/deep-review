@@ -1,9 +1,9 @@
 /**
  * What the replays of the sweep, merge-rank and the decider share to
- * compare a replay with the recorded worker: which parts of the prompt are
- * the recorded ones, the builder of the records that they count in, and
- * the parts of the comparison as Markdown that do not depend on what the
- * role answers.
+ * compare a replay with the recorded worker. It says which parts of the
+ * prompt are the recorded ones, and builds the records that they count
+ * in. It also gives the parts of the comparison as Markdown that do not
+ * depend on what the role answers.
  */
 import { EvidenceError } from '../checkpoint/errors.ts';
 import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
@@ -122,7 +122,7 @@ export const listOr = (items: readonly string[], none: string): string[] => (ite
 /** A number a runtime may not report, which is never shown as zero. */
 const reported = (value: number | null, words: (value: number) => string = String): string => (value === null ? 'not reported' : words(value));
 
-/** What the workers of one side of a comparison spent: null when no worker ran, and `not known` when workers may have run and nobody can say what they spent. */
+/** What the workers of one side of a comparison spent. It is null when no worker ran, and `not known` when workers may have run and nobody can say what they spent. */
 export type SideSpend = Spend | 'not known' | null;
 
 /** The section on what the workers of each side spent. Each cell of a side without numbers says why: that no worker ran, or that the cost is not known. */
