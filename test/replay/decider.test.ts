@@ -112,8 +112,8 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
     assert.deepEqual(outcome, { runId, attempts: [], decisions: null, review: null, comparison: null });
     const { recorded, sameAsRecorded } = factsOf(output);
-    assert.deepEqual([recorded!.decisions, sameAsRecorded], [null, { rolePrompt: true, task: true, scopeBlock: true }], 'the decisions are missing from the facts and stop nothing');
-    assert.match(recorded!.noDecisions!, /decisions/);
+    assert.deepEqual([recorded.decisions, sameAsRecorded], [null, { rolePrompt: true, task: true, scopeBlock: true }], 'the decisions are missing from the facts and stop nothing');
+    assert.match(recorded.noDecisions!, /decisions/);
     const prompt = read(output, promptFileName(1));
     assert.match(prompt, /^Role: decider\nUnit: decision\nPhase: decision$/m);
     assert.match(prompt, /numbered \[0\] to \[2\]/);
@@ -331,8 +331,8 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.deepEqual([facts.accepted, facts.attempts, facts.spend, facts.replayed, facts.comparison, 'roleNote' in facts], [false, [], null, null, null, false]);
     assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
     assert.deepEqual(facts.effectsNotRead, [{ finding: 3, id: 'SWEEP-1', severity: 'minor', effect: { kind: 'not-read', named: [] } }]);
-    const { decisions, noDecisions, spend, toldOfRefusal, runtime } = facts.recorded!;
-    assert.deepEqual([runtime, noDecisions, toldOfRefusal, spend.workers, spend.costUsd, spend.inputTokens], ['claude', null, false, 1, 0.25, 7]);
+    const { decisions, noDecisions, spend, toldOfRefusal, runtime } = facts.recorded;
+    assert.deepEqual([runtime, noDecisions, toldOfRefusal, spend!.workers, spend!.costUsd, spend!.inputTokens], ['claude', null, false, 1, 0.25, 7]);
     assert.deepEqual(decisions!.decisions, { fix: 2, leave: 1, ask: 0 });
     assert.deepEqual(decisions!.leaveReasons, { 'outside-change-not-regression': 1, superseded: 0, intended: 0, settled: 0 });
     assert.deepEqual(decisions!.bySeverity.minor, { fix: 2, leave: 1, ask: 0 });
@@ -350,7 +350,7 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
     assert.equal(outcome.comparison, join(output, comparisonFileName));
     const facts = factsOf(output);
-    assert.deepEqual([facts.recorded!.decisions!.decisions, facts.replayed!.decisions], [{ fix: 2, leave: 1, ask: 0 }, { fix: 1, leave: 1, ask: 1 }]);
+    assert.deepEqual([facts.recorded.decisions!.decisions, facts.replayed!.decisions], [{ fix: 2, leave: 1, ask: 0 }, { fix: 1, leave: 1, ask: 1 }]);
     assert.deepEqual(facts.replayed!.effectNone, { findings: 1, fixed: 0, withoutRejected: { count: 0, ids: [] } });
     assert.deepEqual(facts.comparison!.changed.map(({ id, recorded, replayed }) => [id, recorded, replayed]), [
       ['SCAN-2', { decision: 'fix', leave: null }, { decision: 'leave', leave: 'settled' }],
@@ -413,7 +413,7 @@ describe('replayDecider', { timeout: 600_000 }, () => {
       await replay({ checkpoint: refused.checkpoint.root, run: refused.run().id, tree: refused.repo, rolesRoot: refused.rolesRoot, output, printTask: true });
 
       const { recorded, sameAsRecorded } = factsOf(output);
-      assert.deepEqual([recorded!.toldOfRefusal, recorded!.spend.workers, recorded!.spend.costUsd, recorded!.decisions!.decisions], [true, 2, 0.75, { fix: 3, leave: 0, ask: 0 }]);
+      assert.deepEqual([recorded.toldOfRefusal, recorded.spend!.workers, recorded.spend!.costUsd, recorded.decisions!.decisions], [true, 2, 0.75, { fix: 3, leave: 0, ask: 0 }]);
       assert.deepEqual(sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
     } finally {
       refused.close();
@@ -431,7 +431,7 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
     assert.deepEqual([outcome.attempts.map((attempt) => attempt.outcome), outcome.comparison], [['accepted'], null]);
     const facts = factsOf(output);
-    assert.deepEqual([facts.recorded!.decisions, facts.recorded!.noDecisions, facts.comparison, facts.replayed!.decisions], [null, `Run ${runId} recorded no decisions`, null, { fix: 2, leave: 1, ask: 0 }]);
+    assert.deepEqual([facts.recorded.decisions, facts.recorded.noDecisions, facts.comparison, facts.replayed!.decisions], [null, `Run ${runId} recorded no decisions`, null, { fix: 2, leave: 1, ask: 0 }]);
     assert.ok(lines.includes(`no recorded decisions are compared: Run ${runId} recorded no decisions`), lines.join('\n'));
     assert.ok(!existsSync(join(output, comparisonFileName)));
   });

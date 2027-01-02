@@ -61,7 +61,7 @@ async function blockTwice(box: ReviewSandbox): Promise<void> {
 }
 
 /** The recorded worker of the facts, the number of workers that its spend counts, and their cost. */
-const countedOf = ({ recorded }: DeciderReplayFacts): unknown[] => [recorded!.workerId, recorded!.spend.workers, recorded!.spend.costUsd];
+const countedOf = ({ recorded }: DeciderReplayFacts): unknown[] => [recorded.workerId, recorded.spend!.workers, recorded.spend!.costUsd];
 
 describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
   it('was told of no refusal when only the text of a finding quotes the section on one', async (t) => {
@@ -76,7 +76,7 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
 
     const { outcome, facts } = await replayOf(box);
 
-    assert.deepEqual([facts.recorded!.workerId, facts.recorded!.toldOfRefusal], [decider!.workerId, false]);
+    assert.deepEqual([facts.recorded.workerId, facts.recorded.toldOfRefusal], [decider!.workerId, false]);
     assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
     assert.doesNotMatch(readFileSync(outcome.comparison!, 'utf8'), /later worker/);
   });
@@ -90,7 +90,7 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     const { facts } = await replayOf(box, { printTask: true });
 
     assert.deepEqual(countedOf(facts), [deciders[3]!.workerId, 4, 2]);
-    assert.deepEqual([facts.recorded!.decisions, facts.recorded!.noDecisions], [null, `Run ${box.run().id} recorded no decisions`]);
+    assert.deepEqual([facts.recorded.decisions, facts.recorded.noDecisions], [null, `Run ${box.run().id} recorded no decisions`]);
     assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
   });
 
@@ -106,9 +106,9 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
     const { facts } = await replayOf(box, { checkpoint: checkpointOf(box, rows), printTask: true });
 
     assert.deepEqual(countedOf(facts), [deciders[4]!.workerId, 5, 2.25]);
-    assert.equal(facts.recorded!.decisions, null);
-    assert.match(facts.recorded!.noDecisions!, /^Event \d+ \(decisions\.recorded@\d+\) has a payload its schema rejects/);
-    assert.doesNotMatch(facts.recorded!.noDecisions!, /are counted/);
+    assert.equal(facts.recorded.decisions, null);
+    assert.match(facts.recorded.noDecisions!, /^Event \d+ \(decisions\.recorded@\d+\) has a payload its schema rejects/);
+    assert.doesNotMatch(facts.recorded.noDecisions!, /are counted/);
   });
 
   it('is read up to the first end of the decision phase when this engine cannot read what follows, and the reason says so', async (t) => {
@@ -139,8 +139,38 @@ describe('the recorded decider of a replay', { timeout: 600_000 }, () => {
 
     const { facts, lines } = await replayOf(box);
 
-    assert.deepEqual([facts.model, facts.settingsFrom, facts.recorded!.model], ['pinned-model', 'recorded', 'pinned-model']);
+    assert.deepEqual([facts.model, facts.settingsFrom, facts.recorded.model], ['pinned-model', 'recorded', 'pinned-model']);
     assert.match(facts.roleNote!, /of the recorded decider's launch\.$/);
     assert.ok(lines.some((line) => line.endsWith(` on claude pinned-model at effort ${facts.effort}, as the run's decider ran`)), lines.join('\n'));
+  });
+
+  it('has null fields and the reason why nothing is compared for a run that launched no decider', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    box.script(reviewScript);
+    reportText(await box.review('claude'));
+    const rows = box.checkpoint.ledger.events(box.run().id);
+    const start = rows.findIndex(({ kind, payload }) => kind === 'phase.started' && (JSON.parse(payload) as { phase: string }).phase === 'decision');
+    const checkpoint = checkpointOf(box, rows.slice(0, start + 1));
+    const reason = `Run ${box.run().id} recorded no decisions`;
+    for (const printTask of [true, false]) {
+      const { outcome, facts, lines } = await replayOf(box, { checkpoint, printTask, output: join(box.directory, `replay-${String(printTask)}`) });
+
+      assert.deepEqual(facts.recorded, { workerId: null, runtime: null, model: null, effort: null, toldOfRefusal: false, spend: null, decisions: null, noDecisions: reason });
+      assert.deepEqual([facts.sameAsRecorded, facts.comparison, facts.settingsFrom, outcome.comparison], [null, null, 'policy', null]);
+      assert.deepEqual([facts.accepted, facts.replayed?.decisions], printTask ? [false, undefined] : [true, { fix: 2, leave: 1, ask: 0 }]);
+      assert.ok(lines.includes(`no recorded decisions are compared: ${reason}`), lines.join('\n'));
+    }
+  });
+
+  it('is the last one, with no decisions, when the recorded decisions name a worker that is none of them', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    box.script(reviewScript);
+    reportText(await box.review('claude'));
+    const other = '00000000-0000-4000-8000-000000000000';
+    const rows = box.checkpoint.ledger.events(box.run().id).map((row) => (row.kind === 'decisions.recorded' ? { ...row, payload: JSON.stringify({ ...JSON.parse(row.payload), workerId: other }) } : row));
+
+    const { facts } = await replayOf(box, { checkpoint: checkpointOf(box, rows), printTask: true });
+
+    assert.deepEqual([facts.recorded.workerId, facts.recorded.decisions, facts.recorded.noDecisions], [decidersOf(box)[0]!.workerId, null, `Run ${box.run().id} recorded decisions of worker ${other}, which is none of its deciders`]);
   });
 });
