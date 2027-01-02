@@ -68,6 +68,8 @@ When no verifier examined a candidate, its line in the report says so. When the 
 
 The values beside the title and the line of the verdict say `CONFIRMED in part`. A fold below the verdict says what is not CONFIRMED, and why. It gives the places of the candidates by their verdict, and the text of the writer. When the writer gave no text, the fold has the recorded words of each verifier, under the label that this form already uses for them.
 
+A finding that the review leaves as is has the words `CONFIRMED in part` and no fold, because its block is in a fold already. A PLAUSIBLE finding that the review leaves as is has no reason there today either. The review asks for no fix of it, and the mark alone stops the wrong belief. A restored question in that list keeps its reason inside the item, as today.
+
 ### R5: The form `requests` of the posted review says which fact is not confirmed
 
 The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The form names no verdict and no candidate.
