@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { Ledger, ledgerFileName } from '../../src/checkpoint/ledger.ts';
-import { snapshotLedger } from '../../src/replay/decider.ts';
+import { snapshotLedger } from '../../src/replay/ledger-copy.ts';
 
 const runId = 'run-1';
 const logName = `${ledgerFileName}-wal`;
