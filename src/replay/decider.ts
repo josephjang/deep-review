@@ -57,7 +57,7 @@ import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type Att
 import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
 import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDecisionComparison, type DecisionComparison, type DecisionFacts, type ReadFinding } from './decision-facts.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { foldPrefix } from './fold-prefix.ts';
+import { atDecisions, foldPrefix, foldThroughDecisions } from './fold-prefix.ts';
 import { snapshotLedger } from './ledger-copy.ts';
 import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places.ts';
 import { replayedLaunch } from './recorded.ts';
@@ -316,26 +316,25 @@ interface DecidersRead {
  * first finished, and the reason says that later deciders are not counted.
  */
 function readDeciders(run: RecordedRun, state: RunState): DecidersRead {
-  const at = run.events.findIndex((event) => event.kind === 'decisions.recorded');
-  const where = at === -1 ? 'after its decision phase first finished' : 'before or at its decisions';
-  const decided = at === -1 ? { state: null, reason: `Run ${run.runId} recorded no decisions` } : foldOrReason(run, run.events.slice(0, at + 1), where);
-  let noDecisions = decided.reason;
+  const decided = foldOrReason(() => foldThroughDecisions(run));
+  let noDecisions = decided.reason ?? `Run ${run.runId} recorded no decisions`;
   if (decided.state !== null) {
-    const { workerId } = run.events[at]!.payload as { readonly workerId: string };
-    if (deciderLaunches(decided.state).some((launch) => launch.workerId === workerId)) return { state: decided.state, answeredBy: workerId, noDecisions: null };
-    noDecisions = `Run ${run.runId} recorded decisions of worker ${workerId}, which is none of its deciders`;
+    const answeredBy = decided.state.review!.units.decision[unitKey]!.answeredBy!;
+    if (deciderLaunches(decided.state).some(({ workerId }) => workerId === answeredBy)) return { state: decided.state, answeredBy, noDecisions: null };
+    noDecisions = `Run ${run.runId} recorded decisions of worker ${answeredBy}, which is none of its deciders`;
   }
-  const undecided = foldOrReason(run, at === -1 ? run.events : run.events.slice(0, at), where);
+  const decisionsAt = run.events.findIndex((event) => event.kind === 'decisions.recorded');
+  const undecided = foldOrReason(() => (decisionsAt === -1 ? foldPrefix(run, run.events, 'after its decision phase first finished') : foldPrefix(run, run.events.slice(0, decisionsAt), atDecisions)));
   if (undecided.state !== null) return { state: undecided.state, answeredBy: null, noDecisions };
   // An event before the decisions refuses both parts with the same words.
   const reasons = [...new Set([noDecisions, undecided.reason])].join('. ');
   return { state, answeredBy: null, noDecisions: `${reasons}. Only the deciders launched before the decision phase first finished are counted` };
 }
 
-/** The run folded over `prefix`, or why this engine cannot read it. */
-function foldOrReason(run: RecordedRun, prefix: readonly DecodedEvent[], where: string): { readonly state: RunState; readonly reason: null } | { readonly state: null; readonly reason: string } {
+/** What `fold` gives of a run, or why this engine cannot read it. */
+function foldOrReason<State extends RunState | null>(fold: () => State): { readonly state: State; readonly reason: null } | { readonly state: null; readonly reason: string } {
   try {
-    return { state: foldPrefix(run, prefix, where), reason: null };
+    return { state: fold(), reason: null };
   } catch (error) {
     if (error instanceof ReplayRefusedError || error instanceof InvalidHistoryError) return { state: null, reason: error.message };
     throw error;
