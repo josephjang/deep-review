@@ -6,6 +6,7 @@ import { briefChatForm, briefMarkdown, briefOf, candidateCounts } from '../../sr
 import { languageFailures } from '../../src/review/language-rules.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { renderReport } from '../../src/review/report.ts';
+import { filled, requestsWordTables } from '../../src/review/requests-words.ts';
 import { maxCandidates } from '../../src/review/schemas.ts';
 import { searches, type Search } from '../../src/review/vocabulary.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
@@ -131,14 +132,24 @@ describe('the posted review in the form `requests` (R4)', () => {
     assert.deepEqual(limitLines(requests(atLimit(fiveSearches)), true), ['- 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: 바뀐 줄의 오류, 다른 코드에 미치는 영향, 설계 문제. 문제가 더 있을 수 있습니다: 증상만 고친 변경, 다른 탐색이 놓친 문제.']);
   });
 
-  it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case, for the 3 longest names and for all', () => {
-    const longest: readonly Search[] = ['FOOTGUNS', 'WRAPPERS', 'SWEEP'];
-    for (const limited of [...searches.map((search) => [search]), fiveSearches, longest, searches]) {
+  it('passes the rules of the language with the real names, for each search alone, for the 5 of the largest recorded case and for all', () => {
+    for (const limited of [...searches.map((search) => [search]), fiveSearches, searches]) {
       for (const korean of [false, true]) {
         const language = korean ? 'ko' : 'en';
         const line = limitLines(limitedState(requestsRun(), limited), korean)[0] ?? '';
         for (const search of limited) assert.ok(line.includes(pullRequestWordTables[language].searches[search]), `${search} in ${language}: ${line}`);
         assert.deepEqual(languageFailures(line.slice(2), language), [], line);
+      }
+    }
+  });
+
+  it('keeps the limit of a sentence for any 3 names, the most that one sentence gives, in the 2 languages', () => {
+    const sets = searches.flatMap((first, index) => searches.slice(index + 1).flatMap((second, next) => searches.slice(index + next + 2).map((third) => [first, second, third])));
+    assert.equal(sets.length, 165);
+    for (const language of ['en', 'ko'] as const) {
+      for (const set of sets) {
+        const sentence = filled(requestsWordTables[language].gapCandidateLimitNames, { names: set.map((search) => pullRequestWordTables[language].searches[search]).join(', ') });
+        assert.deepEqual(languageFailures(sentence, language), [], sentence);
       }
     }
   });
