@@ -37,7 +37,7 @@ import { replayPlaces } from './places.ts';
 import { replayPrompt, treePlacesOf } from './prompt.ts';
 import { makeReplayTrees, replayClones } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
-import { replaySettings } from './settings.ts';
+import { logToolsPath, replaySettings } from './settings.ts';
 
 /** The files of an output directory: every sample with the count of each grade, the summary rendered from them, and the prompt each sample was sent. */
 export const assessorSamplesFileName = 'samples.json';
@@ -182,6 +182,7 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
   const blobs = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: evidence.pathOf(reference) }));
   const prompt = replayPrompt(evidence.read(launch.prompt).toString('utf8'), { scratch: launch.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => treePath(output, state.id, place) });
   log(`replaying the assessor of run ${state.id}: ${String(options.samples)} samples on ${adapter.name} ${settings.model} at effort ${settings.effort}, in ${tree}`);
+  logToolsPath(settings, log);
 
   mkdirSync(output, { recursive: true });
   await makeReplayTrees({
@@ -232,6 +233,7 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
         runtimes,
         pinned: settings.pinned,
         platform,
+        toolsPath: settings.toolsPath,
         ...(environment === undefined ? {} : { environment }),
         ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
       });

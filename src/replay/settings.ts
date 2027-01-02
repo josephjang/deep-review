@@ -6,6 +6,7 @@
  */
 import type { Effort, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { settingOf } from '../config/record.ts';
 import { pinnedRole, type ResolvedPolicy } from '../review/policy.ts';
 import type { ReviewRole } from '../review/vocabulary.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
@@ -20,6 +21,8 @@ export interface ReplaySettings {
   readonly timeoutMs: number;
   readonly budgetUsd: number | null;
   readonly pinned: PinnedRuntimeOptions;
+  /** The directories of `tools.path` that the run recorded, first on the PATH of the replayed worker as on that of the recorded one; none when it recorded none. They do not depend on the runtime, so they are the run's on another runtime too. The replay of the verifiers does not pass them to its workers. */
+  readonly toolsPath: readonly string[];
 }
 
 /**
@@ -28,7 +31,8 @@ export interface ReplaySettings {
  * replay differs from the record in nothing that it does not say. On
  * another runtime, and for a run that recorded no launch of the role, they
  * are the role policy's for the runtime. A model or an effort that the
- * operator names replaces that one setting in either case.
+ * operator names replaces that one setting in either case, and the
+ * directories of `tools.path` are the run's in each case.
  */
 export function replaySettings({ resolved, role, adapter, state, recorded, model, effort: named }: {
   readonly resolved: ResolvedPolicy;
@@ -46,6 +50,7 @@ export function replaySettings({ resolved, role, adapter, state, recorded, model
   const levels = adapter.capabilities.effortLevels;
   if (!levels.includes(effort)) throw new ReplayRefusedError(`Runtime ${adapter.name} has no effort ${effort}${named === undefined ? `, at which the run's ${role} ran` : ''}; it has ${levels.join(', ')}`);
   const codex = (launch === null ? null : state.review?.configuration.codex) ?? resolved.codex;
+  const configuration = state.review?.configuration ?? null;
   return {
     from: launch === null ? 'policy' : 'recorded',
     model: model ?? source.model,
@@ -53,5 +58,12 @@ export function replaySettings({ resolved, role, adapter, state, recorded, model
     timeoutMs: source.timeoutMs,
     budgetUsd: adapter.capabilities.budgetCap ? source.budgetUsd ?? policy.budgetUsd : null,
     pinned: codex === null ? {} : { codex },
+    // A continuation records directories of its own for the fix pass, and each replayed role ran before it with those that the run started with.
+    toolsPath: configuration === null ? [] : settingOf({ ...configuration, fixSettings: null }, 'tools.path').value ?? [],
   };
+}
+
+/** Say which directories a replayed worker finds first on its PATH, so the operator sees why its preflight or its shell finds a tool; nothing when there are none. */
+export function logToolsPath({ toolsPath }: ReplaySettings, log: (line: string) => void): void {
+  if (toolsPath.length > 0) log(`the directories of tools.path that the run recorded are first on the worker's PATH: ${toolsPath.join(', ')}`);
 }

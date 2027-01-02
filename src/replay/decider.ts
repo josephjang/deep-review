@@ -51,7 +51,7 @@ import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
-import { replaySettings } from './settings.ts';
+import { logToolsPath, replaySettings } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
 export const factsFileName = 'facts.json';
@@ -334,6 +334,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
 
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${adapter.name} ${settings.model} at effort ${settings.effort}, ${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
+  logToolsPath(settings, log);
   mkdirSync(output, { recursive: true });
   await makeReplayTrees({
     runId: state.id,
