@@ -14,6 +14,7 @@ import type { EvidenceStore } from '../evidence/store.ts';
 import { noCheckSettings } from '../review/checks/discover.ts';
 import { driftList } from '../review/controller.ts';
 import { drifted, findDrift, phaseCheck, worktreeChecked } from '../review/drift.ts';
+import { structuralCheckPrefix } from '../review/errors.ts';
 import { writtenVersion } from '../review/event-versions.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { contributionOf, taskFor, unitOutputSchema, type ContributionContext } from '../review/phases.ts';
@@ -153,7 +154,9 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       const events = contributionOf(unit, receipt, readerContext({ ...state, workers: replay.fold(run.id).workers }, tree, replay.evidence, options.log));
       record(...events);
       const failure = events.find((event) => event.kind === 'attempt.failed')?.payload as { readonly reason: string } | undefined;
-      return failure === undefined ? { kind: 'accepted', value: null } : { kind: receipt.outcome === 'completed' ? 'refused' : 'failed', reason: failure.reason };
+      if (failure === undefined) return { kind: 'accepted', value: null };
+      // The event keeps the prefix of a structural check, by which the planner finds the faults to name to the next attempt. The record of an attempt gives the fault without it, as every replay does.
+      return receipt.outcome === 'completed' ? { kind: 'refused', reason: failure.reason.slice(structuralCheckPrefix.length) } : { kind: 'failed', reason: failure.reason };
     };
 
     const check = async (unit: Unit): Promise<void> => {

@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
+import { checkFileNames } from '../../src/replay/sweep-checks.ts';
 import { comparisonFileName, replaySweep, sweepFactsFileName, type SweepReplayFacts } from '../../src/replay/sweep.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { found, reviewScript } from '../helpers/fix-pass-fixture.ts';
@@ -119,5 +120,14 @@ describe('checkSweep', { timeout: 600_000 }, () => {
       ['sweep-verification:g2', 'refused', setAside],
     ]);
     assert.deepEqual([facts.replayed!.folded, facts.replayed!.verdicts, facts.replayed!.notJudged], [1, { CONFIRMED: 0, PLAUSIBLE: 0, REFUTED: 0 }, 2]);
+  });
+
+  it('gives the fault of a refused answer without the prefix of a structural check, in the facts and in the log, and still names it to the next verifier', async () => {
+    const { attempts, lines, output } = await verify(() => ({ ...checkedScript, 'verifier:sweep-verification:g1': [{ output: { verdicts: [] } }, { output: judged('CONFIRMED') }] }));
+
+    const fault = 'No verdict for index 0 of the 1 candidates in the group';
+    assert.deepEqual(attempts.filter(({ unit }) => unit === 'sweep-verification:g1').map(({ outcome, reason }) => [outcome, reason]), [['refused', fault], ['accepted', null]]);
+    assert.ok(lines.some((line) => line.startsWith(`sweep-verification:g1, attempt 1 of 2: refused: ${fault} (`)), lines.join('\n'));
+    assert.ok(readFileSync(join(output, checkFileNames({ phase: 'sweep-verification', key: 'g1' }, 2).prompt), 'utf8').includes(fault));
   });
 });
