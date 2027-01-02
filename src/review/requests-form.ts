@@ -305,7 +305,10 @@ const writtenLooks = (view: RequestsView): boolean => (view.short.look ?? []).le
  * "Where an engineer must look" (R8, R9): the grade; each item of the
  * writer, a file with a name from its code; each condition that is true
  * and has no item, by its name, with what the writer said when it cannot
- * explain it; and a line for each finding whose result the change accepts.
+ * explain it; and a line for each finding whose result the change accepts,
+ * which says beside the severity when the finding is confirmed in part, and
+ * gives no reason, because the review asks for no fix of it (R5 of the
+ * unconfirmed part of a merged finding).
  */
 function lookLines(page: Page, say: Speaker): string[][] {
   const { fixed } = page;
@@ -320,7 +323,7 @@ function lookLines(page: Page, say: Speaker): string[][] {
     const recorded = what === null ? [] : [`${fixed.recordedLabel} ${say.sentence(what)}`];
     return [`- ${[fixed.conditions[condition], `${fixed.unexplainedLabel} ${sentenceText(say.prose(unexplained))}`, ...recorded].join(' ')}`];
   });
-  const accepted = page.shortest ? [] : page.accepted.map((finding) => `- ${filled(fixed.acceptedByTheChange, { n: String(finding.finding.number), severity: finding.finding.severity })} ${acceptedText(page, finding, say)}`);
+  const accepted = page.shortest ? [] : page.accepted.map((finding) => `- ${filled(fixed.acceptedByTheChange, { n: String(finding.finding.number), severity: valueList([finding.finding.severity, ...partWords(page, finding)]) })} ${acceptedText(page, finding, say)}`);
   return [[bold(fixed.looksHeading)], [gradeLine(page)], [...items, ...conditions, ...accepted]];
 }
 
@@ -499,11 +502,15 @@ function needsOf(finding: FindingView): NeedLine[] {
   }
 }
 
+/** The words that say that a part of a finding is not confirmed, for the values beside its name; none for a finding that is not confirmed in part (R5 of the unconfirmed part of a merged finding). */
+const partWords = ({ fixed }: Page, finding: FindingView): string[] => (finding.inPart === null ? [] : [fixed.partNotConfirmed]);
+
 /** The first line of a finding (R11): its number, its title in bold when `title` has one, its severity and how deep-review checked it. */
-const firstLine = ({ fixed }: Page, finding: FindingView, title: string | null): string => {
+const firstLine = (page: Page, finding: FindingView, title: string | null): string => {
+  const { fixed } = page;
   const n = String(finding.finding.number);
   const name = title === null ? filled(fixed.findingName, { n }) : filled(fixed.findingTitle, { n, title });
-  return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)], ...(finding.inPart === null ? [] : [fixed.partNotConfirmed])])})`;
+  return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)], ...partWords(page, finding)])})`;
 };
 
 /** The place of a finding in the body: its line as a link to the code (R11); none for a finding with no place, whose line about the place says so. */
