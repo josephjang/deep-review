@@ -45,7 +45,7 @@ export interface PromptRewrite {
  * hold anything, and the patch that follows it is fenced with every line
  * prefixed.
  */
-const repositoryAnchor = '\n## Scope\n\nRepository: ';
+export const repositoryAnchor = '\n## Scope\n\nRepository: ';
 
 /**
  * Where a composed prompt's task section starts, as `composeWorkerPrompt`
