@@ -128,7 +128,7 @@ The principle does not permit a surface that leaves out the core of the change o
 
 ### V3: Principle 1, evidence, not trust
 
-The number of the findings comes from the record. The command gives each finding with the evidence of its verdict, because its output contains the whole review on the record.
+The number of the findings comes from the record. The two fields that the message names do not contain everything about a finding. They contain no field for the place, no verdict, and no mark of a finding that no worker could verify. These are in `review.candidates` of the same output, under the id of the finding, with the evidence of the verdict. In the run of the section "Problem", the text of each of the 57 findings names its file, and each finding was verified.
 
 ### V4: The list in "How to use this document"
 
@@ -138,7 +138,7 @@ The list names a proposal that increases the text in view of a surface. This pro
 
 ### RK1: A host reads 352 KB into its context
 
-An agent that runs the command gets the whole output, and a large run costs many tokens. The message names the two fields, so an agent can select them. In the run of the section "Problem", the two fields have 116 KB.
+An agent that runs the command gets the whole output, and a large run costs many tokens. The message names the two fields, so an agent can select them. In the run of the section "Problem", the two fields have 116 KB. An agent that also needs the verdicts reads `review.candidates`, which has 171 KB in that run.
 
 ### RK2: A person takes the decisions for the result of the review
 
