@@ -64,7 +64,7 @@ The entry is one item of "What this review did not examine". It names each searc
 
 ### R5: The writer
 
-The writer is the worker that writes the text of the posted review. Its task has the entry in the list of what the review did not examine. The task says that nobody knows if there are more candidates, and that the text must not say that the review missed one.
+The writer is the worker that writes the text of the posted review. Its task has the entry in the list of what the review did not examine. The entry names each search with the words of Table 2. The task says that nobody knows if there are more candidates, and that the text must not say that the review missed one.
 
 ### R6: The statistics
 
