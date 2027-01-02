@@ -76,8 +76,8 @@ Table 1. The words of the entry.
 |---|---|---|
 | The report, one search | The review pass for this kind of problem returned 12 candidates, which is its limit. There can be more: {names}. | |
 | The report, more searches | The review pass for each of these kinds of problem returned 12 candidates, which is its limit. There can be more: {names}. | |
-| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 한도인 결함 후보 12건에 도달했습니다. 문제가 더 있을 수 있습니다: {names}. |
-| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색이 각각 한도인 결함 후보 12건에 도달했습니다. 문제가 더 있을 수 있습니다: {names}. |
+| `requests`, one search | The search for this kind of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색은 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: {names}. |
+| `requests`, more searches | The search for each of these kinds of problem reached its limit of 12 possible defects. There can be more: {names}. | 다음 종류의 문제를 찾는 탐색은 각각 결함 후보를 한도인 12건까지 찾았습니다. 문제가 더 있을 수 있습니다: {names}. |
 | `requests`, the shortest form | Kinds of problem for which the search reached its limit of possible defects, so there can be more: {n}. | 탐색이 결함 후보 한도에 도달해서 더 있을 수 있는 문제의 종류: {n}개. |
 | `report`, the label | Searches that reached their limit of candidates, so there can be more | 후보 한도에 도달해서 문제가 더 있을 수 있는 탐색 |
 | `report`, the second fact | Limit for each search: 12. | 탐색마다의 한도: 12. |
@@ -88,15 +88,15 @@ Table 2. What each search looks for, in the words of each surface.
 |---|---|---|
 | `SCAN` | errors in changed lines | 바뀐 줄의 오류 |
 | `REMOVALS` | behavior that the change removed | 변경으로 사라진 동작 |
-| `RIPPLE` | effects on other code | 다른 코드에 미치는 영향 |
+| `RIPPLE` | effects on other code | 변경에 영향받는 코드 |
 | `FOOTGUNS` | known pitfalls of the programming language | 프로그래밍 언어에서 흔한 실수 |
 | `WRAPPERS` | errors in code that wraps other code | 다른 코드를 감싸는 코드의 오류 |
 | `EFFICIENCY` | wasted time or memory | 시간이나 메모리의 낭비 |
 | `DESIGN` | design problems | 설계 문제 |
 | `DUPLICATION` | repeated or unneeded code | 중복되거나 필요 없는 코드 |
-| `ALTITUDE` | changes that treat only a symptom | 증상만 고친 변경 |
+| `ALTITUDE` | changes that treat only symptoms | 증상만 고친 변경 |
 | `CONVENTIONS` | code that breaks a repository rule | 저장소의 규칙을 어긴 코드 |
-| The sweep | problems of any kind | 모든 종류의 문제 |
+| The sweep | problems that the other searches missed | 다른 탐색이 놓친 문제 |
 
 ## Product decisions
 
@@ -123,6 +123,10 @@ With each other entry, the report gives the entries in place of the sentence. Wi
 Principle 6 of the vision note does not permit the name of a step where a plain word says the same. The author of a change can act on "design problems" and not on `DESIGN`. The report uses the same names, because the short form in the chat also goes to readers who did not run the review. An operator who wants the internal names has them in `--stats`.
 
 Rejected: the names that the report has for its review passes, such as "altitude". They explain nothing to a new reader, and the list in "What the review covered" does not have the sweep.
+
+The name of the sweep is "problems that the other searches missed", because its task asks only for candidates that no other search returned. The name says what the sweep looks for. It does not say that there is one more such problem, because the sentence says "can be".
+
+Rejected: "problems of any kind" for the sweep. After a list of kinds, this name takes the meaning from the list, and a reader thinks that the whole review reached a limit.
 
 ### PD5: The entry gives no number of the missing candidates
 
