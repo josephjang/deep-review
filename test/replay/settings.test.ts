@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import type { Effort } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayedRole, replaySettings } from '../../src/replay/settings.ts';
@@ -26,6 +27,18 @@ describe('replaySettings', () => {
   it('has no directory for a run from before the settings, or with no configuration', () => {
     assert.deepEqual(toolsPathOf({ configuration: { codex: null, settings: null, fixSettings: null } }), []);
     assert.deepEqual(toolsPathOf(null), []);
+  });
+
+  it('gives the settings that the operator named beside the ones it applied', () => {
+    const appliedOf = (named: { readonly model?: string; readonly effort?: Effort }): unknown[] => {
+      const settings = replaySettings({ resolved, role: 'decider', adapter, state: { review: null } as RunState, recorded: null, ...named });
+      return [settings.named, settings.model, settings.effort];
+    };
+    const [none, model, effort] = appliedOf({});
+    assert.deepEqual(none, []);
+    assert.deepEqual(appliedOf({ model: 'named-model' }), [['model'], 'named-model', effort]);
+    assert.deepEqual(appliedOf({ effort: 'low' }), [['effort'], model, 'low']);
+    assert.deepEqual(appliedOf({ model: 'named-model', effort: 'low' }), [['model', 'effort'], 'named-model', 'low']);
   });
 });
 

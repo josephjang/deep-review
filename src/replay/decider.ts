@@ -64,7 +64,7 @@ import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places
 import { replayedLaunch } from './recorded.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, runsOnWords, settingsFacts, settingsNamed, type ReplayedSettingsFacts } from './settings.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsFacts, type ReplayedSettingsFacts } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
 export const factsFileName = 'facts.json';
@@ -496,7 +496,6 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   // The run's own decider, whose settings the replay takes and whose decisions it is compared with.
   const own = recordedDecider(recorded, state, runtimes);
   const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: own.launch, model: options.model, effort: options.effort });
-  const named = settingsNamed(options);
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const taskOf = (refused: readonly string[]): string => deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []);
@@ -506,7 +505,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const read = readFindings(findings.map((entry) => entry.finding));
   // The facts when nothing was launched, as the printed task writes them; a launch overrides what it gives.
   const facts: UnacceptedReplayFacts = {
-    ...settingsFacts(state.id, adapter.name, settings, named, options.rolesRoot),
+    ...settingsFacts(state.id, adapter.name, settings, options.rolesRoot),
     sameAsRecorded: same,
     effectsNotRead: effectsNotRead(read),
     recorded: {
@@ -530,7 +529,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   // Why the settings are the policy's, which the log and `roleNote` both say.
   const noLaunchReason = 'since the run recorded no decider launch on this runtime';
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
-  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : `as the roles' policy has it, ${noLaunchReason}`}`);
+  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings)}, ${settings.named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : `as the roles' policy has it, ${noLaunchReason}`}`);
   logToolsPath(settings, log);
   // Null for a run that launched no decider, which has no decisions to compare either.
   const comparedPrompt = notCompared === null ? same : { notCompared };
@@ -574,7 +573,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
 
   const launchedFacts = {
     ...facts,
-    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : `the roles' policy, ${noLaunchReason}`}.`,
+    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${settings.named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(settings.named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : `the roles' policy, ${noLaunchReason}`}.`,
     attempts,
     spend,
   } satisfies UnacceptedReplayFacts;
