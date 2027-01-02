@@ -43,12 +43,14 @@ const wordEnd = '(?!_*[^\\W_])';
  * ``Effect `wrong` ``, `reach: common` or `Recovery is needs-fix`. The
  * second group is a value that the text joins to the first, as in `none to
  * costly`, which leaves the axis with no one value. A longer word that
- * starts with a value, and `none of` something, are not the value. Two
+ * starts with a value is not the value, and neither is a value that runs
+ * on with `of`, as in `none of the callers`. Marks around a value set it
+ * apart from the `of`, as in `` `loss` of data ``, except for `none`. Two
  * gaps never stand side by side, because each way to divide a run of marks
  * between them would be tried.
  */
 const statementOf = (axis: SeverityAxis): RegExp => {
-  const value = `(${severityAxes[axis].join('|')})${wordEnd}(?!-)(?!${gap}of${wordEnd})`;
+  const value = `(${severityAxes[axis].join('|')})${wordEnd}(?!-)(?!\\s+of${wordEnd})(?!(?<=none)${gap}of${wordEnd})`;
   return new RegExp(`${wordStart}${axis}${wordEnd}${gap}(?:(?:[:=]|is${wordEnd})${gap})?${value}(?:${gap}(?:to|or|and|/)${gap}${value})?`, 'gi');
 };
 
