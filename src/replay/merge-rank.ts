@@ -15,6 +15,7 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { Effort, RankedFinding, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
@@ -156,7 +157,8 @@ export interface MergeRankReplayOutcome {
 
 /**
  * Replay the merge-rank of a recorded run. In order: read the run up to its
- * ranking and refuse one that `foldBeforeRanking` refuses; refuse a tree
+ * ranking and refuse one that `foldBeforeRanking` refuses; refuse a
+ * checkpoint without the files that the run froze; refuse a tree
  * that does not hold the reviewed commit with the files as the run reviewed
  * them, the uncommitted changes of a run of those included, and an output
  * directory inside it, holding anything, or inside the recorded checkpoint,
@@ -171,7 +173,10 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const platform = options.platform ?? process.platform;
   const root = resolve(options.checkpoint);
   const { state, review, scope, ranking: recordedRanking, launch } = foldBeforeRanking(readRecordedRun(root, options.run));
-  const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
+  const frozen = join(root, evidenceDirectoryName);
+  // The store makes its directory when there is none, and a replay makes nothing in the recorded checkpoint.
+  if (!existsSync(frozen)) throw new ReplayRefusedError(`${root} holds no directory ${evidenceDirectoryName}, so the files that run ${state.id} froze cannot be read; give the whole checkpoint directory of the run, not its ledger alone`);
+  const evidence = new EvidenceStore(frozen);
 
   const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
   if (isInside(root, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the recorded checkpoint ${root}, which a replay only reads; give it an output directory outside the checkpoint`);
