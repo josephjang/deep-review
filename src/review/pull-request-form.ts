@@ -732,7 +732,13 @@ function partReason(view: FormView, finding: FindingView, { confirmed, unconfirm
   return shape === 'inline' ? [`**${summary}.** ${[places, ...texts].join(' ')}`] : details(summary, [places], ...texts.map((text) => [text]));
 }
 
-/** A restored question keeps the verifier's reason inside the list, which is already a fold. */
+/**
+ * Why a finding is not CONFIRMED, or which part of it is not and why, in a
+ * fold, or `inline` in the block of a list, which is already a fold. Only
+ * a question and a restored fix that is confirmed in part have it there
+ * (`leftBlock`), in the recorded words, since the writer was told that the
+ * finding was left.
+ */
 function unconfirmedReason(view: FormView, finding: FindingView, say: Speaker, shape: 'folded' | 'inline'): string[] {
   if (finding.inPart !== null) return partReason(view, finding, finding.inPart, say, shape);
   if (finding.finding.verdict !== 'PLAUSIBLE' || finding.entry.resolution.unverified) return [];
@@ -2211,13 +2217,21 @@ function listFold(view: Page, say: Speaker, findings: readonly FindingView[], wo
   return details(labeledValue(words.summary, String(findings.length)), [view.words.noCommentNotice], ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
 }
 
-/** The block of a finding left as is in the fold of its list (R2 of the review in the writer's words; R4 of the settled choice). */
+/**
+ * The block of a finding left as is in the fold of its list (R2 of the
+ * review in the writer's words; R4 of the settled choice). A question, and
+ * a fix confirmed in part that the review asks for as its demand stands,
+ * such as one that an origin of a person brought back, say below the
+ * verdict what is not confirmed (R4 of the unconfirmed part of a merged
+ * finding); a finding that the review still leaves has the mark alone.
+ */
 function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
   const { words } = view;
   const content = decisionContent(finding, 'recorded-details');
   const leave = finding.decision?.decision === 'leave' ? finding.decision : null;
   const by = leave?.leave.supersededBy ?? null;
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
+  const restoredInPart = finding.inPart !== null && finding.decision?.decision === 'fix' && editsNow(finding);
   const reason = leave === null ? [] : [[words.reasonLabel, words.leaveReasons[leave.leave.reason]] as const, ...(byFinding === null ? [] : [[words.supersededByLabel, findingRef(view, byFinding)] as const])];
   const why = finding.left !== null ? [[`${words.leftWhyLabel} ${sentenceText(say.prose(finding.left.why))}`]] : leave === null ? [] : [[`${words.leftWhyLabel} ${recordedWords(view, 'decider', say.sentence(leave.grounds))}`]];
   return blocks(
@@ -2235,7 +2249,7 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     ...departureBlocks(view, finding, say, 'block', content),
     ...settledFacts(view, finding),
     [verdictLine(view, finding)],
-    finding.question === null ? [] : unconfirmedReason(view, finding, say, 'inline'),
+    finding.question !== null || restoredInPart ? unconfirmedReason(view, finding, say, 'inline') : [],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, 'inline', content),
   );
 }
