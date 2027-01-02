@@ -180,13 +180,15 @@ The mark depends on the kind that the verifier recorded. A verifier that gives a
 
 The tests use five findings. Two are confirmed in part: the first candidate of one is PLAUSIBLE, and the first candidate of the other is CONFIRMED. The third is mixed with only the kind `choice`. The fourth is a merged finding with one verdict, and the fifth is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
 
+More tests use one finding for each other case. They cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict that is older than the kinds, a finding left as is, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence, the order of the patches to read first, and the line of the form `report`.
+
 ### T2: The bytes of the other findings
 
 The run that most of the tests share has a finding that is confirmed in part: one of its candidates is CONFIRMED, and no verifier examined the other. The expected texts of that finding change, and each other expected text stays. A comparison of the recorded reviews of this repository shows R10. It renders each surface with the code before this change and with the code after it, and it lists each finding whose text differs. Only a mixed finding can be in that list for the report, and only a finding that is confirmed in part for each other surface.
 
-### T3: The answer of the writer
+### T3: The task and the answer of the writer
 
-An answer with no `unconfirmed` for a finding that is confirmed in part fails the check. An answer that gives `unconfirmed` for a mixed finding with only the kind `choice` fails too, as it does today.
+The task gives the verdict, the candidates and the instruction for a finding that is confirmed in part. An answer with no `unconfirmed` for a finding that is confirmed in part fails the check. An answer that gives `unconfirmed` for a mixed finding with only the kind `choice` fails too, as it does today.
 
 ## Verification
 
