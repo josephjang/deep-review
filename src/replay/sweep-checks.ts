@@ -132,7 +132,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
     const run = replay.createRun({ worktree: tree });
     let state: RunState = input.state;
     const record = (...events: NewEvent[]): void => {
-      state = foldedWith(state, events, options.engine);
+      state = foldedWith(state, events);
     };
     const recordTreeCheck = (payload: WorktreeCheckV9): void => {
       record({ kind: 'worktree.checked', version: writtenVersion('worktree.checked', [payload.phase], { moment: payload.moment }), payload });

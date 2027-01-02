@@ -403,7 +403,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     outputSchema: unitOutputSchema(unit, review),
     promptOf: () => prompt,
     // The run with the new candidates in place of the recorded ones, as the phase would record them. This answer freezes no file, so nothing is written to the recorded store.
-    check: (_answer, receipt) => foldedWith(state, contributionOf(unit, receipt, readerContext(state, tree, evidence, log)), options.engine),
+    check: (_answer, receipt) => foldedWith(state, contributionOf(unit, receipt, readerContext(state, tree, evidence, log))),
     write,
   });
   const attempts = launched.map(attemptRecord);

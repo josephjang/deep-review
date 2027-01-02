@@ -162,9 +162,9 @@ function decisionsOf(answer: unknown, findings: readonly ReportFinding[], carrie
 }
 
 /** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding): version 4, with the match of each, in a run that carried earlier judgments (R23 of what a review asks), else version 3. */
-export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[], engine: string): RunState {
+export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[]): RunState {
   const version = decisionsVersionOf({ carried: state.review?.carried ?? null });
-  return foldedWith(state, [{ kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines } }], engine);
+  return foldedWith(state, [{ kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines } }]);
 }
 
 /** A choice a candidate's verifier left to the author. */
@@ -580,7 +580,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so nothing is rendered`);
     return { runId: state.id, attempts, decisions: null, review: null, comparison: null };
   }
-  const decided = withDecisions(state, accepted.workerId, accepted.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)), options.engine);
+  const decided = withDecisions(state, accepted.workerId, accepted.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)));
   const decisions = decided.review!.decisions!;
   write(decisionsFileName, `${JSON.stringify(decisions, null, 2)}\n`);
   let review: string | null = null;
