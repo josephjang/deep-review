@@ -88,7 +88,7 @@ function recordPath(evidence: Pick<EvidenceStore, 'pathOf'>, written: ReportWrit
  * which a run that found nothing never gets. The decisions are recorded
  * together, one for each finding.
  */
-export function readableNow(checkpoint: Pick<Checkpoint, 'root' | 'evidence'>, state: RunState): ReadableNow | null {
+export function readableNow(checkpoint: { readonly root: string; readonly evidence: Pick<EvidenceStore, 'pathOf'> }, state: RunState): ReadableNow | null {
   const review = state.review;
   if (review === null || review.report !== null) return null;
   const earlier = reportSetAside(review);
