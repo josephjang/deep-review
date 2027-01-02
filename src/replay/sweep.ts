@@ -245,9 +245,10 @@ const checkersWords = (runtime: string, roles: Readonly<Record<CheckerRole, Chec
 function checksFacts(roles: ChecksFacts['roles'], { attempts, spend, stopped }: SweepChecks, replayed: SweepFacts): ChecksFacts {
   const standing = replayed.list.filter(({ duplicateOf }) => duplicateOf === null);
   const withoutVerdict = standing.filter(({ verdict }) => verdict === null).map(({ id }) => id);
+  const unverified = replayed.unverified === 0 ? '' : ` (${String(replayed.unverified)} of them unverified, since each of their verifiers failed)`;
   const partial = stopped === null || withoutVerdict.length === 0
     ? null
-    : `The counts of the verdicts cover only a part of the replayed candidates. Of the ${String(standing.length)} that were not folded into another one, ${String(withoutVerdict.length)} got no verdict: ${idList(withoutVerdict)}.`;
+    : `The counts of the verdicts cover only a part of the replayed candidates. Of the ${String(standing.length)} that were not folded into another one, ${String(withoutVerdict.length)} got no verdict${unverified}: ${idList(withoutVerdict)}.`;
   return { roles, attempts, spend, stopped, withoutVerdict, partial };
 }
 

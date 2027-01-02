@@ -316,6 +316,23 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.ok(lines.at(-1)!.startsWith('what the checks gave could not be written in full: ') && lines.at(-1)!.includes(sweepFactsFileName), lines.join('\n'));
   });
 
+  it('says how many candidates without a verdict are unverified, as the table counts them apart, when an error ends the checks after that', async () => {
+    const output = newDirectory('unverified-and-stopped');
+    const [answer, go] = [checkFileNames({ phase: 'sweep-verification', key: 'g2' }, 1).answer, join(output, 'go.txt')];
+    // The second verifier answers once the group of the first is unverified, and its answer cannot be written, since a directory has the name of the file.
+    const log = (line: string): void => {
+      if (!line.startsWith('group g1 of the verification is unverified: ')) return;
+      mkdirSync(join(output, answer));
+      appendFileSync(go, 'go');
+    };
+    await assert.rejects(replay({ ...sweepScript, 'verifier:sweep-verification:g1': { exit: 1 }, 'verifier:sweep-verification:g2': { ...sweepScript['verifier:sweep-verification:g2'], waitFor: go } }, { output, verify: true, log }));
+
+    const { replayed, checks } = factsIn(output);
+    assert.deepEqual([replayed!.unverified, replayed!.notJudged, checks!.withoutVerdict], [1, 1, ['SWEEP-1', 'SWEEP-3']]);
+    assert.ok(checks!.partial!.endsWith(' 2 got no verdict (1 of them unverified, since each of their verifiers failed): SWEEP-1, SWEEP-3.'), checks!.partial!);
+    assert.ok(text(output, comparisonFileName).includes(checks!.partial!));
+  });
+
   it('accepts as many candidates as one answer may hold and says that the limit was reached, and launches one more worker after an answer with one more', async () => {
     const output = newDirectory('limit');
     const many = (count: number) => ({ candidates: Array.from({ length: count }, (_, index) => swept('src/a.ts', 100 * (index + 1), `gap ${String(index)}`)) });
