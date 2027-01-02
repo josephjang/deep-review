@@ -41159,9 +41159,9 @@ function angleRan(review2, angle) {
   return angle === "SCAN" ? isAnswered(review2, "triage", triageUnitKey) : review2.anglesNotRun[angle] === void 0 && isAnswered(review2, "finders", angle);
 }
 function candidateCounts(review2) {
-  const returned = Object.values(review2.candidates).map((candidate) => candidate.phase === "sweep" ? sweepIdPrefix : candidate.angle);
+  const returned = Object.values(review2.candidates).map((candidate) => candidateIdPrefix(candidate.phase, candidate.angle));
   const answered2 = (search) => search === sweepIdPrefix ? isAnswered(review2, "sweep", singleUnitKey("sweep")) : angleRan(review2, search);
-  return new Map(searches.map((search) => [search, answered2(search) ? returned.filter((of) => of === search).length : null]));
+  return Object.fromEntries(searches.map((search) => [search, answered2(search) ? returned.filter((of) => of === search).length : null]));
 }
 function gapFactsOf(context) {
   const { state, review: review2 } = context;
@@ -41194,7 +41194,8 @@ function gapFactsOf(context) {
   const ended = workers.filter((worker) => parseUnitLabel(worker.launch.label)?.role !== "valuer" && (worker.status === "lost" || worker.status === "finished" && endedByKill(worker.finish)) && !ranAgain(workers, worker));
   if (ended.length > 0) gaps.push({ kind: "workers", count: ended.length });
   gaps.push(...relatedGapFacts(review2.related));
-  const limited = [...candidateCounts(review2)].filter(([, count3]) => isAtLimit(count3)).map(([search]) => search);
+  const counts = candidateCounts(review2);
+  const limited = searches.filter((search) => isAtLimit(counts[search]));
   if (limited.length > 0) gaps.push({ kind: "candidate-limit", searches: limited, limit: maxCandidates });
   return gaps;
 }
@@ -44305,9 +44306,10 @@ var init_requests_words = __esm({
       gapRelatedFailure: "deep-review did not find which repositories relate to this change, so it read none.",
       gapContext: "deep-review selected the related repositories without the guidelines of {name}. Cause: {cause}.",
       gapCandidateLimit: {
-        one: "The search for this kind of problem reached its limit of {limit} possible defects. There can be more: {names}.",
-        other: "The search for each of these kinds of problem reached its limit of {limit} possible defects. There can be more: {names}."
+        one: "The search for this kind of problem reached its limit of {limit} possible defects.",
+        other: "The search for each of these kinds of problem reached its limit of {limit} possible defects."
       },
+      gapCandidateLimitNames: "There can be more: {names}.",
       gapCounts: {
         excluded: "Changed files that `scope.exclude` leaves out: {n}.",
         oversized: "Files too large to read: {n}.",
@@ -44507,9 +44509,10 @@ var init_requests_words = __esm({
       gapRelatedFailure: "\uC774 \uBCC0\uACBD\uACFC \uAD00\uB828\uB41C \uC800\uC7A5\uC18C\uB97C \uCC3E\uC9C0 \uBABB\uD574\uC11C, \uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uC77D\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       gapContext: "\uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uACE0\uB97C \uB54C {name}\uC758 \uC9C0\uCE68\uC744 \uC0AC\uC6A9\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uC6D0\uC778: {cause}.",
       gapCandidateLimit: {
-        one: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4: {names}.",
-        other: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uAC01\uAC01 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4: {names}."
+        one: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4.",
+        other: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uAC01\uAC01 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4."
       },
+      gapCandidateLimitNames: "\uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4: {names}.",
       gapCounts: {
         excluded: "`scope.exclude`\uAC00 \uC81C\uC678\uD55C \uBCC0\uACBD \uD30C\uC77C: {n}\uAC1C.",
         oversized: "\uB108\uBB34 \uCEE4\uC11C \uC77D\uC9C0 \uBABB\uD55C \uD30C\uC77C: {n}\uAC1C.",
@@ -51446,6 +51449,11 @@ function gapsOf(page) {
   };
   return gaps.flatMap((gap) => gap.kind !== "unverified" ? [gap] : gap === unverified[0] ? [joined] : []);
 }
+function candidateLimitLine({ fixed, words: words2 }, gap) {
+  const names2 = gap.searches.map((search) => words2.searches[search]);
+  const groups = Array.from({ length: Math.ceil(names2.length / maxNamesInSentence) }, (_, index2) => names2.slice(index2 * maxNamesInSentence, (index2 + 1) * maxNamesInSentence));
+  return [countedText(fixed.gapCandidateLimit, names2.length, { limit: String(gap.limit) }), ...groups.map((group) => filled(fixed.gapCandidateLimitNames, { names: valueList(group) }))].join(" ");
+}
 function gapLine2(page, gap, say) {
   const { fixed, words: words2 } = page;
   switch (gap.kind) {
@@ -51466,7 +51474,7 @@ function gapLine2(page, gap, say) {
     case "assessment":
       return [fixed.gapAssessment];
     case "candidate-limit":
-      return [countedText(fixed.gapCandidateLimit, gap.searches.length, { limit: String(gap.limit), names: valueList(gap.searches.map((search) => words2.searches[search])) })];
+      return [candidateLimitLine(page, gap)];
     case "related":
       switch (gap.form) {
         case "context":
@@ -51531,9 +51539,11 @@ function gapCountsOf(page) {
 }
 function gapCountLines(page) {
   const counts = gapCountsOf(page);
+  const countLine = (key) => counts[key] > 0 ? [filled(page.fixed.gapCounts[key], { n: String(counts[key]) })] : [];
   return [
-    ...Object.keys(counts).filter((key) => counts[key] > 0).map((key) => filled(page.fixed.gapCounts[key], { n: String(counts[key]) })),
-    ...gapsOf(page).flatMap((gap) => shortestGap(page, gap).line ?? [])
+    ...Object.keys(counts).filter((key) => key !== "searches").flatMap(countLine),
+    ...gapsOf(page).flatMap((gap) => shortestGap(page, gap).line ?? []),
+    ...countLine("searches")
   ];
 }
 function gapLines(page, say) {
@@ -51780,7 +51790,7 @@ function requestsForm(input2) {
     leftOut: { body: order.slice(0, made), comments: cuts }
   };
 }
-var bold, hasChange, asTitle, recordedTitle, requestKinds, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, namesGap, partWords, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
+var bold, hasChange, asTitle, recordedTitle, requestKinds, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, maxNamesInSentence, namesGap, partWords, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
 var init_requests_form = __esm({
   "src/review/requests-form.ts"() {
     "use strict";
@@ -51807,6 +51817,7 @@ var init_requests_form = __esm({
     writtenLooks = (view) => (view.short.look ?? []).length > 0 || heldConditionsOf(view).some(({ condition: condition2 }) => unexplainedCondition(view, condition2) !== null);
     unconfirmedFacts = (page) => page.brief.risk.state === "assessed" ? page.brief.risk.unconfirmed : [];
     numbered = (findings) => valueList([...findings].sort((a, b) => a - b).map(String));
+    maxNamesInSentence = 3;
     namesGap = (page) => Object.entries(gapCountsOf(page)).some(([kind, count3]) => kind !== "others" && count3 > 0);
     partWords = ({ fixed }, finding) => finding.inPart === null ? [] : [countedText(fixed.partNotConfirmed, finding.inPart.unconfirmed.length)];
     firstLine2 = (page, finding, title) => {
@@ -52795,16 +52806,16 @@ function statisticsTable(review2, statistics) {
   ];
 }
 function angleRow(review2, angle, candidates) {
-  if (angle === "SCAN") return `| SCAN | ${angleRan(review2, angle) ? "run (as the triage)" : "not run"} | ${candidates} | - |`;
+  if (angle === "SCAN") return searchRow(angle, angleRan(review2, angle) ? "run (as the triage)" : "not run", candidates, "-");
   const notRun = review2.anglesNotRun[angle];
   const lead = review2.leads?.find((entry) => entry.angle === angle)?.lead ?? null;
   const status3 = angleRan(review2, angle) ? "run" : notRun === void 0 ? "not run" : `not run (${tableCell(notRun)})`;
-  return `| ${angle} | ${status3} | ${candidates} | ${lead === null ? "none" : tableCell(lead)} |`;
+  return searchRow(angle, status3, candidates, lead === null ? "none" : tableCell(lead));
 }
 function searchRows(review2) {
   const counts = candidateCounts(review2);
-  const sweep = counts.get(sweepIdPrefix) ?? null;
-  return [...angles.map((angle) => angleRow(review2, angle, candidatesCell(counts.get(angle) ?? null))), `| Sweep | ${sweep === null ? "not run" : "run"} | ${candidatesCell(sweep)} | - |`];
+  const sweep = counts[sweepIdPrefix];
+  return [...angles.map((angle) => angleRow(review2, angle, counts[angle])), searchRow("Sweep", sweep === null ? "not run" : "run", sweep, "-")];
 }
 function assessorLine(review2, spend) {
   if (!review2.assessmentStep) return [];
@@ -52876,7 +52887,7 @@ function renderStats(state, statistics, spent) {
   const parts = [
     [`# Statistics of run ${state.id}`],
     ["## Statistics", "", ...statisticsTable(review2, statistics), ...valuerLine(review2, spent.valuer)],
-    ["## Angles", "", "| Angle | Ran | Candidates | Lead from SCAN |", "|---|---|---|---|", ...searchRows(review2), ...assessorLine(review2, spent.assessor)],
+    ["## Searches", "", "| Search | Ran | Candidates | Lead from SCAN |", "|---|---|---|---|", ...searchRows(review2), ...assessorLine(review2, spent.assessor)],
     ["## Roles", "", `Roles digest: ${review2.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...review2.citedRuns ? [citedRunsPart(review2)] : [],
@@ -52884,7 +52895,7 @@ function renderStats(state, statistics, spent) {
   ];
   return parts.flatMap((part, index2) => index2 === 0 ? part : ["", ...part]);
 }
-var count2, costCell, candidatesCell, roleSpendWords;
+var count2, costCell, searchRow, roleSpendWords;
 var init_stats_report = __esm({
   "src/review/stats-report.ts"() {
     "use strict";
@@ -52897,7 +52908,7 @@ var init_stats_report = __esm({
     init_vocabulary();
     count2 = (value) => value === null ? "-" : String(value);
     costCell = (spend) => `${usd2(spend.costUsd)}${spend.costUnreported === null || spend.costUnreported === 0 ? "" : ` (${counted(spend.costUnreported, "worker", "workers")} unreported)`}`;
-    candidatesCell = (value) => `${count2(value)}${isAtLimit(value) ? " (the limit)" : ""}`;
+    searchRow = (name, status3, candidates, lead) => `| ${name} | ${status3} | ${count2(candidates)}${isAtLimit(candidates) ? " (the limit)" : ""} | ${lead} |`;
     roleSpendWords = (spend) => `${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`;
   }
 });
