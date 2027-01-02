@@ -281,7 +281,7 @@ export function disagreements(results: Pick<ReplayResults, 'candidates'>): Repla
 const share = (part: number, whole: number): string => (whole === 0 ? 'none' : `${String(part)} of ${String(whole)} (${String(Math.round((part / whole) * 100))}%)`);
 
 /** Every pair of the samples, each sample before the ones listed after it. */
-function pairsOf<T>(items: readonly T[]): [T, T][] {
+export function pairsOf<T>(items: readonly T[]): [T, T][] {
   return items.flatMap((first, index) => items.slice(index + 1).map((second): [T, T] => [first, second]));
 }
 
