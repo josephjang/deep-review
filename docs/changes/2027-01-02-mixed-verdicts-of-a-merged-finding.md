@@ -70,7 +70,7 @@ After the line `Where:`, the block of each mixed finding has one line for each c
 
 ### R3: A reason that the ledger does not have
 
-When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too, and it gives a label with places in the place of each sentence when more than one candidate is not confirmed (PD4). The form `requests` needs none, because each run with that form records the kind.
+When no verifier examined a candidate, its line in the report says so. When a PLAUSIBLE verdict records no kind, the line gives the evidence of the candidate, because its verifier wrote the reason there. The line then does not say which kind the reason has. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for a verdict with no kind too. When more than one candidate is not confirmed, a label with the places takes the place of each fixed sentence (PD4). The form `requests` needs none, because each run with that form records the kind.
 
 For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place. It gets the cleaning and the limits of each other recorded text.
 
@@ -78,11 +78,15 @@ For a candidate that no verifier examined, no reason says which part of the find
 
 The values beside the title and the line of the verdict say `CONFIRMED in part`. A fold below the verdict says what is not CONFIRMED, and why. It gives the places of the candidates by their verdict, and the text of the writer. When the writer gave no text, the fold has the recorded words of each verifier, under the label that this form already uses for them.
 
-A finding that the review leaves as is has the words `CONFIRMED in part` and no fold, because its block is in a fold already. A PLAUSIBLE finding that the review leaves as is has no reason there today either. The review asks for no fix of it, and the mark alone stops the wrong belief. A restored question in that list keeps its reason inside the item, as today. A person can also record an origin before the post that brings back a fix that a setting left. The review then asks for that fix, so the reader decides on it. When its finding is confirmed in part, the item says which part is not confirmed and why, as the item of a restored question does. A restored fix on a PLAUSIBLE verdict keeps its text (R11).
+A finding that the review leaves as is has the words `CONFIRMED in part` and no fold, because its block is in a fold already. A PLAUSIBLE finding that the review leaves as is has no reason there today either. The review asks for no fix of it, and the mark alone stops the wrong belief. A restored question in that list keeps its reason inside the item, as today.
+
+A person can also record an origin before the post that brings back a fix that a setting left. The review then asks for that fix, so the reader decides on it. When its finding is confirmed in part, the item says which part is not confirmed and why, as the item of a restored question does. A restored fix on a PLAUSIBLE verdict keeps its text (R11).
 
 ### R5: The form `requests` of the posted review says which fact is not confirmed
 
-The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The line of a critical or major finding whose result the change accepts adds the same words beside the severity, and gives no reason, because the review asks for no fix of it. The form names no verdict and no candidate.
+The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The form names no verdict and no candidate.
+
+A critical or major finding whose result the change accepts has a line of its own. That line adds the same words beside the severity. It gives no reason, because the review asks for no fix of the finding.
 
 When more than one candidate is not confirmed, the words are `some parts not confirmed`. The sentence on a part that no verifier examined then says `some parts` too, when it is about more than one candidate. These words give no number, because two candidates can leave the same fact open. The Korean words are the same for one part and for more.
 
@@ -102,7 +106,9 @@ The check of the answer holds the writer to the same list, and its failure text 
 
 Three places tell a person which fixes stand on a finding that is not confirmed. A person reads them to decide on a merge, and a fix with no mark there reads as a fix of a confirmed finding.
 
-The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`. The new line also names a fix that a setting left and that an origin recorded before the post brings back (R4). The line `Fixes on a PLAUSIBLE verdict` does not name such a fix, so it keeps its text (R11).
+The table of the fixes, in the brief and in the report, gives the mark `confirmed in part` beside the severity. A sentence below the table says what the mark means, only when the table has it. The brief names the patches to read first before a commit. It names a patch of a finding that is confirmed in part after all the patches that it names today. The form `report` lists these fixes in a line of their own, after the line `Fixes on a PLAUSIBLE verdict`.
+
+The new line also names a fix that a setting left and that an origin recorded before the post brings back (R4). The line `Fixes on a PLAUSIBLE verdict` does not name such a fix, so it keeps its text (R11).
 
 ### R9: The setting `counted` shows a fix of a finding that is confirmed in part
 
@@ -118,11 +124,15 @@ The fixed words of R3, R4, R5, R6 and R8 in the posted review are in English and
 
 In the report, each finding that is not mixed gives the same bytes as before this change. The brief, the posted review and the task of the writer give the same bytes for each finding that is not confirmed in part. The JSON keeps its version, its fields and the kinds of its values. One sentence in it changes (PD8).
 
+The task of a second writer gives the failures of the first answer. One failure says which findings have an `unconfirmed`. In a review that has a finding confirmed in part, it names such a finding too, because the old rule is false there. In each other review, it keeps its words.
+
 ## Product and technical decisions
 
 ### PD1: Keep the verdict of each candidate beside the merged verdict
 
-`ReportFinding` in `src/review/state.ts` gets the candidates with the resolution of each. One function, `mixedVerdicts`, divides the candidates of a mixed finding into four groups: confirmed, with an unconfirmed fact, with a recorded choice, and with a choice that only the angle gives (PD13). The last group stands apart because no record says that its problem is there, so no text can give it as established. A second function, `confirmedInPart`, gives the same groups only when the second group has a candidate. The report reads the first function, and each other surface reads the second one, so all surfaces agree. A third function, `recordedReason`, gives what the record says of one candidate that is not confirmed (R3). The two forms of the posted review read it, and each form keeps its own order of these words. `mergedResolution` does not change, because the reason for its rule still applies. A finding never shows the evidence of one candidate with the runs or the reason of another.
+`ReportFinding` in `src/review/state.ts` gets the candidates with the resolution of each. One function, `mixedVerdicts`, divides the candidates of a mixed finding into four groups. They are confirmed, leave an unconfirmed fact, leave a recorded choice, or leave a choice that only the angle gives (PD13). The last group stands apart because no record says that its problem is there, so no text can give it as established. A second function, `confirmedInPart`, gives the same groups only when the second group has a candidate. The report reads the first function, and each other surface reads the second one, so all surfaces agree.
+
+A third function, `recordedReason`, gives what the record says of one candidate that is not confirmed (R3). The two forms of the posted review read it, and each form keeps its own order of these words. `mergedResolution` does not change, because the reason for its rule still applies. A finding never shows the evidence of one candidate with the runs or the reason of another.
 
 ### PD2: Only an unconfirmed fact gives a mark
 
@@ -136,7 +146,7 @@ A third verdict needs a place in the order, in the counts and in each rule that 
 
 The report is the record of the run, and its reader already sees the ids in the line `Where:`. A reader of the pull request does not know these ids. The form `report` thus gives the place of each candidate as a link to the code. Two candidates can have one place. The text of the reason then says which part it is about.
 
-The fixed sentences of R3 say `this part`. That is clear only when the fold is about one candidate that is not confirmed. When it is about more than one, `this part` can point at a part that a verifier examined. A label then takes the place of the sentence, such as `Not examined by a verifier, since its verifier failed twice`, and the places of the candidates follow it.
+The fixed sentences of R3 say `this part`. That is clear only when the fold is about one candidate that is not confirmed. When it is about more than one, `this part` can point at a part that a verifier examined. A label then takes the place of the sentence, such as `Not examined by a verifier, since its verifier failed twice`, and the places of the candidates follow it. When an unexamined candidate has the place of another candidate, the label names a place that a verifier read for that other one. This is accepted, because the finder's summary or the writer's text before the label says which part it is about.
 
 ### PD5: The form `requests` keeps the word for how the part was checked
 
@@ -228,7 +238,7 @@ Of the 97 PLAUSIBLE verdicts of the other angles in PD13, 16 have the kind `choi
 
 The tests give one finding the verdicts of five cases. In two cases it is confirmed in part: in one the first candidate is PLAUSIBLE, and in the other it is CONFIRMED. In the third case it is mixed with only the kind `choice`. In the fourth case it is merged with one verdict, and in the fifth it is not merged. The tests read the report, `report --finding`, and `publish --dry-run` in the two forms and the two languages.
 
-More tests cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict with no kind for each angle, a finding left as is, a fix that an origin brings back before the post, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence and the order of the patches to read first. They also read the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
+More tests cover two facts in one finding, a fact beside a choice, and a fact beside a candidate that no verifier examined. They cover a verdict with no kind for each angle, and a finding left as is. They also cover a fix that an origin brings back before the post, and an older answer with no `unconfirmed`. For R8, they read the table of the fixes with its sentence and the order of the patches to read first. They also read the line of the form `report`. For R9, they read the list of the minor findings with `counted`.
 
 ### T2: The bytes of the other findings
 
