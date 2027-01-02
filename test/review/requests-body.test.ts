@@ -5,10 +5,11 @@ import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import type { RequestsForm } from '../../src/review/requests-form.ts';
 import { requestsWordTables } from '../../src/review/requests-words.ts';
 import { minorValues, type MinorValue } from '../../src/review/vocabulary.ts';
+import { mergedRun, withVerdicts, type CandidateVerdict } from '../helpers/merged-verdicts.ts';
 import { inKorean, minorState, recording } from '../helpers/minor-form.ts';
 import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
 import { assessorAnswers, assessorFails, answer, askDecision, decisions, departure, leftExisting, lowRisk, originDecisions, originOfValue, respondingPullRequest, worstCaseLimitsPullRequest } from '../helpers/review-history.ts';
-import { excludes, head, includes, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
+import { excludes, head, includes, intended, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R3 to R10 and R12: the body of a review in the form `requests`.
 
@@ -331,6 +332,22 @@ describe('"Where an engineer must look" (R8, R9)', () => {
     assert.equal(lineOf({ ...fullAnswer({ accepted: [] }), left: [{ id: 'SWEEP-2', title: 'An empty input gives null', why: 'The change says so.' }] }), 'An empty input gives null. The change says so.');
     assert.equal(lineOf(null), 'Recorded during the review: An empty input gives null. The commit message states it.');
   });
+
+  for (const [language, before, after, mark] of [
+    ['en', '- deep-review asks for no fix of finding 1 (major', '), because the change says that it accepts this result. Recorded during the review: ', ', one part not confirmed'],
+    ['ko', '- deep-review는 지적 사항 1(major', ')에 수정을 요청하지 않습니다. 변경이 이 결과를 받아들인다고 적고 있기 때문입니다. 리뷰 중에 기록한 내용: ', ', 일부 미확인'],
+  ] as const) {
+    it(`says beside the severity of a finding of the exception that one part is not confirmed, and gives no reason, in ${language} (R5 of the unconfirmed part of a merged finding)`, () => {
+      const accepted = { ...originDecisions[1]!, id: 'RIPPLE-1', grounds: 'the commit message states it', leave: { reason: 'intended', supersededBy: null }, settled: [intended], origin: originOfValue('introduced') };
+      const lineOf = (primary: CandidateVerdict, merged: CandidateVerdict): string => {
+        const state = withVerdicts(mergedRun('requests', language, [accepted, originDecisions[1]!]), { 'RIPPLE-1': primary, 'SWEEP-2': merged });
+        return itemsOf(partOf(requestsOf(state, null).body, requestsWordTables[language].looksHeading)).at(-1)!;
+      };
+      const text = 'Null dereference. The commit message states it.';
+      for (const [primary, merged] of [['fact', 'confirmed'], ['confirmed', 'fact'], ['confirmed', 'unexamined']] as const) assert.equal(lineOf(primary, merged), `${before}${mark}${after}${text}`, `${primary}, ${merged}`);
+      for (const [primary, merged] of [['confirmed', 'confirmed'], ['confirmed', 'choice'], ['fact', 'fact']] as const) assert.equal(lineOf(primary, merged), `${before}${after}${text}`, `${primary}, ${merged}`);
+    });
+  }
 
   it('gives no text of any other finding that deep-review left', () => {
     const left = requestsRun({ decided: [originDecisions[0]!, originDecisions[1]!, { ...originDecisions[1]!, id: 'SWEEP-2' }], verdict: {} }).fold();

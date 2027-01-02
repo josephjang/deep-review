@@ -82,7 +82,7 @@ A finding that the review leaves as is has the words `CONFIRMED in part` and no 
 
 ### R5: The form `requests` of the posted review says which fact is not confirmed
 
-The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The form names no verdict and no candidate.
+The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The line of a critical or major finding whose result the change accepts adds the same words beside the severity, and gives no reason, because the review asks for no fix of it. The form names no verdict and no candidate.
 
 ### R6: A choice is never shown as a part that is not confirmed
 
