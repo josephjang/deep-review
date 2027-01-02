@@ -238,4 +238,8 @@ The task gives the verdict, the candidates and the instruction for a finding tha
 
 ## Verification
 
-No checks have run yet.
+On 2027-01-02, `npm run check` passed at the head of this change, with 5,833 tests that passed, 13 that were skipped and no failure. `npm run verify` passed there too. The tests of T1 and T3 are in `test/review/merged-verdicts.test.ts`, `test/review/merged-verdicts-forms.test.ts` and `test/review/merged-verdicts-writer.test.ts`.
+
+For T2, a script gave each surface of the recorded reviews with the code before this change and with the code after it. The surfaces are the block of each finding, the brief, the JSON, the task of the writer and the posted review. In the 45 recorded reviews of this repository, with 934 findings, only the block of a mixed finding changed in the report. Each other surface changed only in a review with a finding that is confirmed in part, and no JSON changed. The same script gave the same result for 37 recorded reviews of other repositories, with 1,032 findings. The author keeps these reviews and the script outside the repository.
+
+The built engine then showed the example of the problem part. For finding 2 of the review of pull request #184, `report --finding 2` says `Fixed. Major, CONFIRMED in part.` It says that the candidate `DESIGN-6` is CONFIRMED. For the candidates `REMOVALS-2` and `SCAN-4`, it gives the fact that the verifier did not settle. The form `report` of the same review says `Verdict: CONFIRMED in part`, and its fold gives the two facts.
