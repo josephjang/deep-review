@@ -85,7 +85,7 @@ describe('the checks of one finding of an answer of version 4', () => {
   it('refuses an empty unconfirmed on a finding whose verdict records no reason it is not confirmed, and tells the next writer to give null', () => {
     const withUnconfirmed = (unconfirmed: string): Entry => ({ ...explained, explanation: { ...explanation(), unconfirmed } });
     assert.deepEqual(failures([withUnconfirmed('')]), ['RIPPLE-1 gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed']);
-    assert.deepEqual(failures([withUnconfirmed('No test reaches the empty input.')]), ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why has']);
+    assert.deepEqual(failures([withUnconfirmed('No test reaches the empty input.')]), ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has']);
     assert.deepEqual(failures([withUnconfirmed('')], { ...fixFacts, unconfirmed: true }), ['RIPPLE-1 has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why']);
   });
 

@@ -170,7 +170,7 @@ describe('the checks of the writer\'s answer of version 4', () => {
       explained.unconfirmed = 'It stays PLAUSIBLE, not CONFIRMED, since no test reaches the empty input.';
     });
     assert.deepEqual(failing(said, input(plausible)), {}, 'a verdict word in unconfirmed passes');
-    assert.deepEqual(failing(said), { 'finding RIPPLE-1': ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why has'] });
+    assert.deepEqual(failing(said), { 'finding RIPPLE-1': ['RIPPLE-1 says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has'] });
   });
 
   it('holds every new text of a finding to no verdict of the review and to being said', () => {

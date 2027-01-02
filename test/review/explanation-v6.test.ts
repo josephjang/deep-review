@@ -264,7 +264,7 @@ describe('the short texts of the writer', () => {
     ['a question with no question', inFinding('SWEEP-1', { ask: null }), 'short-finding SWEEP-1', /is decided ask and its entry of `short\.findings` gives no `ask`/],
     ['a question with a fix', (given) => inFinding('SWEEP-1', { fix: { ...given.findings[0]!.fix!, departure: null, choice: null } })(given), 'short-finding SWEEP-1', /gives `fix`, which only a finding decided fix has/],
     ['no fact not confirmed where one is due', inFinding('RIPPLE-1', { unconfirmed: null }), 'short-finding RIPPLE-1', /does not say why its PLAUSIBLE verdict is not confirmed/],
-    ['a fact not confirmed where none is due', inFinding('SWEEP-1', { unconfirmed: 'Is it?' }), 'short-finding SWEEP-1', /gives `unconfirmed`, which only a finding whose PLAUSIBLE verdict records why has/],
+    ['a fact not confirmed where none is due', inFinding('SWEEP-1', { unconfirmed: 'Is it?' }), 'short-finding SWEEP-1', /gives `unconfirmed`, which only a finding whose PLAUSIBLE verdict records why, or a finding that is CONFIRMED in part, has/],
     ['no departure of a fix against a rule', rippleFix({ departure: null }), 'short-finding RIPPLE-1', /departs from a written rule, and its entry/],
     ['no choice where one is open', rippleFix({ choice: null }), 'short-finding RIPPLE-1', /has a choice that no decision settled/],
     ['an empty condition', rippleFix({ done: ' ' }), 'short-finding RIPPLE-1', /the condition `done` of RIPPLE-1 is empty/],
