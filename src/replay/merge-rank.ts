@@ -34,9 +34,10 @@ import { settledWorkers, spendOf } from '../review/spend.ts';
 import { mergeRankInput } from '../review/state.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import { assembleRoles } from '../roles/assemble.ts';
+import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
-import { maxReplayAttempts, promptFileName, runAttempts, type Checked } from './attempts.ts';
-import { readRecordedRun, type DeciderReplayOptions, type RecordedRun } from './decider.ts';
+import { maxReplayAttempts, promptFileName, runAttempts, type Checked, type LaunchOptions } from './attempts.ts';
+import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
 import { replayPlaces } from './places.ts';
@@ -131,8 +132,23 @@ export interface MergeRankFacts {
   readonly comparison: RankingComparison | null;
 }
 
-/** The options of the decider's replay, with merge-rank in the decider's place, and the two settings that a measurement varies. */
-export interface MergeRankReplayOptions extends DeciderReplayOptions {
+/** What the replay reads and where it writes, what its launches read, and the two settings that a measurement varies. */
+export interface MergeRankReplayOptions extends LaunchOptions {
+  /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
+  readonly checkpoint: string;
+  /** The id of the run, or the start of it. */
+  readonly run: string;
+  /** A checkout of the repository at the commit the run reviewed, holding no change: where the worker runs. */
+  readonly tree: string;
+  /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
+  readonly output: string;
+  readonly runtime: string;
+  /** The roles directory whose merge-rank prompt the replay runs with, in place of the one the run pinned. Its policy gives the launch settings only on another runtime than the recorded worker ran on. */
+  readonly rolesRoot: string;
+  /** Write the prompt of the first attempt and the facts of the recorded ranking, and launch nothing. */
+  readonly printTask?: boolean;
+  readonly runtimes?: RuntimeRegistry;
+  readonly platform?: NodeJS.Platform;
   /** The model to run; by default the recorded worker's on its runtime, and the policy's of `rolesRoot` on another. */
   readonly model?: string | undefined;
   /** The effort to run at; by default taken as the model is. */
