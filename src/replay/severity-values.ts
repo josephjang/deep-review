@@ -33,6 +33,10 @@ export type SeverityReading = { readonly [A in SeverityAxis]: AxisReading<AxisVa
 /** What may stand between two words of a statement: spaces, and the quotes and the emphasis that a text may put around a word. */
 const gap = '[\\s`\'"*_]*';
 
+/** The start and the end of a word. `\b` takes an underscore for a letter, so these look past the underscores of emphasis: `_wrong_` is the word, and `wrong_thing` and `side_effect` are longer ones. */
+const wordStart = '(?<![^\\W_]_*)';
+const wordEnd = '(?!_*[^\\W_])';
+
 /**
  * A statement of one axis: its name, then its value, with only a colon, an
  * equals sign or `is` between them, each in marks or not, as in
@@ -44,8 +48,8 @@ const gap = '[\\s`\'"*_]*';
  * between them would be tried.
  */
 const statementOf = (axis: SeverityAxis): RegExp => {
-  const value = `(${severityAxes[axis].join('|')})(?![\\w-])(?!\\s+of\\b)`;
-  return new RegExp(`\\b${axis}\\b${gap}(?:(?:[:=]|is\\b)${gap})?${value}(?:${gap}(?:to|or|and|/)${gap}${value})?`, 'gi');
+  const value = `(${severityAxes[axis].join('|')})${wordEnd}(?!-)(?!${gap}of${wordEnd})`;
+  return new RegExp(`${wordStart}${axis}${wordEnd}${gap}(?:(?:[:=]|is${wordEnd})${gap})?${value}(?:${gap}(?:to|or|and|/)${gap}${value})?`, 'gi');
 };
 
 const statements: Readonly<Record<SeverityAxis, RegExp>> = { effect: statementOf('effect'), reach: statementOf('reach'), recovery: statementOf('recovery') };

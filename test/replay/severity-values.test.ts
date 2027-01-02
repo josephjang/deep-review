@@ -41,6 +41,10 @@ describe('readSeverityValues', () => {
       'effect=wrong, reach=common, recovery=needs-fix',
       'The effect is `wrong`, the reach is common and the recovery is "needs-fix".',
       '**Effect:** wrong. **Reach**: *common*. **Recovery: needs-fix**.',
+      'Effect _wrong_. Reach __common__. Recovery _needs-fix_.',
+      '_Effect_: wrong. __Reach__: common. _Recovery_: needs-fix.',
+      '__Effect: wrong__, __Reach: common__, _Recovery is needs-fix_',
+      'Effect _is_ wrong. Reach _is_ common. Recovery _is_ needs-fix.',
       'Effect wrong (loss also fits; the lower is taken). Reach common, since always does not hold. Recovery needs-fix, not unnoticed.',
       'Effect wrong. Reach common. Recovery needs-fix. So the effect wrong at the reach common is major.',
     ]) assert.deepEqual(valuesRead(readSeverityValues(reason)), values, reason);
@@ -57,6 +61,11 @@ describe('readSeverityValues', () => {
       ['The effect is not loss. The reach of this is common. Recovery: for the other row, needs-fix.', '[], [], []'],
       ['Effect wrong-headed. Reach rarely. Recovery needs-fixing.', '[], [], []'],
       ['Effect: none of the callers sees it. Reach and recovery do not raise it.', '[], [], []'],
+      ['Effect: _none_ of the callers sees it. Reach: **rare** of late. Recovery: `unnoticed` _of_ course.', '[], [], []'],
+      ['Effect _none_ to _costly_. Reach _always_/_common_. Recovery _needs-fix_ or _unnoticed_.', '[none costly], [always common], [needs-fix unnoticed]'],
+      ['The side_effect wrong, the out_of_reach common and the _auto_recovery needs-fix.', '[], [], []'],
+      ['The effect_wrong, the reach__common and the recovery_needs-fix.', '[], [], []'],
+      ['Effect wrong_thing. Reach _rare_case_. Recovery unnoticed__2.', '[], [], []'],
     ] as const) {
       assert.equal(words(readSeverityValues(reason)), expected, reason);
       assert.equal(valuesRead(readSeverityValues(reason)), null, 'one axis that is not read leaves the finding with no values');
@@ -69,6 +78,9 @@ describe('readSeverityValues', () => {
       ['effect', ' *', '[], [], []'],
       ['effect:', '*', '[], [], []'],
       ['effect none', '*', 'none, [], []'],
+      ['', '_', '[], [], []'],
+      ['effect', '_', '[], [], []'],
+      ['effect none', '_', 'none, [], []'],
     ] as const) {
       const reason = start + run.repeat(Math.floor((2000 - start.length) / run.length));
       const from = performance.now();
