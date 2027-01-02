@@ -148,4 +148,30 @@ The run can hold answers and fixes that came after that report. The message says
 
 ## Verification
 
-No checks have run yet.
+The checks ran on Linux on 2027-01-02. This section names a commit by its subject. The code is in the commit "fix(review): say what can be read of a stopped run".
+
+### T1: The real command on the fake runtime
+
+`test/stopped-run.test.ts` runs `review`, `report` and `report --run` as processes, and compares each refusal of `report` and the line `action:` of `review` byte for byte. Each of these tests passes.
+
+A run of a pull request meets a usage limit in the explanation, and each message names 3 findings with their decisions. In the same test, `status --run <id> --json` gives these findings in `review.ranking` and their decisions in `review.decisions`, and it adds no event to the ledger. The same `review` command then completes the run, and its messages contain no new words.
+
+A run that stops in the decision gets the words with no decision, also after a person abandons it. A run that stops in the triage, before the ranking, keeps its messages.
+
+Three runs stop after a report: in the fix pass of one `review --pr 42 --fix`, in an answer pass, and in a fix pass that a higher budget opened again. Each message gives the path of the copy, which exists. In the first of these tests, stdout is empty. Without the copy, the message gives the path of the record that the line `Continued from:` of `status` also gives. Without both files, the messages are as before.
+
+### T2: The functions alone
+
+`test/review/report-choice.test.ts` tests `readableNow` and `readableNowWords` on runs that the test builds from events. It adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, one finding in the singular, and a continued run that stops in a later answer pass.
+
+### T3: Messages that stay
+
+`test/stopped-run.test.ts` also ran on the code before this change. The test of a run that stops before the ranking passes there, so that run keeps its messages byte for byte. The five tests that expect new words fail there.
+
+### T4: The run of the section "Problem"
+
+`report --run <id>` ran on a copy of the checkpoint of that run. Before the change, the refusal ended after "shows where it is". With the change, it continues with "Run <id> has 57 findings, each with its decision, and they can be read now", and the exit code is 2 both times.
+
+### T5: The checks of the repository
+
+`npm run check` and `npm run verify` pass at the commit that this section names, on the `main` of that day: 5,860 tests pass, none fails, and 13 are skipped on Linux. `npm run test:contract` did not run on the computer of the author, because the change does not touch how the engine stops, resumes, starts a worker or adds to the ledger. CI runs it for the pull request.

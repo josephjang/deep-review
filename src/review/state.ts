@@ -6,7 +6,7 @@
  * findings.
  */
 import { decisionOf } from '../checkpoint/answer-state.ts';
-import type { CandidateChoice, RankedFinding, SettledChoice, Unconfirmed, VerdictRun } from '../checkpoint/events.ts';
+import type { CandidateChoice, RankedFinding, ReportWritten, SettledChoice, Unconfirmed, VerdictRun } from '../checkpoint/events.ts';
 import { budgetStoppedUnits } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { candidateChoices, poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -18,6 +18,20 @@ export type ReviewStatus = 'active' | 'blocked' | 'complete' | 'abandoned';
 /** Whether a run has a current report: one its review wrote and that no answer pass, continuation or reopening has set aside since. */
 export function hasCurrentReport(state: RunState): boolean {
   return state.review?.report !== null && state.review?.report !== undefined;
+}
+
+/** The report that an answer pass, the continuation or a reopened fix pass set aside last, which the fold keeps beside that step; null while the report is current, and for a run that has written none. */
+export function reportSetAside(review: ReviewState): ReportWritten | null {
+  switch (review.reportSetAsideBy) {
+    case 'answer-pass':
+      return review.answerPasses.at(-1)!.reportBefore;
+    case 'continuation':
+      return review.continuedFrom!.report;
+    case 'reopened-fix-pass':
+      return review.fix!.reopenings.at(-1)!.reportBefore;
+    case null:
+      return null;
+  }
 }
 
 export function reviewStatus(state: RunState): ReviewStatus {

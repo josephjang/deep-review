@@ -78,6 +78,7 @@ import { machineContextOf } from './public-text.ts';
 import { briefOf, briefChatForm, changeShapeOf } from './brief.ts';
 import { renderReport } from './report.ts';
 import { refreshReportCopy, reportCopyPath, writeReportCopy } from './report-copy.ts';
+import { readableNow, type ReadableNow } from './report-choice.ts';
 import { passedOverLine, readableRuns } from './runs.ts';
 import { shellQuoted } from './shell.ts';
 import { prepareCheckManifest, prepareSnapshots, snapshotsDirectoryName } from './snapshot.ts';
@@ -309,7 +310,8 @@ export interface ReviewOptions {
 export type ReviewOutcome =
   /** The run wrote its report: the record's path, the copy's, or null when it could not be written, and the short form of its brief, which the command prints before the path (R13, R14 of the brief of a run). */
   | { readonly kind: 'report'; readonly runId: string; readonly reportPath: string; readonly copyPath: string | null; readonly shortForm: readonly string[] }
-  | { readonly kind: 'blocked'; readonly runId: string; readonly blocker: Blocker & { readonly phase: Phase } };
+  /** The run stopped before its report: the blocker, and what can be read of the run now, which the command names beside the action (R1, R4 of the decisions of a stopped run). */
+  | { readonly kind: 'blocked'; readonly runId: string; readonly blocker: Blocker & { readonly phase: Phase }; readonly readable: ReadableNow | null };
 
 /** How a launched worker settles: with its receipt, or with the error the launcher threw instead of one. */
 export type Settled = { readonly unit: Unit; readonly receipt: WorkerReceipt } | { readonly unit: Unit; readonly error: unknown };
@@ -1091,7 +1093,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       switch (step.kind) {
         case 'blocked':
           log(`run ${runId}: blocked in ${step.blocker.phase} (${step.blocker.code}): ${step.blocker.detail}`);
-          return { outcome: { kind: 'blocked', runId, blocker: step.blocker }, release };
+          return { outcome: { kind: 'blocked', runId, blocker: step.blocker, readable: readableNow(checkpoint, state) }, release };
         case 'complete': {
           // A run complete before this invocation wrote nothing now; its copy is rendered from the ledger, as a later command renders it.
           const roles = namedRoles(options.rolesRoot) === null ? null : rolesPlaceholder;

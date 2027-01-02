@@ -33,6 +33,12 @@ export function reportCopyPath(checkpointRoot: string, state: Pick<RunState, 'id
   return join(checkpointRoot, reportsDirectoryName, `${state.createdAt.slice(0, 10)}-${shortRunId(state.id)}.md`);
 }
 
+/** The path of the copy of a run's report when the file exists, or null. While the run works again, the copy is the report before (R16 of the brief of a run). */
+export function existingReportCopy(checkpointRoot: string, state: Pick<RunState, 'id' | 'createdAt'>): string | null {
+  const copy = reportCopyPath(checkpointRoot, state);
+  return existsSync(copy) ? copy : null;
+}
+
 /**
  * What a render outside the step `write-report` needs beyond the ledger:
  * the engine, its entry, the runtime adapter of the run, the home

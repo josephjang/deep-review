@@ -13,12 +13,16 @@
  * fix run), and passes over the runs that lack it the same way.
  */
 import { isUnreadable, type Checkpoint } from '../checkpoint/checkpoint.ts';
+import { EvidenceError } from '../checkpoint/errors.ts';
+import type { ReportWritten } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
 import { sameDirectory } from '../paths.ts';
 import { cutAtWord, shortLineLimit } from './brief.ts';
 import { counted, inlineText } from './markdown.ts';
+import { existingReportCopy } from './report-copy.ts';
 import { latestFirst, passedOverLine, shortRunId } from './runs.ts';
-import { hasCurrentReport } from './state.ts';
+import { hasCurrentReport, reportSetAside } from './state.ts';
 
 /**
  * The reason of an abandon on one line with no period of its own at the
@@ -58,17 +62,78 @@ export function noReportWords(state: RunState): string {
   }
 }
 
+/** What a person can read now of a run with no current report: the report it wrote before, at `path`, or the findings on its record, how many, and whether the record holds the decision on each. */
+export type ReadableNow =
+  | { readonly kind: 'earlier-report'; readonly run: string; readonly path: string }
+  | { readonly kind: 'findings'; readonly run: string; readonly count: number; readonly decided: boolean };
+
+/** The path of a report's record, or null when the evidence store does not hold it whole. */
+function recordPath(evidence: Pick<EvidenceStore, 'pathOf'>, written: ReportWritten): string | null {
+  try {
+    return evidence.pathOf(written.report);
+  } catch (error) {
+    if (error instanceof EvidenceError) return null;
+    throw error;
+  }
+}
+
+/**
+ * What a person can read now of a run with no current report (R1 to R4 of
+ * the decisions of a stopped run), or null. A run that worked again after
+ * a report has that report alone, which is easier to read than the record:
+ * its copy, or its record when no copy exists. With neither file it has
+ * nothing, since `status --json` fails on the missing record too. A run
+ * that never wrote a report has the findings on its record, once it has
+ * its ranking, which a run that found nothing never gets. The decisions are
+ * recorded together, one for each finding.
+ */
+export function readableNow(checkpoint: Pick<Checkpoint, 'root' | 'evidence'>, state: RunState): ReadableNow | null {
+  const review = state.review;
+  if (review === null || review.report !== null) return null;
+  const earlier = reportSetAside(review);
+  if (earlier !== null) {
+    const path = existingReportCopy(checkpoint.root, state) ?? recordPath(checkpoint.evidence, earlier);
+    return path === null ? null : { kind: 'earlier-report', run: state.id, path };
+  }
+  return review.ranking === null ? null : { kind: 'findings', run: state.id, count: review.ranking.length, decided: review.decisions !== null };
+}
+
+/**
+ * What a message about a run with no current report says after its own
+ * words (R1 to R4 of the decisions of a stopped run), with the period that
+ * ends them, or nothing for null: the path of the earlier report, which it
+ * calls no more than that, since the run can hold answers and fixes that
+ * came later; or how many findings the record holds, whether each has its
+ * decision, and the command that gives them, with the fields of its
+ * output. It names the run, so that it keeps its sense apart from the
+ * message.
+ */
+export function readableNowWords(readable: ReadableNow | null): string {
+  if (readable === null) return '';
+  const run = shortRunId(readable.run);
+  if (readable.kind === 'earlier-report') return `. Run ${run} wrote a report before this step, and that report can be read now: ${readable.path}`;
+  const one = readable.count === 1;
+  const decisions = !readable.decided ? 'with no decision recorded' : one ? 'with its decision' : 'each with its decision';
+  const fields = readable.decided ? 'review.ranking and review.decisions' : 'review.ranking';
+  return `. Run ${run} has ${counted(readable.count, 'finding', 'findings')}, ${decisions}, and ${one ? 'it' : 'they'} can be read now: deep-review status --run ${run} --json gives ${one ? 'it' : 'them'} in ${fields}. The status command changes nothing, and its output is not the report.`;
+}
+
 /** A run `report` passed over: its id, and why it has no report, in the words of `noReportWords`. */
 export interface PassedOver {
   readonly run: string;
   readonly state: string;
 }
 
+/** The newest run of a worktree with no report: why it has none, and what can be read of it now, or null. */
+export interface NewestRun extends PassedOver {
+  readonly readable: ReadableNow | null;
+}
+
 /** What `report` chose: the run it shows, or null; the later runs it passed over, the latest first; and the newest run of the worktree, for a refusal when none has a report. */
 export interface ReportChoice {
   readonly run: RunState | null;
   readonly passedOver: readonly PassedOver[];
-  readonly newest: PassedOver | null;
+  readonly newest: NewestRun | null;
 }
 
 /** The most `Not shown:` lines `report` prints before a line that counts the others. */
@@ -101,7 +166,7 @@ export function chooseReportRun(checkpoint: Checkpoint, worktree: string, log: (
   return {
     run: index === -1 ? null : ordered[index]!.state,
     passedOver: index === -1 ? [] : ordered.slice(0, index).map(passed),
-    newest: newest === undefined ? null : passed(newest),
+    newest: newest === undefined ? null : { ...passed(newest), readable: newest.state === null ? null : readableNow(checkpoint, newest.state) },
   };
 }
 

@@ -32891,6 +32891,18 @@ var init_spend = __esm({
 function hasCurrentReport(state) {
   return state.review?.report !== null && state.review?.report !== void 0;
 }
+function reportSetAside(review2) {
+  switch (review2.reportSetAsideBy) {
+    case "answer-pass":
+      return review2.answerPasses.at(-1).reportBefore;
+    case "continuation":
+      return review2.continuedFrom.report;
+    case "reopened-fix-pass":
+      return review2.fix.reopenings.at(-1).reportBefore;
+    case null:
+      return null;
+  }
+}
 function reviewStatus(state) {
   if (state.status === "abandoned") return "abandoned";
   if (hasCurrentReport(state)) return "complete";
@@ -46235,6 +46247,10 @@ import { dirname as dirname5, join as join31 } from "node:path";
 function reportCopyPath(checkpointRoot, state) {
   return join31(checkpointRoot, reportsDirectoryName, `${state.createdAt.slice(0, 10)}-${shortRunId(state.id)}.md`);
 }
+function existingReportCopy(checkpointRoot, state) {
+  const copy = reportCopyPath(checkpointRoot, state);
+  return existsSync10(copy) ? copy : null;
+}
 function stoppedContinueCommand(state, context) {
   const spend = budgetStoppedRun(state) ? budgetSpendOf(state, context.adapter).usd : null;
   return spend === null ? null : continueCommand(state, context.engineEntry, context.continueRoles(), spend);
@@ -46300,6 +46316,95 @@ var init_report_copy = __esm({
     init_state();
     reportsDirectoryName = "reports";
     messageOf3 = (error62) => error62 instanceof Error ? error62.message : String(error62);
+  }
+});
+
+// src/review/report-choice.ts
+function abandonWords(reason) {
+  const inline = inlineText(reason).trim();
+  return inline.replace(/[\s.]+$/, "") || inline;
+}
+function noReportWords(state) {
+  const review2 = state.review;
+  if (state.status === "abandoned") return `was abandoned: ${abandonWords(state.abandonReason ?? "")}`;
+  if (review2 === null) return "never started its review";
+  if (review2.blocker !== null) return `is blocked (${review2.blocker.code})`;
+  switch (review2.reportSetAsideBy) {
+    case "answer-pass":
+      return "works again in an answer pass";
+    case "continuation":
+      return "works again, continued into the fix pass";
+    case "reopened-fix-pass":
+      return "works again in a reopened fix pass";
+    case null:
+      return "is in progress";
+  }
+}
+function recordPath(evidence, written) {
+  try {
+    return evidence.pathOf(written.report);
+  } catch (error62) {
+    if (error62 instanceof EvidenceError) return null;
+    throw error62;
+  }
+}
+function readableNow(checkpoint, state) {
+  const review2 = state.review;
+  if (review2 === null || review2.report !== null) return null;
+  const earlier = reportSetAside(review2);
+  if (earlier !== null) {
+    const path = existingReportCopy(checkpoint.root, state) ?? recordPath(checkpoint.evidence, earlier);
+    return path === null ? null : { kind: "earlier-report", run: state.id, path };
+  }
+  return review2.ranking === null ? null : { kind: "findings", run: state.id, count: review2.ranking.length, decided: review2.decisions !== null };
+}
+function readableNowWords(readable) {
+  if (readable === null) return "";
+  const run2 = shortRunId(readable.run);
+  if (readable.kind === "earlier-report") return `. Run ${run2} wrote a report before this step, and that report can be read now: ${readable.path}`;
+  const one = readable.count === 1;
+  const decisions = !readable.decided ? "with no decision recorded" : one ? "with its decision" : "each with its decision";
+  const fields = readable.decided ? "review.ranking and review.decisions" : "review.ranking";
+  return `. Run ${run2} has ${counted(readable.count, "finding", "findings")}, ${decisions}, and ${one ? "it" : "they"} can be read now: deep-review status --run ${run2} --json gives ${one ? "it" : "them"} in ${fields}. The status command changes nothing, and its output is not the report.`;
+}
+function chooseReportRun(checkpoint, worktree, log, shown = hasCurrentReport) {
+  const weighed = [];
+  for (const listed2 of checkpoint.listRuns()) {
+    if (isUnreadable(listed2)) {
+      log(passedOverLine(listed2.id, listed2.unreadable, checkpoint.engine));
+      if (listed2.worktree === null || sameDirectory(listed2.worktree, worktree)) weighed.push({ id: listed2.id, lastSequence: checkpoint.ledger.lastSequence(listed2.id), state: null, words: `cannot be read by this engine (${checkpoint.engine}); an engine that declares its events can show it` });
+    } else if (sameDirectory(listed2.worktree, worktree)) {
+      weighed.push({ id: listed2.id, lastSequence: listed2.lastSequence, state: listed2, words: noReportWords(listed2) });
+    }
+  }
+  const ordered = latestFirst(weighed);
+  const index2 = ordered.findIndex((entry) => entry.state !== null && shown(entry.state));
+  const newest = ordered[0];
+  const passed = (entry) => ({ run: entry.id, state: entry.words });
+  return {
+    run: index2 === -1 ? null : ordered[index2].state,
+    passedOver: index2 === -1 ? [] : ordered.slice(0, index2).map(passed),
+    newest: newest === void 0 ? null : { ...passed(newest), readable: newest.state === null ? null : readableNow(checkpoint, newest.state) }
+  };
+}
+function notShownLines(passedOver) {
+  const lines = passedOver.slice(0, shownPassedOver).map((entry) => `Not shown: run ${shortRunId(entry.run)}, a later run, ${entry.state}.`);
+  const more = passedOver.length - shownPassedOver;
+  return [...lines, ...more > 0 ? [`Not shown: ${counted(more, "more later run", "more later runs")}; deep-review status --all lists them`] : []].map((line) => cutAtWord(line, shortLineLimit));
+}
+var shownPassedOver;
+var init_report_choice = __esm({
+  "src/review/report-choice.ts"() {
+    "use strict";
+    init_checkpoint();
+    init_errors4();
+    init_paths2();
+    init_brief();
+    init_markdown();
+    init_report_copy();
+    init_runs();
+    init_state();
+    shownPassedOver = 3;
   }
 });
 
@@ -48163,7 +48268,7 @@ async function runPass(options2, log, continuing) {
       switch (step.kind) {
         case "blocked":
           log(`run ${runId}: blocked in ${step.blocker.phase} (${step.blocker.code}): ${step.blocker.detail}`);
-          return { outcome: { kind: "blocked", runId, blocker: step.blocker }, release };
+          return { outcome: { kind: "blocked", runId, blocker: step.blocker, readable: readableNow(checkpoint, state) }, release };
         case "complete": {
           const roles2 = namedRoles(options2.rolesRoot) === null ? null : rolesPlaceholder;
           copied ??= { path: refreshReportCopy(checkpoint, state, { engineEntry, adapter, continueRoles: () => roles2, ...options2.home === void 0 ? {} : { home: options2.home } }, log) };
@@ -48932,6 +49037,7 @@ var init_controller = __esm({
     init_brief();
     init_report2();
     init_report_copy();
+    init_report_choice();
     init_runs();
     init_shell();
     init_snapshot();
@@ -48966,66 +49072,6 @@ var init_controller = __esm({
     continuingStartWaitMs = 3e4;
     budgetStopped = (run2, worktree) => budgetStoppedRun(run2) && sameDirectory(run2.worktree, worktree);
     spendBound = (spendUsd) => (Math.ceil(spendUsd * 100 - 1e-9) / 100).toFixed(2);
-  }
-});
-
-// src/review/report-choice.ts
-function abandonWords(reason) {
-  const inline = inlineText(reason).trim();
-  return inline.replace(/[\s.]+$/, "") || inline;
-}
-function noReportWords(state) {
-  const review2 = state.review;
-  if (state.status === "abandoned") return `was abandoned: ${abandonWords(state.abandonReason ?? "")}`;
-  if (review2 === null) return "never started its review";
-  if (review2.blocker !== null) return `is blocked (${review2.blocker.code})`;
-  switch (review2.reportSetAsideBy) {
-    case "answer-pass":
-      return "works again in an answer pass";
-    case "continuation":
-      return "works again, continued into the fix pass";
-    case "reopened-fix-pass":
-      return "works again in a reopened fix pass";
-    case null:
-      return "is in progress";
-  }
-}
-function chooseReportRun(checkpoint, worktree, log, shown = hasCurrentReport) {
-  const weighed = [];
-  for (const listed2 of checkpoint.listRuns()) {
-    if (isUnreadable(listed2)) {
-      log(passedOverLine(listed2.id, listed2.unreadable, checkpoint.engine));
-      if (listed2.worktree === null || sameDirectory(listed2.worktree, worktree)) weighed.push({ id: listed2.id, lastSequence: checkpoint.ledger.lastSequence(listed2.id), state: null, words: `cannot be read by this engine (${checkpoint.engine}); an engine that declares its events can show it` });
-    } else if (sameDirectory(listed2.worktree, worktree)) {
-      weighed.push({ id: listed2.id, lastSequence: listed2.lastSequence, state: listed2, words: noReportWords(listed2) });
-    }
-  }
-  const ordered = latestFirst(weighed);
-  const index2 = ordered.findIndex((entry) => entry.state !== null && shown(entry.state));
-  const newest = ordered[0];
-  const passed = (entry) => ({ run: entry.id, state: entry.words });
-  return {
-    run: index2 === -1 ? null : ordered[index2].state,
-    passedOver: index2 === -1 ? [] : ordered.slice(0, index2).map(passed),
-    newest: newest === void 0 ? null : passed(newest)
-  };
-}
-function notShownLines(passedOver) {
-  const lines = passedOver.slice(0, shownPassedOver).map((entry) => `Not shown: run ${shortRunId(entry.run)}, a later run, ${entry.state}.`);
-  const more = passedOver.length - shownPassedOver;
-  return [...lines, ...more > 0 ? [`Not shown: ${counted(more, "more later run", "more later runs")}; deep-review status --all lists them`] : []].map((line) => cutAtWord(line, shortLineLimit));
-}
-var shownPassedOver;
-var init_report_choice = __esm({
-  "src/review/report-choice.ts"() {
-    "use strict";
-    init_checkpoint();
-    init_paths2();
-    init_brief();
-    init_markdown();
-    init_runs();
-    init_state();
-    shownPassedOver = 3;
   }
 });
 
@@ -53154,7 +53200,7 @@ function reviewEnded(outcome, io) {
     return 0;
   }
   io.stderr(`blocked in ${outcome.blocker.phase} (${outcome.blocker.code}): ${outcome.blocker.detail}
-action: ${outcome.blocker.action}
+action: ${outcome.blocker.action}${readableNowWords(outcome.readable)}
 `);
   return 2;
 }
@@ -53572,11 +53618,7 @@ function status2(values, io, root, worktree) {
         io.stderr(`${line}
 `);
       });
-      const copyOf = (state2) => {
-        const copy2 = reportCopyPath(checkpoint.root, state2);
-        return existsSync15(copy2) ? copy2 : null;
-      };
-      const lines = [...runListLines(runs, worktree, copyOf, values.every === true), ...unreadable === 0 ? [] : [unreadableRunsLine(unreadable)]];
+      const lines = [...runListLines(runs, worktree, (state2) => existingReportCopy(checkpoint.root, state2), values.every === true), ...unreadable === 0 ? [] : [unreadableRunsLine(unreadable)]];
       io.stdout(lines.length === 0 ? "No active run.\n" : `${lines.join("\n")}
 `);
       return 0;
@@ -53587,9 +53629,8 @@ function status2(values, io, root, worktree) {
       return 0;
     }
     const context = copyContextOf(io, state);
-    const copy = reportCopyPath(checkpoint.root, state);
     const commits = state.scope === null ? null : commitCount(worktree, state.scope.base, state.scope.head, state.scope.request.paths, state.scope.request.exclude);
-    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync15(copy) ? copy : null, commits });
+    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existingReportCopy(checkpoint.root, state), commits });
     io.stdout(values.json === true ? `${JSON.stringify(described.json, null, 2)}
 ` : `${described.lines.join("\n")}
 `);
@@ -53624,14 +53665,14 @@ function report(values, io, root, worktree) {
     const found = choice.run;
     if (found === null) {
       if (choice.newest === null) throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; deep-review status shows the run that is active`);
-      throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; the newest, run ${choice.newest.run}, ${choice.newest.state}; deep-review status --all lists the runs`);
+      throw new ReviewRefusedError(`no run of worktree ${worktree} has a report; the newest, run ${choice.newest.run}, ${choice.newest.state}; deep-review status --all lists the runs${readableNowWords(choice.newest.readable)}`);
     }
     const release = runLockForCopy(checkpoint.root, found.id, log);
     try {
       const state = checkpoint.fold(found.id);
       const review2 = state.review;
       if (review2 === null || review2.report === null) {
-        throw new ReviewRefusedError(`run ${state.id} has no current report, since it ${noReportWords(state)}; deep-review status --run ${state.id} shows where it is`);
+        throw new ReviewRefusedError(`run ${state.id} has no current report, since it ${noReportWords(state)}; deep-review status --run ${state.id} shows where it is${readableNowWords(readableNow(checkpoint, state))}`);
       }
       const context = copyContextOf(io, state);
       const copy = release === null ? null : refreshReportCopy(checkpoint, state, context, log);
