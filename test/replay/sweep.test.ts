@@ -172,6 +172,20 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.deepEqual(directoryContents(recordedRoot), before, 'no file of the recorded checkpoint was made, written or removed');
   });
 
+  it('matches a candidate in a deleted file or past the end of a file by its repository path, however each worker spells it', async () => {
+    const unlocated = (file: string, line: number) => ({ file: null, line: null, located: false, inScope: false, rawFile: file, rawLine: line });
+    const places = [unlocated('/home/u/repo/src/gone.ts', 7), unlocated('C:\\repo\\src\\a.ts', 90), unlocated('/home/u/repo/docs/none.md', 3)];
+    const checkpoint = checkpointOf(changed((row, payload) => (row.kind === 'candidates.recorded' && payload.phase === 'sweep' ? { ...payload, candidates: (payload.candidates as object[]).map((candidate, index) => ({ ...candidate, ...places[index] })) } : payload)));
+    const output = newDirectory('spelled');
+    const { facts } = await replay({ sweep: { output: { candidates: [swept('src/gone.ts', 7, 'gone is used'), swept('./src/a.ts', 92, 'past the end'), swept('docs/none.md', 3, 'no such file')] } } }, { output, checkpoint });
+
+    const placesOf = (side: SweepReplayFacts['replayed']) => side!.list.map(({ file, line }) => [file, line]);
+    assert.deepEqual(placesOf(facts.recorded.sweep), [['src/gone.ts', 7], ['src/a.ts', 90], ['/home/u/repo/docs/none.md', 3]], 'a file that the repository does not hold keeps its spelling');
+    assert.deepEqual(placesOf(facts.replayed), [['src/gone.ts', 7], ['src/a.ts', 92], ['docs/none.md', 3]], 'each line is the one that the worker gave');
+    assert.deepEqual([facts.comparison!.recordedWithoutMatch, facts.comparison!.replayedWithoutMatch], [['SWEEP-3'], ['SWEEP-3']]);
+    assert.ok(text(output, comparisonFileName).includes('`src/gone.ts:7`'));
+  });
+
   it('sends the checkers of the same candidates the prompts that the review sent them, and counts both sides alike', async () => {
     const before = directoryContents(recordedRoot);
     const output = newDirectory('verify');

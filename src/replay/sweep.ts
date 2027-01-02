@@ -24,6 +24,7 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
+import { matchRepositoryPath, normalizeFileName, worktreeLookup } from '../review/locations.ts';
 import { capitalized, counted, inlineText } from '../review/markdown.ts';
 import { contributionOf, taskFor, unitOutputSchema } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
@@ -43,7 +44,7 @@ import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, settingsFacts, workerLine, type ReplayedSettingsFacts, type ReplaySettings } from './settings.ts';
 import { checkerRoles, checkSweep, isSweepCheck, readerContext, type CheckAttempt, type Checker, type CheckerRole } from './sweep-checks.ts';
-import { compareSweeps, renderSweepComparison, sweepFacts, type SweepComparison, type SweepFacts } from './sweep-facts.ts';
+import { compareSweeps, renderSweepComparison, sweepFacts, type PathOf, type SweepComparison, type SweepFacts } from './sweep-facts.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the facts of both sweeps, what became of each candidate, their comparison and what each worker spent. */
@@ -165,6 +166,13 @@ export interface SweepReplayOptions extends LaunchOptions {
   readonly effort?: Effort | undefined;
 }
 
+/** The path that the candidates of both sweeps are matched by: the repository path that a worker's spelling names, or its own normalized spelling for a file that the repository does not hold. */
+function repositoryPathOf(scope: ScopeState, tree: string): PathOf {
+  const changed = scope.files.map((file) => file.path);
+  const inRepo = worktreeLookup(tree);
+  return (rawFile) => matchRepositoryPath(changed, rawFile, inRepo)?.path ?? normalizeFileName(rawFile);
+}
+
 /** Why some candidates of the recorded sweep have no verdict, severity or decision, or null when each one that stands has them. */
 function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): string | null {
   if (sweep.list.every(({ verdict, finding }) => verdict === 'REFUTED' || (finding !== null && finding.decision !== null))) return null;
@@ -275,7 +283,8 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   const recordedAdapter = runtimes.get(launch.runtime);
   const sweeps = settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === role);
   const checks = settledWorkers(after).filter((worker) => isSweepCheck(worker.launch));
-  const recordedSweep = sweepFacts(after.review!);
+  const pathOf = repositoryPathOf(scope, tree);
+  const recordedSweep = sweepFacts(after.review!, pathOf);
   const facts: SweepReplayFacts = {
     ...settingsFacts(state.id, adapter.name, settings, options.rolesRoot),
     sameAsRecorded: same,
@@ -345,7 +354,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
 
   /** Write the facts and the comparison of the new sweep as `replayedRun` holds it. */
   const measure = (replayedRun: RunState, checked: SweepReplayFacts['checks']): MeasuredSweepFacts => {
-    const replayed = sweepFacts(replayedRun.review!);
+    const replayed = sweepFacts(replayedRun.review!, pathOf);
     const comparison = compareSweeps(recordedSweep.list, replayed.list);
     const measured: MeasuredSweepFacts = { ...facts, attempts, spend, replayed, checks: checked, comparison };
     writeFacts(measured);

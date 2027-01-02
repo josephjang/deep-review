@@ -1,13 +1,13 @@
 /**
  * What a sweep gave, counted: its candidates, whether they reached the
  * limit of one answer, and what became of each one; and which candidates
- * of a replayed sweep are at the place of a recorded one. No model and no
- * ledger is read here.
+ * of a replayed sweep are at the place of a recorded one. No model, no
+ * ledger and no tree is read here: the caller gives the function that
+ * reduces a path as a worker spelled it to the path of the repository.
  */
 import { decisionOf } from '../checkpoint/answer-state.ts';
 import type { RecordedDecision, Spend } from '../checkpoint/events.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
-import { normalizeFileName } from '../review/locations.ts';
 import { codeSpan, factsTable, inlineText } from '../review/markdown.ts';
 import { maxCandidates } from '../review/schemas.ts';
 import { resolutionOf } from '../review/state.ts';
@@ -26,7 +26,13 @@ export interface CandidateFinding {
 export interface SweepCandidate {
   readonly id: string;
   readonly angle: string;
-  /** The place that the candidates are matched by: the one the engine located, or else the one the worker gave. */
+  /**
+   * The place that the candidates are matched by: the one the engine located.
+   * For one that it could not locate, such as one in a deleted file or past
+   * the end of a file, `file` is the repository path that the worker's
+   * spelling names, and `line` is the worker's own. A file that the
+   * repository does not hold keeps the worker's spelling, normalized.
+   */
   readonly file: string;
   readonly line: number;
   readonly summary: string;
@@ -59,14 +65,17 @@ function candidatesOf(review: ReviewState, { id, members }: NonNullable<ReviewSt
   return [...ranked, ...folded.map((candidate) => candidate.id)];
 }
 
+/** The path to match a candidate by, given the file as its worker spelled it. Both sweeps of a comparison must use the same one. */
+export type PathOf = (rawFile: string) => string;
+
 /** A candidate of a sweep with what the review made of the one that stands for it. */
-function sweepCandidate(review: ReviewState, candidate: CandidateState): SweepCandidate {
+function sweepCandidate(review: ReviewState, candidate: CandidateState, pathOf: PathOf): SweepCandidate {
   const kept = candidate.duplicateOf === null ? candidate : review.candidates[candidate.duplicateOf]!;
   const ranked = review.ranking?.find((finding) => finding.id === kept.id || finding.members.includes(kept.id));
   return {
     id: candidate.id,
     angle: candidate.angle,
-    file: candidate.file ?? normalizeFileName(candidate.rawFile),
+    file: candidate.file ?? pathOf(candidate.rawFile),
     line: candidate.line ?? candidate.rawLine,
     summary: candidate.summary,
     detail: candidate.detail,
@@ -79,8 +88,8 @@ function sweepCandidate(review: ReviewState, candidate: CandidateState): SweepCa
 }
 
 /** The facts of the sweep of a review, in the order of its answer. */
-export function sweepFacts(review: ReviewState): SweepFacts {
-  const list = poolCandidates(review, 'sweep-deduplication').map((candidate) => sweepCandidate(review, candidate));
+export function sweepFacts(review: ReviewState, pathOf: PathOf): SweepFacts {
+  const list = poolCandidates(review, 'sweep-deduplication').map((candidate) => sweepCandidate(review, candidate, pathOf));
   const standing = list.filter(({ duplicateOf }) => duplicateOf === null);
   return {
     candidates: list.length,
