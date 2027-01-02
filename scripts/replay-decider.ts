@@ -9,13 +9,14 @@
 // costs money and needs the runtime's CLI signed in, so it is run by hand,
 // never by `npm run check`:
 //   npm run replay-decider -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex>
-//     [--roles <dir>] [--executable <path>] [--executable-arg <arg>]... [--print-task]
+//     [--model <id>] [--effort <level>] [--roles <dir>] [--executable <path>] [--executable-arg <arg>]... [--print-task]
 // --checkpoint is the run's `deep-review-checkpoint` directory: a copy of
 // its ledger is read, and its frozen blobs, and nothing is written there.
 // --run takes a run id or a prefix of one. --tree is a checkout of the
 // repository at the reviewed head with no change; a tree that differs is
-// refused. --output must be absent or empty. --roles is this checkout's
-// roles/ by default. --print-task writes the first attempt's prompt and
+// refused. --output must be absent or empty. --model and --effort are the
+// recorded decider's by default on its own runtime, and the role policy's
+// on another. --roles is this checkout's roles/ by default. --print-task writes the first attempt's prompt and
 // launches nothing.
 // A run that read related repositories gets its related trees made again
 // under <output>/related, from the run's store, which is only read, from a
@@ -24,6 +25,7 @@
 // refuses the replay.
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { effortSchema } from '../src/checkpoint/events.ts';
 import { engineVersion } from '../src/engine.ts';
 import { decisionsFileName, factsFileName, replayDecider } from '../src/replay/decider.ts';
 import { resolveExecutable } from '../src/review/executable.ts';
@@ -36,6 +38,8 @@ const { values } = parseArgs({
     tree: { type: 'string' },
     output: { type: 'string' },
     runtime: { type: 'string' },
+    model: { type: 'string' },
+    effort: { type: 'string' },
     executable: { type: 'string' },
     'executable-arg': { type: 'string', multiple: true },
     roles: { type: 'string' },
@@ -62,6 +66,8 @@ const outcome = await replayDecider({
   executable: resolveExecutable(values.executable ?? runtime),
   executableArgs: values['executable-arg'] ?? [],
   rolesRoot: values.roles === undefined ? repositoryRolesRoot() : resolve(values.roles),
+  model: values.model,
+  effort: values.effort === undefined ? undefined : effortSchema.parse(values.effort),
   printTask: values['print-task'],
   engine: engineVersion(),
   log: (line) => {
