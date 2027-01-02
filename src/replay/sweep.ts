@@ -30,7 +30,7 @@ import { contributionOf, taskFor, unitOutputSchema } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
 import { maxCandidates } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
-import { singleUnitKey } from '../review/vocabulary.ts';
+import { singleUnitKey, unitName, type Phase } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
@@ -95,7 +95,7 @@ export function foldBeforeSweep(run: RecordedRun): SweptRun {
   return { state, review, scope, launch, after, notRead };
 }
 
-/** What one checker of the new candidates ran with. */
+/** What one checker of the new candidates runs with, when it is launched. */
 export interface CheckerFacts {
   readonly model: string;
   readonly effort: Effort;
@@ -123,7 +123,13 @@ export interface SweepReplayFacts extends ReplayedSettingsFacts {
   readonly spend: Spend | null;
   /** The facts of the new candidates, null when no answer was accepted. Nothing ranks or decides them, so each `finding` is null. */
   readonly replayed: SweepFacts | null;
-  /** How the new candidates were checked: what each checker ran with, its launches, what they spent, or null when none was needed, and why they stopped before the end, or null. Null when nothing was checked. */
+  /**
+   * How the new candidates were checked, or null without `verify` and when no
+   * answer was accepted. `roles` gives what each checker would run with, also
+   * one that was not launched, and `attempts` gives the launches. `spend` is
+   * null when none was needed. `stopped` says why the checks stopped before
+   * their end, or is null.
+   */
   readonly checks: { readonly roles: Readonly<Record<CheckerRole, CheckerFacts>>; readonly attempts: readonly CheckAttempt[]; readonly spend: Spend | null; readonly stopped: string | null } | null;
   readonly comparison: SweepComparison | null;
 }
@@ -184,24 +190,38 @@ function checkersOf(swept: SweptRun, evidence: EvidenceStore, role: Pick<Paramet
   });
 }
 
-/** What the checkers of the new candidates run on, in a sentence without its period, for the log and the comparison. */
-const checkersWords = (runtime: string, { deduplication, verifier }: Readonly<Record<CheckerRole, CheckerFacts>>): string => {
-  const words = ({ model, effort, settingsFrom }: CheckerFacts): string => `${runtime} ${model} at effort ${effort} (${settingsFrom === 'recorded' ? 'the settings of the recorded launch' : 'the policy of the roles'})`;
-  return `the deduplication runs on ${words(deduplication)} and each verifier on ${words(verifier)}; --model and --effort set the worker of the sweep only, and not these`;
+/** The phase that launches each checker. */
+const phaseOfChecker: Readonly<Record<CheckerRole, Phase>> = { deduplication: 'sweep-deduplication', verifier: 'sweep-verification' };
+
+/** What the checkers named run on, in a sentence without its period, for the log and the comparison. */
+const checkersWords = (runtime: string, roles: Readonly<Record<CheckerRole, CheckerFacts>>, named: readonly CheckerRole[]): string => {
+  const words = named.map((key, index) => {
+    const { model, effort, settingsFrom } = roles[key];
+    return `${key === 'verifier' ? 'each verifier' : 'the deduplication'}${index === 0 ? ' runs' : ''} on ${runtime} ${model} at effort ${effort} (${settingsFrom === 'recorded' ? 'the settings of the recorded launch' : 'the policy of the roles'})`;
+  });
+  return `${words.join(' and ')}; --model and --effort set the worker of the sweep only, and not these`;
 };
 
-/** How the new candidates were checked, as the lines of the comparison say it. */
-function checksLines(runtime: string, { roles, stopped }: NonNullable<SweepReplayFacts['checks']>): string[] {
-  const rolePrompts = checkerRoles.map((key) => {
+/** What ran to check the new candidates, as the lines of the comparison say it: only the checkers that were launched. */
+function launchedLines(runtime: string, { roles, attempts }: NonNullable<SweepReplayFacts['checks']>): string[] {
+  const launched = checkerRoles.filter((key) => attempts.some(({ unit }) => unit.startsWith(unitName(phaseOfChecker[key], ''))));
+  if (launched.length === 0) return [];
+  const rolePrompts = launched.map((key) => {
     const { rolePromptAsRecorded: same } = roles[key];
     return `that of the ${key} ${same === null ? 'could not be compared with a recorded one' : same ? 'is the recorded one' : 'is not the recorded one'}`;
   });
   return [
-    `${capitalized(checkersWords(runtime, roles))}.`,
+    `${capitalized(checkersWords(runtime, roles, launched))}.`,
     '',
     `Of the role prompts of these workers, ${rolePrompts.join(', and ')}. A role prompt that differs can change the verdicts of the replayed side alone.`,
-    ...(stopped === null ? [] : ['', `The checks stopped before their end, so some replayed candidates have no verdict: ${inlineText(stopped)}`]),
   ];
+}
+
+/** How the new candidates were checked, as the lines of the comparison say it. */
+function checksLines(runtime: string, checks: NonNullable<SweepReplayFacts['checks']>): string[] {
+  const launched = launchedLines(runtime, checks);
+  if (checks.stopped !== null) return [...launched, ...(launched.length === 0 ? [] : ['']), `The checks stopped before their end, so some replayed candidates have no verdict: ${inlineText(checks.stopped)}`];
+  return launched.length === 0 ? ['The new sweep gave no candidate, so no worker checked any.'] : launched;
 }
 
 /** The facts of a sweep in one line of the log. */
@@ -277,7 +297,7 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   if (facts.recorded.missing !== null) log(`not every recorded candidate has a verdict, a severity and a decision here: ${facts.recorded.missing}`);
   log(`the worker runs on ${runsOnWords(adapter.name, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
   const checkerFacts = checkers === null ? null : recordOf(checkerRoles, (key) => checkers[key].facts);
-  if (checkerFacts !== null) log(`for the new candidates, ${checkersWords(adapter.name, checkerFacts)}`);
+  if (checkerFacts !== null) log(`for the new candidates, ${checkersWords(adapter.name, checkerFacts, checkerRoles)}`);
   logToolsPath(settings, log);
   log(sameAsRecordedLine(options.rolesRoot, same, 'candidates'));
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });

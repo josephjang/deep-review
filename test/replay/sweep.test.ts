@@ -189,7 +189,7 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.deepEqual([facts.spend!.workers, facts.spend!.costUsd, facts.checks!.spend!.workers, facts.checks!.spend!.costUsd, facts.checks!.stopped], [1, 0.5, 3, 0.63, null], 'the sweep and its checks apart');
     assert.deepEqual(facts.checks!.attempts.map(({ unit, attempt, outcome }) => [unit, attempt, outcome]).sort(), [['sweep-deduplication:sweep-deduplication', 1, 'accepted'], ['sweep-verification:g1', 1, 'accepted'], ['sweep-verification:g2', 1, 'accepted']]);
     const markdown = text(output, comparisonFileName);
-    for (const line of ['| Folded into another one by the deduplication | 1 | 1 |', '| REFUTED | 1 | 1 |', '(folded into SWEEP-1, CONFIRMED)', 'Of the role prompts of these workers, that of the deduplication is the recorded one, and that of the verifier is the recorded one.']) assert.ok(markdown.includes(line), `${line}\n\nin\n\n${markdown}`);
+    for (const line of ['| Folded into another one by the deduplication | 1 | 1 |', '| REFUTED | 1 | 1 |', '(folded into SWEEP-1, CONFIRMED)', ' and each verifier on claude ', 'Of the role prompts of these workers, that of the deduplication is the recorded one, and that of the verifier is the recorded one.']) assert.ok(markdown.includes(line), `${line}\n\nin\n\n${markdown}`);
     assert.deepEqual(directoryContents(recordedRoot), before, 'no file of the recorded checkpoint was made, written or removed');
   });
 
@@ -212,7 +212,10 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.ok(!complete);
     assert.match(facts.checks!.stopped!, /^the deduplication worker for sweep-deduplication:sweep-deduplication failed twice: /);
     assert.deepEqual([facts.replayed!.candidates, facts.replayed!.notJudged, facts.checks!.attempts.length], [3, 3, 2]);
-    assert.match(text(output, comparisonFileName), /^The checks stopped before their end, so some replayed candidates have no verdict: the deduplication worker /m);
+    const markdown = text(output, comparisonFileName);
+    assert.match(markdown, /^The checks stopped before their end, so some replayed candidates have no verdict: the deduplication worker /m);
+    assert.match(markdown, /^The deduplication runs on claude \S+ at effort \S+ \([^)]+\); --model /m);
+    assert.doesNotMatch(markdown, /each verifier|that of the verifier/, 'no verifier was launched');
   });
 
   it('keeps the reason why the checks stopped on one line of the comparison, and as the engine gave it in the facts', async () => {
@@ -262,16 +265,23 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     const at = answeredAt();
     const empty = { ...rows[at]!, payload: JSON.stringify({ ...JSON.parse(rows[at]!.payload) as object, candidates: [] }) };
     const checkpoint = checkpointOf([...rows.slice(0, at), empty]);
-    const found = await replay({ sweep: { output: { candidates: [swept('src/a.ts', 5, 'other() passes null')] } } }, { output: newDirectory('none-recorded'), checkpoint, verify: true });
+    const one = newDirectory('none-recorded');
+    const found = await replay({ sweep: { output: { candidates: [swept('src/a.ts', 5, 'other() passes null')] } } }, { output: one, checkpoint, verify: true });
     assert.deepEqual([found.facts.recorded.sweep.candidates, found.facts.recorded.checksSpend, found.facts.recorded.missing], [0, null, null]);
     assert.deepEqual([found.facts.comparison!.replayedWithoutMatch, found.facts.replayed!.verdicts.PLAUSIBLE], [['SWEEP-1'], 1]);
     assert.deepEqual(found.facts.checks!.attempts.map(({ unit }) => unit), ['sweep-verification:g1'], 'one candidate has nothing to be folded with');
+    const ofOne = text(one, comparisonFileName);
+    assert.match(ofOne, /^Each verifier runs on claude \S+ at effort \S+ \([^)]+\); --model and --effort set the worker of the sweep only, and not these\.\n\nOf the role prompts of these workers, that of the verifier [^,]+\. A role prompt that differs /m);
+    assert.doesNotMatch(ofOne, /the deduplication runs on|that of the deduplication/i, 'no deduplication was launched');
 
     const output = newDirectory('none');
     const none = await replay({ sweep: { output: { candidates: [] } } }, { output, checkpoint, verify: true });
     assert.ok(none.complete);
     assert.deepEqual([none.facts.replayed!.candidates, none.facts.checks!.attempts, none.facts.checks!.spend], [0, [], null]);
-    assert.ok(text(output, comparisonFileName).includes('### Recorded candidates with replayed ones at their place: 0\n\nNone.'));
+    const ofNone = text(output, comparisonFileName);
+    assert.ok(ofNone.includes('### Recorded candidates with replayed ones at their place: 0\n\nNone.'));
+    assert.match(ofNone, /^The new sweep gave no candidate, so no worker checked any\.$/m);
+    assert.doesNotMatch(ofNone, /runs on|role prompts of these workers/, 'no checker was launched');
   });
 
   it('says why a recorded candidate has no verdict, severity or decision, for a run that ended early and for one with an event that this engine cannot read', async () => {
