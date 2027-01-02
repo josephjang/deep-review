@@ -6,7 +6,7 @@ import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import type { PublishForm } from '../../src/review/vocabulary.ts';
 import { choiceOf, factOf, mergedRun, summaryOf, withAngle, withNothingMerged, withThirdCandidate, withVerdicts, type CandidateVerdict } from '../helpers/merged-verdicts.ts';
 import { dryRunOf, writerAnswer } from '../helpers/pull-request-review.ts';
-import { shortAnswer, shortFix } from '../helpers/requests-form.ts';
+import { head, shortAnswer, shortFix } from '../helpers/requests-form.ts';
 import { originDecisions } from '../helpers/review-history.ts';
 
 // The unconfirmed part of a merged finding in what `publish --dry-run` prints: the form `report` (R4) and the form `requests` (R5), each in English and in Korean (R10).
@@ -26,7 +26,7 @@ const excludes = (text: string, parts: readonly string[], what: string): void =>
 
 /** A recorded text as the start of a sentence, where the name of a function keeps its bytes. */
 const capital = (text: string): string => (text.startsWith('parse()') ? text : `${text[0]!.toUpperCase()}${text.slice(1)}`);
-const place = (line: number): string => `[\`src/a.ts:${String(line)}\`](https://github.com/octo/parse/blob/${'2'.repeat(40)}/src/a.ts#L${String(line)})`;
+const place = (line: number): string => `[\`src/a.ts:${String(line)}\`](https://github.com/octo/parse/blob/${head}/src/a.ts#L${String(line)})`;
 
 describe('a finding that is confirmed in part in the form `report` (R4, R6)', () => {
   const written = 'Nobody knows if a caller gives an empty file.';
