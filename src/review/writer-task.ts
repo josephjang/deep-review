@@ -277,14 +277,16 @@ function reportAsks(ids: readonly string[], report: ReportCheckInput): string[] 
  * What an answer of version 4 is asked first (R2, PD10 of the review in
  * the writer's words): the findings to explain, each with an entry of
  * `findings`; the findings left as is, each with an entry of `left`; and
- * the findings explained whose PLAUSIBLE verdict records why it is not
- * confirmed, each with its `unconfirmed`, which the checks give exactly
- * those and which a run recorded before verdicts said why cannot show
- * otherwise, since its evidence may say it in free text. `inPart` has
- * the ranked findings that are confirmed in part, in rank order, which
- * the last paragraph is about (R7, PD6 of the unconfirmed part of a merged
- * finding): the role prompt knows a finding as confirmed or not, so the
- * task says which of its statements do not hold for these.
+ * the findings explained that are due an `unconfirmed`, which the checks
+ * give exactly those: each whose PLAUSIBLE verdict records why it is not
+ * confirmed, and each that is confirmed in part, whose text says which
+ * part is not confirmed and why. A run recorded before verdicts said why
+ * cannot show a PLAUSIBLE one otherwise, since its evidence may say it in
+ * free text. `inPart` has the ranked findings that are confirmed in part,
+ * in rank order, which the last paragraph is about (R7, PD6 of the
+ * unconfirmed part of a merged finding): the role prompt knows a finding
+ * as confirmed or not, so the task says which of its statements do not
+ * hold for these.
  */
 function writtenAsks(ids: readonly string[], left: readonly string[], unconfirmed: readonly string[], inPart: readonly string[]): string[] {
   const due = unconfirmed.filter((id) => inPart.includes(id));

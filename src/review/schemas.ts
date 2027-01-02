@@ -470,11 +470,13 @@ const writerAskSchemaV4 = z.strictObject({
  * diagram, how its verifier checked it and its kind, drops the decision
  * of version 1, and gains `action`, one sentence of what deep-review
  * would do or, for a question, what it asks and recommends; `unconfirmed`,
- * why a PLAUSIBLE verdict is not confirmed, or null; and exactly one of
- * `fix` and `ask`, the other null; `left`, a title and a reason for each
- * finding left as is; the refuted lines, as before; and `notExamined`,
- * what the review did not examine and what that means for a reader. Every
- * text is held to no length, here or by `checkAnswer`.
+ * why a PLAUSIBLE verdict whose verifier recorded why is not confirmed,
+ * or which part of a finding confirmed in part is not and why, null for
+ * each other finding; and exactly one of `fix` and `ask`, the other null;
+ * `left`, a title and a reason for each finding left as is; the refuted
+ * lines, as before; and `notExamined`, what the review did not examine
+ * and what that means for a reader. Every text is held to no length, here
+ * or by `checkAnswer`.
  */
 export const writerOutputSchemaV4 = z.strictObject({
   core: z.strictObject({ title: writerTextV4, what: writerTextV4, why: writerTextV4.nullable(), whyFrom: z.array(writerTextV4), diagram: writerDiagramV4 }),
