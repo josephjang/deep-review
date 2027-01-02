@@ -49,7 +49,7 @@ import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, ty
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WriterPart } from './pull-request-words.ts';
 import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, fixInPart, formViewOf, hasRecord, inFull, inList, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, notShown, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
-import { choicesShown, withoutKind, type MixedVerdicts, type Resolved } from './state.ts';
+import { choicesShown, recordedReason, withoutKind, type MixedVerdicts, type Resolved } from './state.ts';
 import { approvalPolicies, riskGrades, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
 
 /** The most characters of a body or a comment, a margin under the 65,536 people report GitHub takes (R12). */
@@ -715,7 +715,9 @@ const candidatePlaces = (view: FormView, candidates: readonly Resolved[]): strin
  */
 function partReason(view: FormView, finding: FindingView, { confirmed, unconfirmed, choices, choicesByAngle }: MixedVerdicts, say: Speaker, shape: 'folded' | 'inline'): string[] {
   const { words } = view;
-  const factsLeft = unconfirmed.flatMap(({ resolution }) => (resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
+  const reasons = unconfirmed.flatMap((resolved) => recordedReason(resolved) ?? []);
+  const factsLeft = reasons.filter(({ speaker }) => speaker === 'verifier');
+  const claims = reasons.filter(({ speaker }) => speaker === 'finder');
   const unexamined = unconfirmed.filter(({ resolution }) => resolution.unverified);
   const plausible = [...unconfirmed, ...choicesByAngle];
   const before = plausible.filter(withoutKind);
@@ -730,10 +732,9 @@ function partReason(view: FormView, finding: FindingView, { confirmed, unconfirm
   ]);
   const written = shape === 'folded' ? finding.written?.unconfirmed ?? null : null;
   const texts = [
-    ...(written !== null ? [paragraphText(sentenceText(say.prose(written)))] : [
-      ...factsLeft.map((text) => recordedWords(view, 'verifier', sentenceText(say.words(text)))),
-      ...unexamined.map(({ candidate }) => recordedWords(view, 'finder', sentenceText(say.words(candidate.summary)))),
-    ]),
+    ...(written !== null
+      ? [paragraphText(sentenceText(say.prose(written)))]
+      : [...factsLeft, ...claims].map(({ speaker, text }) => recordedWords(view, speaker, sentenceText(say.words(text))))),
     ...noReason(unexamined, words.inPartUnverified, words.inPartUnverifiedLabel),
     ...noReason(before, words.inPartBefore, words.inPartBeforeLabel),
   ];

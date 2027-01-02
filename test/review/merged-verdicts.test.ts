@@ -4,7 +4,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefMarkdown, briefOf, type Brief } from '../../src/review/brief.ts';
 import { commitRun } from '../../src/review/commit.ts';
 import { findingBlockOf, renderReport } from '../../src/review/report.ts';
-import { confirmedInPart, mergedVerdictWords, mixedVerdicts, rankedFindings, type Resolved } from '../../src/review/state.ts';
+import { confirmedInPart, mergedVerdictWords, mixedVerdicts, rankedFindings, recordedReason, type Resolved } from '../../src/review/state.ts';
 import { angles, type Angle } from '../../src/review/vocabulary.ts';
 import { jsonOf } from '../helpers/brief-json.ts';
 import { fixerAnswer } from '../helpers/fake-runtime.ts';
@@ -74,6 +74,14 @@ describe('the candidates of a finding by what their verdicts establish (PD1, PD2
       assert.deepEqual(places('choice', angle), asChoice, `${angle}, the kind choice`);
       assert.deepEqual(places('unexamined', angle), asFact, `${angle}, no verifier`);
     }
+  });
+
+  it('gives what the record says of one candidate that is not confirmed, with the worker who said it (R3)', () => {
+    const reasonOf = (given: CandidateVerdict) => recordedReason(entryOf(verdicts('confirmed', given)).candidates[1]!);
+    assert.deepEqual(reasonOf('unexamined'), { speaker: 'finder', text: summaryOf('SWEEP-2') });
+    assert.deepEqual(reasonOf('fact'), { speaker: 'verifier', text: factOf('SWEEP-2') });
+    assert.deepEqual(reasonOf('choice'), { speaker: 'verifier', text: choiceOf('SWEEP-2') });
+    assert.equal(reasonOf('no-kind'), null, 'the reason is only in the evidence');
   });
 
   it('gives the merged verdict in words, in part only for a finding with an unconfirmed fact beside a CONFIRMED candidate', () => {
