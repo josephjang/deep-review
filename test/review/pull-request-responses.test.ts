@@ -10,6 +10,7 @@ import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
+import { withVerdicts, type CandidateVerdict } from '../helpers/merged-verdicts.ts';
 import { korean, renderedOf, reranked, statesOf, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, withMergedConfirmed, type History } from '../helpers/review-history.ts';
 
@@ -325,6 +326,28 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(written, '현재 상태: 수정 예정.');
     includes(written, '**처음에 그대로 둔 이유.** A setting leaves this.');
     excludes(written, '수정이 불필요한 이유');
+  });
+
+  it('names a fix that an origin restores before the post in the list of the fixes CONFIRMED in part, and keeps the list of those on a PLAUSIBLE verdict as decided (R8 of the unconfirmed part of a merged finding)', () => {
+    const labels = [en.plausibleFixesLabel, en.inPartFixesLabel];
+    const initial = respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]).fold();
+    /** What each place says of the fixes on a verdict that is not CONFIRMED in full: where a person should look, the approval block, and the reasons to look of the floor. */
+    const placesOf = (primary: CandidateVerdict, origin: string | null, decided = 'existing'): string[][] => {
+      const history = respondingPullRequest({ major: 'leave' }, [ripple(decided), sweepLeft]);
+      if (origin !== null) history.add('origin.judged', { id: 'RIPPLE-1', value: origin, note: null });
+      const state = withVerdicts(history.fold(), { 'RIPPLE-1': primary, 'SWEEP-2': 'fact' });
+      // The approval of the run before the origin, since a major fix takes the approval away: the block reads its reasons to look from the run as it stands.
+      const full = renderedOf(state, null, undefined, { approval: decisionOf(initial) });
+      const floor = renderedOf(state, { ...writerAnswer(), summary: 's'.repeat(70_000) });
+      assert.equal(stepsOf(floor).at(-1), 'floor');
+      const said = (text: string): string[] => text.split('\n').flatMap((line) => labels.flatMap((label) => (line.includes(`${label}: `) ? [line.slice(line.indexOf(label))] : [])));
+      return [said(sectionOf(full.body, en.looksHeading)), said(sectionOf(full.body, `<details><summary>${en.approvalMoreSummary}</summary>`)), said(floor.body)];
+    };
+    const listed = (link: string): string[][] => [[`${en.inPartFixesLabel}: [Finding 1](${link}).`], [`${en.inPartFixesLabel}: 1.`], [`${en.inPartFixesLabel}: 1.`]];
+    assert.deepEqual(placesOf('confirmed', 'introduced'), listed('#finding-1'), 'a fix that the origin restores');
+    assert.deepEqual(placesOf('confirmed', null), [[], [], []], 'a fix that the setting leaves');
+    assert.deepEqual(placesOf('confirmed', 'existing', 'introduced'), listed(`https://github.com/octo/parse/blob/${'2'.repeat(40)}/src/a.ts#L4`), 'a decided fix that the origin leaves');
+    assert.deepEqual(placesOf('fact', 'introduced'), [[], [], []], 'a PLAUSIBLE fix that the origin restores');
   });
 
   it('keeps the original count and its deferred subset in the Korean status table', () => {

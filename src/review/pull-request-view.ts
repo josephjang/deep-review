@@ -528,14 +528,26 @@ export function formViewOf(input: PullRequestFormInput): FormView {
 /** Whether a finding asks a person to act by its demand as decided (`demandActs`): a decided fix or a question, which goes on its line or in full in the body. */
 export const acts = (view: FindingView): boolean => demandActs(view.demand.decided);
 
-/** Whether a finding is a fix that acts. */
-const actingFix = (view: FindingView): boolean => view.decision?.decision === 'fix' && acts(view);
+/**
+ * Whether a finding is a fix that acts and whose verdict is plausible,
+ * which the approval block, the floor and the reasons to look each count.
+ * By the demand as decided alone, so a fix that an origin of a person
+ * brought back is not one: the review keeps its text for each finding that
+ * is not confirmed in part (R11 of the unconfirmed part of a merged
+ * finding), and `fixInPart` is the one that reads the demand as it stands.
+ */
+export const plausibleFix = (view: FindingView): boolean => view.decision?.decision === 'fix' && acts(view) && view.finding.verdict === 'PLAUSIBLE';
 
-/** Whether a finding is a fix that acts and whose verdict is plausible, which the approval block, the floor and the reasons to look each count. */
-export const plausibleFix = (view: FindingView): boolean => actingFix(view) && view.finding.verdict === 'PLAUSIBLE';
-
-/** Whether a finding is a fix that acts and that is confirmed in part, which the same 3 places count on its own (R8 of the unconfirmed part of a merged finding). */
-export const fixInPart = (view: FindingView): boolean => actingFix(view) && view.inPart !== null;
+/**
+ * Whether a finding is a fix that is confirmed in part, which the same 3
+ * places count on its own (R8 of the unconfirmed part of a merged
+ * finding): one that acts as decided, or one that asks for its own fix as
+ * its demand stands, such as a fix that a setting left and an origin of a
+ * person brought back before the post. A reader decides on a merge from
+ * this list, and a fix that is not in it reads as a fix of a confirmed
+ * finding.
+ */
+export const fixInPart = (view: FindingView): boolean => view.decision?.decision === 'fix' && (acts(view) || editsNow(view)) && view.inPart !== null;
 
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
