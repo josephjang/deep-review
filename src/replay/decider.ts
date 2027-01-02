@@ -48,7 +48,7 @@ import { addedLinesOf, individualValues, placeFindings } from '../review/pull-re
 import { checkDecisions, deciderOutputSchemaFor, type DeciderOutput, type DeciderOutputV2 } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
-import { deciderTask, namesRefusal } from '../review/tasks.ts';
+import { deciderTask } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
@@ -428,8 +428,9 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: taskOf(refused) }, block);
   // The run's own decider, which the replay is compared with.
   const own = recordedDecider(recorded, state, runtimes);
-  const recordedPromptOf = (launch: WorkerLaunch): string => evidence.read(launch.prompt).toString('utf8');
-  const same = own === null ? null : sameAsRecorded({ prompt: promptOf([]), task: taskOf([]), scopeBlock: block, recorded: replayedLaunch(own.launches, own.launch.workerId, recordedPromptOf)!, state, evidence, tree, output });
+  // The launch whose prompt is compared: that decider, or an earlier one when its prompt tells it of a refusal.
+  const compared = own === null ? null : replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'));
+  const same = compared === null ? null : sameAsRecorded({ prompt: promptOf([]), task: taskOf([]), scopeBlock: block, recorded: compared, state, evidence, tree, output });
   const read = readFindings(findings.map((entry) => entry.finding));
   const settingsFacts = {
     run: state.id,
@@ -448,7 +449,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
       runtime: own.launch.runtime,
       model: own.launch.model,
       effort: own.launch.effort,
-      toldOfRefusal: namesRefusal(recordedPromptOf(own.launch)),
+      toldOfRefusal: compared!.workerId !== own.launch.workerId,
       spend: own.spend,
       decisions: own.decisions === null ? null : decisionFacts(read, own.decisions),
       noDecisions: own.noDecisions,
@@ -521,7 +522,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   log(`the replayed decisions: ${factsLine(replayed)}`);
   const comparison = own === null || own.decisions === null ? null : compareDecisions(read, own.decisions, decisions);
   writeFacts({ ...launch, accepted: true, replayed, comparison, ...deciderFacts(decided) });
-  const compared = comparison === null ? null : write(comparisonFileName, renderDecisionComparison(
+  const comparisonPath = comparison === null ? null : write(comparisonFileName, renderDecisionComparison(
     state.id,
     { ...recordedFacts.recorded!, facts: recordedFacts.recorded!.decisions! },
     { runtime: adapter.name, model: settings.model, effort: settings.effort, facts: replayed, spend, toldOfRefusal: attempts.some(({ outcome }) => outcome === 'refused') },
@@ -529,5 +530,5 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     read,
     same!,
   ));
-  return { runId: state.id, attempts, decisions, review, comparison: compared };
+  return { runId: state.id, attempts, decisions, review, comparison: comparisonPath };
 }
