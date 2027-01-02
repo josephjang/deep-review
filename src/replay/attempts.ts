@@ -97,8 +97,8 @@ interface LaunchInput {
 
 /** One worker of a replay: what it is launched with, and what it is asked. */
 export interface ReplayWorkerInput extends LaunchInput {
-  /** The environment the worker starts from, or undefined for this process's own. */
-  readonly environment: NodeJS.ProcessEnv | undefined;
+  /** The recorded run, which says whether the worker is launched without the variables that hold a token for gh. */
+  readonly state: RunState;
   readonly label: string;
   readonly prompt: string;
   readonly outputSchema: InvocationInput['outputSchema'];
@@ -106,9 +106,10 @@ export interface ReplayWorkerInput extends LaunchInput {
   readonly shell: boolean;
 }
 
-/** Launch one read-only worker in the run `runId` of the replay's own checkpoint, and give its receipt and what that worker alone spent. */
+/** Launch one read-only worker in the run `runId` of the replay's own checkpoint, and give its receipt and what that worker alone spent. The worker gets the environment that `workerEnvironment` gives for the recorded run, so no caller has to remove the token for gh. */
 export async function launchReplayWorker(replay: Checkpoint, runId: string, input: ReplayWorkerInput): Promise<{ readonly receipt: WorkerReceipt; readonly spend: Spend }> {
-  const { options, adapter, settings, environment } = input;
+  const { options, adapter, platform, settings } = input;
+  const environment = workerEnvironment(input.state, options, platform);
   const receipt = await runWorker(replay, runId, {
     runtime: adapter.name,
     executable: options.executable,
@@ -125,7 +126,7 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
   }, {
     runtimes: input.runtimes,
     pinned: settings.pinned,
-    platform: input.platform,
+    platform,
     toolsPath: settings.toolsPath,
     ...(environment === undefined ? {} : { environment }),
     ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
@@ -134,7 +135,7 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
 }
 
 /** The environment that each worker of a replay of `state` starts from, or undefined for this process's own. A worker of a run of a pull request gets it without the variables that hold a token for gh. The review launched its workers so too (R15 of the review on the pull request). */
-export function workerEnvironment(state: RunState, options: LaunchOptions, platform: NodeJS.Platform): NodeJS.ProcessEnv | undefined {
+function workerEnvironment(state: RunState, options: LaunchOptions, platform: NodeJS.Platform): NodeJS.ProcessEnv | undefined {
   return (state.scope?.pullRequest ?? null) === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
 }
 
@@ -182,7 +183,6 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
   const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: tree });
-    const environment = workerEnvironment(state, options, platform);
     const attempts: Attempt<T>[] = [];
     const refused: string[] = [];
     let accepted: Attempts<T>['accepted'] = null;
@@ -190,7 +190,7 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
       const attempt = attempts.length + 1;
       const prompt = input.promptOf(refused);
       input.write(promptFileName(attempt), prompt);
-      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes, adapter, platform, settings, environment, label, prompt, outputSchema, shell: true });
+      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes, adapter, platform, settings, state, label, prompt, outputSchema, shell: true });
       if (receipt.output !== null) input.write(answerFileName(attempt), `${JSON.stringify(receipt.output, null, 2)}\n`);
       const checked = checkedAnswer(receipt, input.check);
       attempts.push({ attempt, workerId: receipt.workerId, checked, spend });

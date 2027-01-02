@@ -27,7 +27,7 @@ import type { AssembledRole } from '../roles/assemble.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import type { WorkerReceipt } from '../runtime/launcher.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
-import { attemptLine, attemptRecord, launchReplayWorker, workerEnvironment, type AttemptRecord, type Checked, type LaunchOptions } from './attempts.ts';
+import { attemptLine, attemptRecord, launchReplayWorker, type AttemptRecord, type Checked, type LaunchOptions } from './attempts.ts';
 import { withEvents } from './fold-prefix.ts';
 import { recordedEvidence } from './places.ts';
 import { replayCheckpointDirectoryName, treeDifferences } from './run.ts';
@@ -130,7 +130,6 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
   const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: tree });
-    const environment = workerEnvironment(input.state, options, platform);
     let state: RunState = input.state;
     const record = (...events: NewEvent[]): void => {
       state = withEvents(state, events, options.engine);
@@ -174,7 +173,7 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
       const prompt = composeWorkerPrompt(assembled.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task }, input.scopeBlock);
       const files = checkFileNames(unit, attempt);
       write(files.prompt, prompt);
-      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes: input.runtimes, adapter, platform, settings, environment, label: unitLabel(unit.role, unit.phase, unit.key), prompt, outputSchema: unitOutputSchema(unit, review), shell: true });
+      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes: input.runtimes, adapter, platform, settings, state: input.state, label: unitLabel(unit.role, unit.phase, unit.key), prompt, outputSchema: unitOutputSchema(unit, review), shell: true });
       if (receipt.output !== null) write(files.answer, `${JSON.stringify(receipt.output, null, 2)}\n`);
       const checked = settle(unit, receipt);
       attempts.push({ unit: unitName(unit.phase, unit.key), ...attemptRecord({ attempt, workerId: receipt.workerId, checked, spend }) });

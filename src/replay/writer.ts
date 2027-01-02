@@ -26,7 +26,6 @@ import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf, explanationVersionOf, type ExplanationVersion } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
-import { ghTokenVariables } from '../github/gh.ts';
 import { changeShapeOf } from '../review/brief.ts';
 import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, writtenExplanationRecord, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
@@ -37,7 +36,6 @@ import { writerOutputSchemaOf } from '../review/schemas.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import { hasCore, writerTask } from '../review/writer-task.ts';
-import { withoutVariables } from '../runtime/environment.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
@@ -264,15 +262,13 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const replay = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: tree });
-    // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
-    const environment = withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const { receipt, spend } = await launchReplayWorker(replay, run.id, {
       options,
       runtimes,
       adapter,
       platform,
       settings,
-      environment,
+      state,
       label: unitLabel(role, 'explanation', unitKey),
       prompt,
       outputSchema: writerOutputSchemaOf(version),
