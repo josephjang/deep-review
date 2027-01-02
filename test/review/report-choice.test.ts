@@ -53,6 +53,16 @@ describe('notShownLines (R8 of the questions in the chat)', () => {
   });
 });
 
+/** A run that works again in an answer pass. */
+const passing = (): History => decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] });
+/** A reopening as the fold holds it, on a run whose report it set aside. */
+function reopened(): RunState {
+  const run = decidedFixRun().fold();
+  const review = run.review!;
+  const reopening = { at: '2026-09-27T01:00:00.000Z', units: [], reportBefore: review.report!, answerPassesBefore: 0, repairAnswered: false };
+  return { ...run, review: { ...review, report: null, reportSetAsideBy: 'reopened-fix-pass', fix: { ...review.fix!, reopenings: [reopening] } } };
+}
+
 describe('noReportWords (R9 of the questions in the chat)', () => {
   const blocker = { code: 'budget', detail: 'd', action: blockerActions.budget };
 
@@ -78,41 +88,28 @@ describe('noReportWords (R9 of the questions in the chat)', () => {
   });
 
   it('names the answer pass, the continuation or the reopened fix pass that a run works again in', () => {
-    const passing = decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] }).fold();
-    assert.equal(passing.review!.report, null);
-    assert.equal(noReportWords(passing), 'works again in an answer pass');
+    const answering = passing().fold();
+    assert.equal(answering.review!.report, null);
+    assert.equal(noReportWords(answering), 'works again in an answer pass');
     const continued = continuedRun().fold();
     assert.equal(continued.review!.report, null);
     assert.equal(noReportWords(continued), 'works again, continued into the fix pass');
-    // A reopening as the fold holds it, on a run whose report it set aside.
-    const fixedRun = decidedFixRun().fold();
-    const reopening = { at: '2026-09-27T01:00:00.000Z', units: [], reportBefore: fixedRun.review!.report!, answerPassesBefore: 0, repairAnswered: false };
-    const reopened: RunState = { ...fixedRun, review: { ...fixedRun.review!, report: null, reportSetAsideBy: 'reopened-fix-pass', fix: { ...fixedRun.review!.fix!, reopenings: [reopening] } } };
-    assert.equal(noReportWords(reopened), 'works again in a reopened fix pass');
-    assert.equal(noReportWords({ ...reopened, review: { ...reopened.review!, blocker: { ...blocker, code: 'budget' as const, phase: 'fixes' as const } } }), 'is blocked (budget)', 'a blocker comes first');
+    const fixing = reopened();
+    assert.equal(noReportWords(fixing), 'works again in a reopened fix pass');
+    assert.equal(noReportWords({ ...fixing, review: { ...fixing.review!, blocker: { ...blocker, code: 'budget' as const, phase: 'fixes' as const } } }), 'is blocked (budget)', 'a blocker comes first');
   });
 
   it('names what set the last report aside, whatever the times of the earlier reopenings', () => {
     // A continued run that then opened an answer pass; the clock of these histories wraps each minute, so the continuation's time is the later one.
-    const passing = decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] }).fold();
+    const answering = passing().fold();
     const continuedFrom = continuedToReport().fold().review!.continuedFrom;
-    const worked: RunState = { ...passing, review: { ...passing.review!, continuedFrom } };
-    assert.ok(continuedFrom!.at > passing.review!.answerPasses.at(-1)!.at, 'the continuation reads as the later one by its time');
+    const worked: RunState = { ...answering, review: { ...answering.review!, continuedFrom } };
+    assert.ok(continuedFrom!.at > answering.review!.answerPasses.at(-1)!.at, 'the continuation reads as the later one by its time');
     assert.equal(noReportWords(worked), 'works again in an answer pass');
     // At the same time, too.
-    assert.equal(noReportWords({ ...worked, review: { ...worked.review!, continuedFrom: { ...continuedFrom!, at: passing.review!.answerPasses.at(-1)!.at } } }), 'works again in an answer pass');
+    assert.equal(noReportWords({ ...worked, review: { ...worked.review!, continuedFrom: { ...continuedFrom!, at: answering.review!.answerPasses.at(-1)!.at } } }), 'works again in an answer pass');
   });
 });
-
-/** A run that works again in an answer pass. */
-const passing = (): History => decidedFixRun().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.pass', { ids: ['SWEEP-1'] });
-/** A reopening as the fold holds it, on a run whose report it set aside. */
-function reopened(): RunState {
-  const run = decidedFixRun().fold();
-  const review = run.review!;
-  const reopening = { at: '2026-09-27T01:00:00.000Z', units: [], reportBefore: review.report!, answerPassesBefore: 0, repairAnswered: false };
-  return { ...run, review: { ...review, report: null, reportSetAsideBy: 'reopened-fix-pass', fix: { ...review.fix!, reopenings: [reopening] } } };
-}
 
 describe('reportSetAside (R4 of the decisions of a stopped run)', () => {
   it('gives the report that the answer pass, the continuation or the reopened fix pass set aside', () => {
