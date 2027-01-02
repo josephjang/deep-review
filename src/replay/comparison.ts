@@ -1,9 +1,11 @@
 /**
- * What the replays of merge-rank and the decider share to compare a replay
- * with the recorded worker: which parts of the prompt are the recorded
- * ones, the builder of the records that both count in, and the parts of
- * the comparison as Markdown that do not depend on what the role answers.
+ * What the replays of the sweep, merge-rank and the decider share to
+ * compare a replay with the recorded worker. It says which parts of the
+ * prompt are the recorded ones, and builds the records that they count
+ * in. It also gives the parts of the comparison as Markdown that do not
+ * depend on what the role answers.
  */
+import { EvidenceError } from '../checkpoint/errors.ts';
 import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { collectArtifactReferences } from '../evidence/references.ts';
@@ -24,6 +26,16 @@ export interface SameAsRecorded {
 /** Why the prompt of a replay could not be compared with the recorded one, so that nobody knows which of its parts are the recorded ones. */
 export interface NotCompared {
   readonly notCompared: string;
+}
+
+/** What `compare` says of the recorded prompt, or why it cannot be read. For a replay that needs this prompt only for the comparison, and goes on when a frozen file is missing or damaged. The replay of merge-rank does not use it, and stops there. */
+export function comparedOrReason<T>(compare: () => T): T | NotCompared {
+  try {
+    return compare();
+  } catch (error) {
+    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { notCompared: error.message };
+    throw error;
+  }
 }
 
 /** The prompt of a replay, whole and in its parts, with what the recorded prompt is read with. */
@@ -70,10 +82,13 @@ function endsWithBlock(recordedPrompt: string, block: string, places: PromptRewr
   }
 }
 
+/** What the task of a replayed worker lists. */
+export type TaskItems = 'findings' | 'candidates';
+
 /** The line of the log that says which parts of the prompt are the recorded ones, or why that is not known. */
-export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded | NotCompared): string => ('notCompared' in same
+export const sameAsRecordedLine = (rolesRoot: string, same: SameAsRecorded | NotCompared, items: TaskItems = 'findings'): string => ('notCompared' in same
   ? `it is not known whether the role prompt of ${rolesRoot}, the task and the scope block are the ones the recorded worker was sent, since its prompt could not be compared: ${same.notCompared}`
-  : `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its findings is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`);
+  : `the role prompt of ${rolesRoot} is ${same.rolePrompt ? '' : 'not '}the one the recorded worker was sent, the task with its ${items} is ${same.task ? '' : 'not '}the same, and the scope block, its paths aside, is ${same.scopeBlock ? '' : 'not '}the same`);
 
 /** What one side of a comparison ran on. */
 export interface ComparedWorker {
@@ -85,13 +100,13 @@ export interface ComparedWorker {
 const workerWords = ({ runtime, model, effort }: ComparedWorker): string => `${runtime} ${model} at effort ${effort}`;
 
 /** The first lines of a comparison: what each side ran on, and whether both workers were sent the same role prompt, the same task and the same scope block, or why that is not known. */
-export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded | NotCompared): string[] {
+export function comparedLines(recorded: ComparedWorker, replayed: ComparedWorker, same: SameAsRecorded | NotCompared, items: TaskItems = 'findings'): string[] {
   const recordedOr = (is: boolean): string => (is ? 'the recorded one' : 'not the recorded one');
   return [
     `Recorded: ${workerWords(recorded)}. Replayed: ${workerWords(replayed)}.`,
     'notCompared' in same
       ? `It is not known whether the role prompt, the task and the scope block of the replay are the recorded ones, since the recorded prompt could not be compared: ${same.notCompared}.`
-      : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the findings, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
+      : `The role prompt of the replay is ${recordedOr(same.rolePrompt)}, its task, which lists the ${items}, is ${recordedOr(same.task)}, and its scope block, which gives the conventions, the account of the change and the patch, is ${recordedOr(same.scopeBlock)}, apart from the paths.`,
   ];
 }
 
@@ -107,11 +122,14 @@ export const listOr = (items: readonly string[], none: string): string[] => (ite
 /** A number a runtime may not report, which is never shown as zero. */
 const reported = (value: number | null, words: (value: number) => string = String): string => (value === null ? 'not reported' : words(value));
 
-/** The section on what the workers of each side spent. */
-export function costSection(recorded: Spend, replayed: Spend): string[] {
-  const row = (name: string, read: (spend: Spend) => string): string[] => [name, read(recorded), read(replayed)];
+/** What the workers of one side of a comparison spent. It is null when no worker ran, and `not known` when workers may have run and nobody can say what they spent. */
+export type SideSpend = Spend | 'not known' | null;
+
+/** The section on what the workers of each side spent. Each cell of a side without numbers says why: that no worker ran, or that the cost is not known. */
+export function costSection(recorded: SideSpend, replayed: SideSpend, title = 'Cost'): string[] {
+  const row = (name: string, read: (spend: Spend) => string): string[] => [name, ...[recorded, replayed].map((spend) => (spend === null ? 'no worker ran' : spend === 'not known' ? spend : read(spend)))];
   return [
-    '## Cost',
+    `## ${title}`,
     '',
     'The input tokens include the cached ones.',
     '',

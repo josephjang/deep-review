@@ -26,7 +26,6 @@ import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf, explanationVersionOf, type ExplanationVersion } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
-import { ghTokenVariables } from '../github/gh.ts';
 import { changeShapeOf } from '../review/brief.ts';
 import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, writtenExplanationRecord, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
@@ -37,7 +36,6 @@ import { writerOutputSchemaOf } from '../review/schemas.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
 import { hasCore, writerTask } from '../review/writer-task.ts';
-import { withoutVariables } from '../runtime/environment.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
@@ -85,11 +83,11 @@ export function foldAtExplanation(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block that a replayed worker receives, for the replays of the writer, the valuer and merge-rank, as `scopeBlockFor` of the controller gives it to the worker of a review: the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
+/** The scope block that a replayed worker receives, as `scopeBlockFor` of the controller gives it to the worker of a review. It holds the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. The run must be a surveyed one: a run configured before the survey existed recorded no conventions, and is an error here. */
 export function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);
-  // Each caller reads only a surveyed run: a run that explains its review or decides its findings is one, and the replay of merge-rank refuses any other.
+  // Each caller refuses a run from before the survey or cannot reach one, so this error marks a mistake in the caller.
   if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} predates the survey, so its scope block cannot be built again`);
   return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change), related: replayRelatedScope(review.related, output, state.id) });
 }
@@ -264,15 +262,13 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const replay = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: tree });
-    // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
-    const environment = withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const { receipt, spend } = await launchReplayWorker(replay, run.id, {
       options,
       runtimes,
       adapter,
       platform,
       settings,
-      environment,
+      state,
       label: unitLabel(role, 'explanation', unitKey),
       prompt,
       outputSchema: writerOutputSchemaOf(version),

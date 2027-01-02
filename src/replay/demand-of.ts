@@ -81,9 +81,6 @@ const replayFactsSchema = z.looseObject({
   addedLines: z.array(z.string()).optional(),
 });
 
-/** The engine that the event of the replay's decisions names: the script's, since the replay writes no engine of its own into its files. */
-const replayEngine = 'replay-decisions';
-
 /** The parsed JSON of the file `name` of the replay's directory, refused when the file is absent or is no JSON. */
 function replayFile(directory: string, name: string): unknown {
   const path = join(directory, name);
@@ -126,7 +123,7 @@ export function replayedRun(recorded: RecordedRun, directory: string): RunState 
   const parsed = z.array(matched ? recordedDecisionSchemaV4 : recordedDecisionSchemaV3).min(1).safeParse(entries);
   if (!parsed.success) throw new ReplayRefusedError(`${join(root, decisionsFileName)} holds decisions that version ${String(version)} of the decisions refuses: ${parsed.error.message}`);
   try {
-    return withDecisions(state, workerId, parsed.data, addedLines, replayEngine);
+    return withDecisions(state, workerId, parsed.data, addedLines);
   } catch (error) {
     if (error instanceof InvalidHistoryError) throw new ReplayRefusedError(`The decisions of ${root} do not fit run ${recorded.runId}: ${error.message}`);
     throw error;

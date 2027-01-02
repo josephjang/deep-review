@@ -29,15 +29,16 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
-import { EvidenceError, InvalidHistoryError } from '../checkpoint/errors.ts';
+import { InvalidHistoryError } from '../checkpoint/errors.ts';
 import type { CarriedEntry, Effort, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
-import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
+import { firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefOf } from '../review/brief.ts';
+import { foldedWith } from '../review/claim-events.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
@@ -55,7 +56,7 @@ import { singleUnitKey } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
-import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
+import { comparedOrReason, sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './comparison.ts';
 import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDecisionComparison, type DecisionComparison, type DecisionFacts, type ReadFinding } from './decision-facts.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { atDecisions, foldPrefix, foldThroughDecisions } from './fold-prefix.ts';
@@ -161,10 +162,9 @@ function decisionsOf(answer: unknown, findings: readonly ReportFinding[], carrie
 }
 
 /** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding): version 4, with the match of each, in a run that carried earlier judgments (R23 of what a review asks), else version 3. */
-export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[], engine: string): RunState {
+export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[]): RunState {
   const version = decisionsVersionOf({ carried: state.review?.carried ?? null });
-  const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines }, recordedAt: new Date().toISOString(), engine };
-  return applyEvent(state, event);
+  return foldedWith(state, [{ kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines } }]);
 }
 
 /** A choice a candidate's verifier left to the author. */
@@ -359,14 +359,13 @@ interface RecordedPrompts {
  * refusal. What the prompt of the replay itself needs is read before.
  */
 function readRecordedPrompts(own: RecordedDecider, evidence: EvidenceStore, compare: (recorded: WorkerLaunch) => SameAsRecorded): RecordedPrompts {
-  if (own.launch === null) return { same: null, toldOfRefusal: false, notCompared: null };
-  try {
-    const compared = replayedLaunch(own.launches, own.launch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'))!;
-    return { same: compare(compared), toldOfRefusal: compared.workerId !== own.launch.workerId, notCompared: null };
-  } catch (error) {
-    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { same: null, toldOfRefusal: null, notCompared: error.message };
-    throw error;
-  }
+  const { launch: ownLaunch, launches } = own;
+  if (ownLaunch === null) return { same: null, toldOfRefusal: false, notCompared: null };
+  const read = comparedOrReason(() => {
+    const compared = replayedLaunch(launches, ownLaunch.workerId, (launch) => evidence.read(launch.prompt).toString('utf8'))!;
+    return { same: compare(compared), toldOfRefusal: compared.workerId !== ownLaunch.workerId };
+  });
+  return 'notCompared' in read ? { same: null, toldOfRefusal: null, ...read } : { ...read, notCompared: null };
 }
 
 /** What `facts.json` holds with and without an accepted answer: what the replay ran with, the recorded decisions counted, and the launches. */
@@ -581,7 +580,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so nothing is rendered`);
     return { runId: state.id, attempts, decisions: null, review: null, comparison: null };
   }
-  const decided = withDecisions(state, accepted.workerId, accepted.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)), options.engine);
+  const decided = withDecisions(state, accepted.workerId, accepted.value, addedLinesOf(state.review!, capturedFiles(scope, evidence)));
   const decisions = decided.review!.decisions!;
   write(decisionsFileName, `${JSON.stringify(decisions, null, 2)}\n`);
   let review: string | null = null;

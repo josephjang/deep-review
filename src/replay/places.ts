@@ -1,9 +1,9 @@
 /**
- * Where a replay runs, where it writes and where it reads the frozen files
- * of the run, checked before any worker is paid for. The replays of
- * merge-rank, the decider, the writer, the assessor and the valuer take
- * their tree and their output directory from here, and the first two also
- * the frozen files.
+ * Where a replay runs, where it writes and where it reads the frozen
+ * files of the run, checked before any worker is paid for. The replays
+ * of the sweep, merge-rank, the decider, the writer, the assessor and
+ * the valuer take their tree and their output directory from here. The
+ * first three also take the frozen files from here.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';

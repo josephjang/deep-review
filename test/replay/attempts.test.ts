@@ -124,12 +124,27 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
     assert.equal(seen().environment.GH_TOKEN, 'secret');
   });
 
+  it('withholds the token for gh in the launch of one worker too, whatever the environment of the options holds', async () => {
+    const replay = Checkpoint.open(join(directory, 'checkpoint'), { engine: '0.0.0-test' });
+    try {
+      const { id } = replay.createRun({ worktree: tree });
+      const input = inputOf({ decider: { output: { answer: 'ok' } } });
+      assert.equal(input.options.environment.GH_TOKEN, 'secret');
+      await launchReplayWorker(replay, id, { ...input, state: stateOf({ number: 42 }), prompt, shell: true });
+      assert.equal(seen().environment.GH_TOKEN, undefined);
+      await launchReplayWorker(replay, id, { ...input, state: stateOf(null), prompt, shell: true });
+      assert.equal(seen().environment.GH_TOKEN, 'secret', 'a run of no pull request keeps it');
+    } finally {
+      replay.close();
+    }
+  });
+
   it('launches a worker with no shell when its role gets none, and gives the spend of that worker alone', async () => {
     const replay = Checkpoint.open(join(directory, 'checkpoint'), { engine: '0.0.0-test' });
     try {
       const { id } = replay.createRun({ worktree: tree });
       const input = inputOf({ decider: [{ output: { answer: 'one' }, costUsd: 0.5 }, { output: { answer: 'two' }, costUsd: 0.25 }] });
-      const launch = (shell: boolean) => launchReplayWorker(replay, id, { ...input, environment: input.options.environment, prompt, shell });
+      const launch = (shell: boolean) => launchReplayWorker(replay, id, { ...input, state: stateOf({ number: 42 }), prompt, shell });
       await launch(true);
       const { receipt, spend } = await launch(false);
       assert.deepEqual([receipt.outcome, receipt.output, spend.workers, spend.costUsd], ['completed', { answer: 'two' }, 1, 0.25]);

@@ -187,9 +187,10 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
   it('runs with the settings of the recorded launch on its runtime, with the policy of the roles on another, and with the model and the effort that the flags name on both', async () => {
     const checkpoint = launchedWith({ model: 'recorded-model', effort: 'low', timeoutMs: 123_456, budgetUsd: 1.5 });
     const script: Script = { 'merge-rank': { output: replayedAnswer } };
+    const lines: string[] = [];
     const settings = async (name: string, change: Partial<MergeRankReplayOptions>): Promise<unknown[]> => {
       const output = newDirectory(name);
-      const { facts } = await replay(script, { checkpoint, output, ...change });
+      const { facts } = await replay(script, { checkpoint, output, log: (line) => lines.push(line), ...change });
       const [launched] = launchesOf(output);
       assert.deepEqual([launched!.runtime, launched!.model, launched!.effort], [facts.runtime, facts.model, facts.effort], 'the facts say what was launched');
       return [launched!.model, launched!.effort, launched!.timeoutMs === 123_456, launched!.budgetUsd === 1.5, facts.settingsFrom, facts.named];
@@ -202,6 +203,12 @@ describe('replayMergeRank', { timeout: 600_000 }, () => {
     assert.ok(policy[0] !== 'recorded-model' && policy[1] === 'high', `the policy's model and effort: ${policy.join(', ')}`);
     assert.deepEqual(await settings('named', { model: 'other-model', effort: 'max' }), ['other-model', 'max', true, true, 'recorded', ['model', 'effort']]);
     assert.deepEqual(await settings('named-effort', { ...codex, effort: 'medium' }), [policy[0], 'medium', false, false, 'policy', ['effort']]);
+    assert.deepEqual(lines.filter((line) => line.startsWith('the worker runs on ')), [
+      `the worker runs on codex ${String(policy[0])} at effort high, with the other settings of the policy of the roles, since the recorded worker ran on claude`,
+      'the worker runs on claude recorded-model at effort low, with the other settings of the recorded launch',
+      'the worker runs on claude other-model at effort max (the model and effort as the flags give them), with the other settings of the recorded launch',
+      `the worker runs on codex ${String(policy[0])} at effort medium (the effort as the flags give it), with the other settings of the policy of the roles, since the recorded worker ran on claude`,
+    ]);
   });
 
   it('puts the directories of tools.path that the run recorded first on the PATH of its worker, on the recorded runtime and on another, and names them in the log', async () => {

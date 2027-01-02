@@ -38,7 +38,7 @@ import { recordedEvidence, replayPlaces } from './places.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole, runsOnWords, settingsFacts, type ReplayedSettingsFacts } from './settings.ts';
+import { logToolsPath, replayedRole, settingsFacts, workerLine, type ReplayedSettingsFacts } from './settings.ts';
 import { scopeBlockOf } from './writer.ts';
 
 /** The file of the output directory that holds the accepted ranking, its indexes resolved to the ids of the candidates, in the order of the report. */
@@ -181,7 +181,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
 
   log(`replaying the merge-rank of run ${state.id}: ${String(input.length)} candidates, read up to sequence ${String(state.lastSequence)}, before its ranking`);
   log(`the recorded ranking, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(facts.recorded.ranking)}`);
-  log(`the worker runs on ${runsOnWords(adapter.name, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
+  log(workerLine(adapter.name, settings, launch.runtime));
   logToolsPath(settings, log);
   log(sameAsRecordedLine(options.rolesRoot, same));
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });

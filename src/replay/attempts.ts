@@ -64,6 +64,10 @@ export function attemptRecord({ attempt, workerId, checked, spend }: Attempt<unk
   return { attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds, costUsd, inputTokens, cachedInputTokens, outputTokens };
 }
 
+/** An attempt in one line of the log. */
+export const attemptLine = (attempt: number, checked: Checked<unknown>, { seconds, costUsd }: Spend): string =>
+  `attempt ${String(attempt)} of ${String(maxReplayAttempts)}: ${checked.kind}${checked.kind === 'accepted' ? '' : `: ${checked.reason}`} (${String(seconds)} s, ${costUsd === null ? 'no cost reported' : `${costUsd.toFixed(2)} USD`})`;
+
 /** The launches of a replay in order, and what they spent together. */
 export interface Attempts<T> {
   readonly attempts: readonly Attempt<T>[];
@@ -93,8 +97,8 @@ interface LaunchInput {
 
 /** One worker of a replay: what it is launched with, and what it is asked. */
 export interface ReplayWorkerInput extends LaunchInput {
-  /** The environment the worker starts from, or undefined for this process's own. */
-  readonly environment: NodeJS.ProcessEnv | undefined;
+  /** The recorded run, which says whether the worker is launched without the variables that hold a token for gh. */
+  readonly state: RunState;
   readonly label: string;
   readonly prompt: string;
   readonly outputSchema: InvocationInput['outputSchema'];
@@ -102,9 +106,10 @@ export interface ReplayWorkerInput extends LaunchInput {
   readonly shell: boolean;
 }
 
-/** Launch one read-only worker in the run `runId` of the replay's own checkpoint, and give its receipt and what that worker alone spent. */
+/** Launch one read-only worker in the run `runId` of the replay's own checkpoint, and give its receipt and what that worker alone spent. The worker gets the environment that `workerEnvironment` gives for the recorded run, so no caller has to remove the token for gh. */
 export async function launchReplayWorker(replay: Checkpoint, runId: string, input: ReplayWorkerInput): Promise<{ readonly receipt: WorkerReceipt; readonly spend: Spend }> {
-  const { options, adapter, settings, environment } = input;
+  const { options, adapter, platform, settings } = input;
+  const environment = workerEnvironment(input.state, options, platform);
   const receipt = await runWorker(replay, runId, {
     runtime: adapter.name,
     executable: options.executable,
@@ -121,12 +126,17 @@ export async function launchReplayWorker(replay: Checkpoint, runId: string, inpu
   }, {
     runtimes: input.runtimes,
     pinned: settings.pinned,
-    platform: input.platform,
+    platform,
     toolsPath: settings.toolsPath,
     ...(environment === undefined ? {} : { environment }),
     ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
   });
   return { receipt, spend: spendOf(settledWorkers(replay.fold(runId)).filter((worker) => worker.launch.workerId === receipt.workerId), adapter) };
+}
+
+/** The environment that each worker of a replay of `state` starts from, or undefined for this process's own. A worker of a run of a pull request gets it without the variables that hold a token for gh. The review launched its workers so too (R15 of the review on the pull request). */
+function workerEnvironment(state: RunState, options: LaunchOptions, platform: NodeJS.Platform): NodeJS.ProcessEnv | undefined {
+  return (state.scope?.pullRequest ?? null) === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
 }
 
 /** What the attempts of a replay run with. */
@@ -139,8 +149,8 @@ export interface AttemptsInput<T> extends LaunchInput {
   readonly outputSchema: InvocationInput['outputSchema'];
   /** The prompt of the next attempt, given what the check refused each earlier one for. */
   readonly promptOf: (refused: readonly string[]) => string;
-  /** What an answer gives, or a `StructuralCheckError` for one that the phase refuses. */
-  readonly check: (answer: unknown) => T;
+  /** What an answer gives, or a `StructuralCheckError` for one that the phase refuses. The receipt is that of the worker that gave it. */
+  readonly check: (answer: unknown, receipt: WorkerReceipt) => T;
   /** Write a file of the output directory. */
   readonly write: (name: string, text: string) => void;
 }
@@ -151,10 +161,10 @@ export interface AttemptsInput<T> extends LaunchInput {
  * prefix that marks a structural check, which is what a phase that names a
  * refusal to the next attempt gives it (R9 of the settled choice).
  */
-function checkedAnswer<T>(receipt: WorkerReceipt, check: (answer: unknown) => T): Checked<T> {
+function checkedAnswer<T>(receipt: WorkerReceipt, check: AttemptsInput<T>['check']): Checked<T> {
   if (receipt.outcome !== 'completed') return { kind: 'failed', reason: `${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}` };
   try {
-    return { kind: 'accepted', value: check(receipt.output) };
+    return { kind: 'accepted', value: check(receipt.output, receipt) };
   } catch (error) {
     if (error instanceof StructuralCheckError) return { kind: 'refused', reason: truncated(`${structuralCheckPrefix}${error.message}`, maxRecordedTextLength).slice(structuralCheckPrefix.length) };
     throw error;
@@ -173,8 +183,6 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
   const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
   try {
     const run = replay.createRun({ worktree: tree });
-    // Every worker of a run of a pull request is launched without the variables that hold a token for gh, as the review launched them (R15 of the review on the pull request).
-    const environment = (state.scope?.pullRequest ?? null) === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const attempts: Attempt<T>[] = [];
     const refused: string[] = [];
     let accepted: Attempts<T>['accepted'] = null;
@@ -182,11 +190,11 @@ export async function runAttempts<T>(input: AttemptsInput<T>): Promise<Attempts<
       const attempt = attempts.length + 1;
       const prompt = input.promptOf(refused);
       input.write(promptFileName(attempt), prompt);
-      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes, adapter, platform, settings, environment, label, prompt, outputSchema, shell: true });
+      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes, adapter, platform, settings, state, label, prompt, outputSchema, shell: true });
       if (receipt.output !== null) input.write(answerFileName(attempt), `${JSON.stringify(receipt.output, null, 2)}\n`);
       const checked = checkedAnswer(receipt, input.check);
       attempts.push({ attempt, workerId: receipt.workerId, checked, spend });
-      options.log(`attempt ${String(attempt)} of ${String(maxReplayAttempts)}: ${checked.kind}${checked.kind === 'accepted' ? '' : `: ${checked.reason}`} (${String(spend.seconds)} s, ${spend.costUsd === null ? 'no cost reported' : `${spend.costUsd.toFixed(2)} USD`})`);
+      options.log(attemptLine(attempt, checked, spend));
       if (checked.kind === 'accepted') accepted = { workerId: receipt.workerId, value: checked.value };
       // Only a refusal of the check is named to the next attempt, as the decision phase names only those (R9 of the settled choice).
       if (checked.kind === 'refused') refused.push(checked.reason);

@@ -815,7 +815,7 @@ function valuerLaunchOf(context: PhaseContext): ValuerLaunch {
  * change). A run configured before any of them keeps the
  * schema it was configured with, also when this engine resumes it.
  */
-function unitOutputSchema(unit: Unit, review: ReviewState): InvocationInput['outputSchema'] {
+export function unitOutputSchema(unit: Unit, review: ReviewState): InvocationInput['outputSchema'] {
   if (unit.role === 'namer' && review.related && hasDocuments(review.related)) return indexedNamerOutputSchema;
   const cited = review.citedRuns;
   if (comparesWithBase(review, unit.phase)) return cited ? repairOutputSchemaV2 : repairOutputSchema;
