@@ -33,7 +33,7 @@ import { confirmedInPart, findingNumbers, ranAgain, rankedFindings, type ReportF
 import { droppedByOperator } from './survey-report.ts';
 import { relatedGapFacts, relatedGapText, type RelatedGapFacts } from '../related/gaps.ts';
 import { parseUnitLabel } from './labels.ts';
-import { documentationUnitKey, searches, searchTargets, singleUnitKey, sweepIdPrefix, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Search, type Severity, type ValidationMethod } from './vocabulary.ts';
+import { candidateIdPrefix, documentationUnitKey, searches, searchTargets, singleUnitKey, sweepIdPrefix, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Search, type Severity, type ValidationMethod } from './vocabulary.ts';
 
 /** The core of the change: the triage's whole account, uncut (R3), or why the run has none. */
 export type BriefChange =
@@ -725,7 +725,7 @@ export function angleRan(review: ReviewState, angle: Angle): boolean {
  * which search returned it.
  */
 export function candidateCounts(review: ReviewState): ReadonlyMap<Search, number | null> {
-  const returned = Object.values(review.candidates).map((candidate): Search => (candidate.phase === 'sweep' ? sweepIdPrefix : candidate.angle));
+  const returned = Object.values(review.candidates).map((candidate) => candidateIdPrefix(candidate.phase, candidate.angle));
   const answered = (search: Search): boolean => (search === sweepIdPrefix ? isAnswered(review, 'sweep', singleUnitKey('sweep')) : angleRan(review, search));
   return new Map(searches.map((search) => [search, answered(search) ? returned.filter((of) => of === search).length : null]));
 }
