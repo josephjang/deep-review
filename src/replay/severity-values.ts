@@ -30,8 +30,8 @@ export type AxisReading<V extends string = string> =
 
 export type SeverityReading = { readonly [A in SeverityAxis]: AxisReading<AxisValue<A>> };
 
-/** The quotes and the emphasis that a text may put around a value or the name of an axis. */
-const mark = '[`\'"*_]*';
+/** What may stand between two words of a statement: spaces, and the quotes and the emphasis that a text may put around a word. */
+const gap = '[\\s`\'"*_]*';
 
 /**
  * A statement of one axis: its name, then its value, with only a colon, an
@@ -39,11 +39,13 @@ const mark = '[`\'"*_]*';
  * ``Effect `wrong` ``, `reach: common` or `Recovery is needs-fix`. The
  * second group is a value that the text joins to the first, as in `none to
  * costly`, which leaves the axis with no one value. A longer word that
- * starts with a value, and `none of` something, are not the value.
+ * starts with a value, and `none of` something, are not the value. Two
+ * gaps never stand side by side, because each way to divide a run of marks
+ * between them would be tried.
  */
 const statementOf = (axis: SeverityAxis): RegExp => {
   const value = `(${severityAxes[axis].join('|')})(?![\\w-])(?!\\s+of\\b)`;
-  return new RegExp(`\\b${axis}\\b${mark}\\s*(?:[:=]|is\\b)?${mark}\\s*${mark}${value}(?:${mark}\\s*(?:to|or|and|/)\\s*${mark}${value})?`, 'gi');
+  return new RegExp(`\\b${axis}\\b${gap}(?:(?:[:=]|is\\b)${gap})?${value}(?:${gap}(?:to|or|and|/)${gap}${value})?`, 'gi');
 };
 
 const statements: Readonly<Record<SeverityAxis, RegExp>> = { effect: statementOf('effect'), reach: statementOf('reach'), recovery: statementOf('recovery') };
