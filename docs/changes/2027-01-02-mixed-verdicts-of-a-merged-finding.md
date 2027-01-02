@@ -84,6 +84,8 @@ A finding that the review leaves as is has the words `CONFIRMED in part` and no 
 
 The form `requests` is for an author who does not know deep-review. Its first line already says how deep-review checked the finding. For a finding that is confirmed in part, the line adds `one part not confirmed`. The paragraph `Not confirmed.` then gives that part, as it does for a finding that is not confirmed. The line of a critical or major finding whose result the change accepts adds the same words beside the severity, and gives no reason, because the review asks for no fix of it. The form names no verdict and no candidate.
 
+When more than one candidate is not confirmed, the words are `some parts not confirmed`. The sentence on a part that no verifier examined then says `some parts` too, when it is about more than one candidate. These words give no number, because two candidates can leave the same fact open. The Korean words are the same for one part and for more.
+
 ### R6: A choice is never shown as a part that is not confirmed
 
 A candidate that leaves a choice has a problem that is there. To call it not confirmed makes the reader doubt an established problem. The posted review and the task of the writer thus do not change for a mixed finding with no unconfirmed fact.

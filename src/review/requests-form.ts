@@ -502,8 +502,8 @@ function needsOf(finding: FindingView): NeedLine[] {
   }
 }
 
-/** The words that say that a part of a finding is not confirmed, for the values beside its name; none for a finding that is not confirmed in part (R5 of the unconfirmed part of a merged finding). */
-const partWords = ({ fixed }: Page, finding: FindingView): string[] => (finding.inPart === null ? [] : [fixed.partNotConfirmed]);
+/** The words that say that one part or some parts of a finding are not confirmed, for the values beside its name; none for a finding that is not confirmed in part (R5 of the unconfirmed part of a merged finding). */
+const partWords = ({ fixed }: Page, finding: FindingView): string[] => (finding.inPart === null ? [] : [countedText(fixed.partNotConfirmed, finding.inPart.unconfirmed.length)]);
 
 /** The first line of a finding (R11): its number, its title in bold when `title` has one, its severity and how deep-review checked it. */
 const firstLine = (page: Page, finding: FindingView, title: string | null): string => {
@@ -620,20 +620,21 @@ function removedLines(page: Page, finding: FindingView): string[] {
 /**
  * What deep-review did not confirm of a finding (R11): the fact or the
  * choice of a finding that a verifier examined and did not confirm, or the
- * facts of one that is confirmed in part, with a sentence for a part that
- * no verifier examined (R5 of the unconfirmed part of a merged finding).
+ * facts of one that is confirmed in part, with a sentence for the part or
+ * the parts that no verifier examined (R5 of the unconfirmed part of a
+ * merged finding).
  */
 function unconfirmedBlock(page: Page, finding: FindingView, say: Speaker): string[] {
   const { fixed } = page;
   const written = page.short.findings.get(finding.finding.id)?.unconfirmed ?? null;
   if (finding.inPart !== null) {
     const { unconfirmed: parts } = finding.inPart;
-    const unexamined = parts.some(({ resolution }) => resolution.unverified);
+    const unexamined = parts.filter(({ resolution }) => resolution.unverified).length;
     // A candidate that no verifier examined has no reason, so its summary says which part it is.
     const recorded = parts.flatMap(({ candidate, resolution }) => (resolution.unverified ? [candidate.summary] : resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
     if (written === null && recorded.length === 0) return [];
     const text = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map((words) => say.sentence(words)).join(' '), say);
-    return unexamined ? [[...text, fixed.partNotExamined].join(' ')] : text;
+    return unexamined === 0 ? text : [[...text, countedText(fixed.partNotExamined, unexamined)].join(' ')];
   }
   const { unconfirmed } = finding;
   if (checkedOf(finding) !== 'not-confirmed' || unconfirmed === null) return [];

@@ -17,10 +17,27 @@ import { heldConditions, maxShortLook } from './explanation-checks.ts';
 import { decisionFactsOf, findingsToExplain, shortCheckInputOf } from './explanation.ts';
 import { englishModals, englishNames, koreanNames, primarySubtag, sentenceWords, shortLimits } from './language-rules.ts';
 import { counted, idList } from './markdown.ts';
-import { requestsWords, type RequestsWords } from './requests-words.ts';
+import { countedText, requestsWords, type Counted, type RequestsWords } from './requests-words.ts';
+import { confirmedInPart, rankedFindings } from './state.ts';
 import type { ShortField } from './vocabulary.ts';
 
 const quoted = (words: readonly string[]): string => words.map((word) => `"${word}"`).join(', ');
+
+/** Each form of `text` that the review shows for one of the numbers, quoted, once when 2 numbers have one form. */
+const formsShown = (text: Counted, numbers: readonly number[]): string => [...new Set(numbers.map((n) => `"${countedText(text, n)}"`))].join(' or ');
+
+/** The line on the findings to explain that are confirmed in part, with the words that the review shows for them (R5, R7 of the unconfirmed part of a merged finding); none when there is no such finding. */
+function inPartLine(review: ReviewState, ids: readonly string[], fixed: RequestsWords): string[] {
+  const parts = rankedFindings(review).flatMap((entry) => {
+    const part = ids.includes(entry.finding.id) ? confirmedInPart(entry) : null;
+    return part === null ? [] : [{ id: entry.finding.id, open: part.unconfirmed.length, unexamined: part.unconfirmed.filter(({ resolution }) => resolution.unverified).length }];
+  });
+  if (parts.length === 0) return [];
+  const one = parts.length === 1;
+  const unexamined = parts.map((part) => part.unexamined).filter((n) => n > 0);
+  const sentence = unexamined.length === 0 ? '' : `, and the sentence ${formsShown(fixed.partNotExamined, unexamined)} after your text for a part that no verifier examined`;
+  return [`- ${one ? 'The finding' : 'The findings'} ${idList(parts.map((part) => part.id))} ${one ? 'is' : 'are'} confirmed in part. In \`title\`, \`problem\` and \`fix\` or \`ask\`, state as a fact only what is confirmed, and ask in \`unconfirmed\` about the part that is not. The review shows the words ${formsShown(fixed.partNotConfirmed, parts.map((part) => part.open))} beside the title${sentence}.`];
+}
 
 /** The limit of one short text in words, from the limits the engine counts; the words of a sentence only in English, which alone has that limit. */
 function limitWords(field: ShortField, english: boolean): string {
@@ -144,7 +161,6 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
   const limit = (field: ShortField): string => limitWords(field, primary === 'en');
   const fixes = having((id) => facts.get(id)?.decision === 'fix');
   const asks = having((id) => facts.get(id)?.decision === 'ask');
-  const inPart = having((id) => facts.get(id)?.unconfirmed === 'in-part');
   return [
     '### The short form of the review',
     '',
@@ -179,7 +195,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
       `- \`title\`: the result that a user or an engineer sees, and not the code that causes it. ${limit('title')}.`,
       `- \`problem\`: what goes wrong, for whom, and in which condition. Name a thing from the code by what it does, and give its identifier in parentheses. ${limit('problem')}.`,
       `- \`unconfirmed\`: the fact that deep-review did not confirm, as a question that the author of the change can answer. ${limit('unconfirmed')}. ${dueFor(having((id) => (facts.get(id)?.unconfirmed ?? null) !== null), 'No finding needs it, so give null.')}`,
-      ...(inPart.length === 0 ? [] : [`- ${inPart.length === 1 ? 'The finding' : 'The findings'} ${idList(inPart)} ${inPart.length === 1 ? 'is' : 'are'} confirmed in part. In \`title\`, \`problem\` and \`fix\` or \`ask\`, state as a fact only what is confirmed, and ask in \`unconfirmed\` about the part that is not. The review shows the words "${fixed.partNotConfirmed}" beside the title, and the sentence "${fixed.partNotExamined}" after your text for a part that no verifier examined.`]),
+      ...inPartLine(review, ids, fixed),
       ...(fixes.length === 0 ? ['- `fix`: null in each entry, because deep-review decided no fix.'] : [
         `- \`fix\`, for a finding decided \`fix\` (${idList(fixes)}), with \`ask\` null. Give:`,
         `  - \`request\`: what to change, as an instruction to the engineer. ${limit('request')}.`,
