@@ -167,6 +167,22 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.deepEqual(facts.addedLines, ['SCAN-1', 'SCAN-2', 'SWEEP-1'], 'each finding of the recorded review is on a line its change added');
   });
 
+  it('reports a tree that its decider left changed, and still uses the accepted answer', async () => {
+    const left = join(box.repo, 'left.txt');
+    box.script({ decider: { edits: [{ writes: { 'left.txt': 'by the decider' } }], output: deciderAnswer([{}, {}, { decision: 'leave', reason: 'outside-change-not-regression' }]) } });
+    const lines: string[] = [];
+    const output = newDirectory('changed-tree');
+    try {
+      const outcome = await replay({ output, log: (line) => lines.push(line) });
+
+      assert.ok(lines.includes('the workers left the tree changed: left.txt is changed or untracked'), lines.join('\n'));
+      assert.deepEqual(outcome.attempts.map((attempt) => attempt.outcome), ['accepted']);
+      assert.deepEqual(JSON.parse(read(output, decisionsFileName)), outcome.decisions);
+    } finally {
+      rmSync(left, { force: true });
+    }
+  });
+
   it('renders the form report for a run that recorded requests, and says that the run would post requests', async () => {
     const rows = recordedRows().map((row) => {
       if (row.kind !== 'review.configured') return row;

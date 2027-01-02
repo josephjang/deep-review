@@ -349,9 +349,9 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     adapter,
     platform,
     settings,
+    state,
     tree,
     output,
-    pullRequest: scope.pullRequest !== null,
     label: unitLabel(role, 'decision', unitKey),
     outputSchema: deciderOutputSchemaFor(state.review!.carried),
     // The task of a second decider names what the check refused the first for (R9 of the settled choice).
