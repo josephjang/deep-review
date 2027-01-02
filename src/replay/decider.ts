@@ -28,7 +28,6 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
-import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import { InvalidHistoryError } from '../checkpoint/errors.ts';
 import type { CarriedEntry, Effort, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
@@ -36,7 +35,7 @@ import { Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
-import { EvidenceStore } from '../evidence/store.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
 import { briefOf } from '../review/brief.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { listed } from '../review/markdown.ts';
@@ -60,7 +59,7 @@ import { compareDecisions, decisionFacts, effectsNotRead, readFindings, renderDe
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
 import { snapshotLedger } from './ledger-copy.ts';
-import { refuseInsideCheckpoint, replayPlaces } from './places.ts';
+import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places.ts';
 import { replayedLaunch } from './recorded.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -421,16 +420,17 @@ export interface DeciderReplayOutcome {
 
 /**
  * Replay the decider of a recorded run. In order: read the run up to its
- * decision and refuse one that never reached it; refuse a tree that is not
- * the reviewed commit, unchanged, and an output directory that is inside
- * it, holds anything, or is inside the recorded checkpoint, which is only
- * read; build the first attempt's prompt with the roles given; then, unless
- * only printing the task, launch up to `maxReplayAttempts` deciders, the
- * second told what the check refused the first for, and from an accepted
- * answer write the decisions, the review and the comparison with the
- * recorded decisions. The facts are written in each case: with no accepted
- * answer they hold the recorded decisions alone. Each prompt and answer is
- * written as it is made.
+ * decision and refuse one that never reached it; refuse a checkpoint
+ * without the files that the run froze; refuse a tree that is not the
+ * reviewed commit, unchanged, and an output directory that is inside it,
+ * holds anything, or is inside the recorded checkpoint, which is only read;
+ * build the first attempt's prompt with the roles given; then, unless only
+ * printing the task, launch up to `maxReplayAttempts` deciders, the second
+ * told what the check refused the first for, and from an accepted answer
+ * write the decisions, the review and the comparison with the recorded
+ * decisions. The facts are written in each case: with no accepted answer
+ * they hold the recorded decisions alone. Each prompt and answer is written
+ * as it is made.
  */
 export async function replayDecider(options: DeciderReplayOptions): Promise<DeciderReplayOutcome> {
   const { log } = options;
@@ -439,7 +439,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const recorded = readRecordedRun(root, options.run);
   const state = foldBeforeDecisions(recorded);
   const scope = state.scope!;
-  const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
+  const evidence = recordedEvidence(root, state.id);
 
   const { tree, output } = replayPlaces(state, options, 'where the decider would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
   refuseInsideCheckpoint(root, output);
