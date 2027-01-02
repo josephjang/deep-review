@@ -146,9 +146,9 @@ One sentence in the JSON changes. The list `needs` holds the sentences of the br
 
 The tasks of the decider, of the fixers and of the valuer already give each candidate with its own verdict and evidence. The decision of each finding thus already rests on these facts.
 
-### PD10: The trailer and the counts do not change
+### PD10: The trailer of a commit says `CONFIRMED in part`
 
-The trailer `Deep-review:` of a commit names the finding with its merged verdict, and it stays one short line. The tables of the verdicts in the form `report` count the merged verdicts. Neither one states a claim of a finding.
+The trailer `Deep-review:` of a commit names each finding with its verdict. The subject and the body of that commit state the problem, so a reader of the commit takes the verdict as the verdict of that statement. The trailer of a finding that is confirmed in part thus says `CONFIRMED in part`. No program in this repository reads the trailer. The tables of the verdicts in the form `report` still count the merged verdicts, because a count states no claim of a finding.
 
 ### PD11: The form `report` says what `CONFIRMED in part` means
 
