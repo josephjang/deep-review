@@ -31335,7 +31335,7 @@ var init_settings = __esm({
       defaultWords: defaultMinorValue,
       example: "listed",
       flag: null,
-      describe: decision === "fix" ? "How the review that deep-review publish posts gives a minor finding that deep-review decided to fix. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted gives no text of such a finding when its verdict is CONFIRMED, it needs nothing from a person and its fix departs from no written rule, and one line of the review gives the count; each other such finding is as with listed. With each value, the record keeps the finding, the fix pass fixes it, and the conditions of an approval read it. publish.minor.all gives one value to this setting and to publish.minor.ask." : "How the review that deep-review publish posts gives a minor finding that deep-review asks about. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted is an experiment: the review gives no text of such a finding, one line of the review gives the count, and only the report of the run shows the question. With each value, the record keeps the finding. publish.minor.all gives one value to this setting and to publish.minor.fix.",
+      describe: decision === "fix" ? "How the review that deep-review publish posts gives a minor finding that deep-review decided to fix. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted gives no text of such a finding when its verdict is CONFIRMED and not CONFIRMED in part, it needs nothing from a person and its fix departs from no written rule, and one line of the review gives the count; each other such finding is as with listed. With each value, the record keeps the finding, the fix pass fixes it, and the conditions of an approval read it. publish.minor.all gives one value to this setting and to publish.minor.ask." : "How the review that deep-review publish posts gives a minor finding that deep-review asks about. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted is an experiment: the review gives no text of such a finding, one line of the review gives the count, and only the report of the run shows the question. With each value, the record keeps the finding. publish.minor.all gives one value to this setting and to publish.minor.fix.",
       general: "publish.minor.all"
     });
     settings = {
@@ -32954,15 +32954,21 @@ function mixedVerdicts({ candidates }) {
   const confirmed = candidates.filter(({ resolution }) => resolution.verdict === "CONFIRMED");
   if (confirmed.length === 0 || confirmed.length === candidates.length) return null;
   const others = candidates.filter(({ resolution }) => resolution.verdict !== "CONFIRMED");
+  const leaving = others.filter(leavesChoice);
   return {
     confirmed,
     unconfirmed: others.filter((resolved) => !leavesChoice(resolved)),
-    choices: others.filter(leavesChoice)
+    choices: leaving.filter((resolved) => !withoutKind(resolved)),
+    choicesByAngle: leaving.filter(withoutKind)
   };
 }
 function confirmedInPart(entry) {
   const mixed = mixedVerdicts(entry);
   return mixed === null || mixed.unconfirmed.length === 0 ? null : mixed;
+}
+function recordedReason({ candidate, resolution }) {
+  if (resolution.unverified) return { speaker: "finder", text: candidate.summary };
+  return resolution.unconfirmed === null ? null : { speaker: "verifier", text: resolution.unconfirmed.text };
 }
 function mergedResolution(candidates) {
   const resolutions = candidates.map(resolutionOf).filter((resolution) => resolution !== null);
@@ -33018,7 +33024,7 @@ function noFindingPastTheLast(runId, review2, given) {
   const count3 = rankedFindings(review2).length;
   return `run ${runId} has ${String(count3)} finding${count3 === 1 ? "" : "s"}, so it has no finding ${given}`;
 }
-var leavesChoice, withoutKind, openChoices, idParts, findingNumberPattern;
+var leavesChoice, withoutKind, mergedVerdictWords, openChoices, idParts, findingNumberPattern;
 var init_state = __esm({
   "src/review/state.ts"() {
     "use strict";
@@ -33028,6 +33034,7 @@ var init_state = __esm({
     init_vocabulary();
     leavesChoice = ({ candidate, resolution }) => !resolution.unverified && (resolution.unconfirmed === null ? angleClasses[candidate.angle] === "design" : resolution.unconfirmed.kind === "choice");
     withoutKind = ({ resolution }) => resolution.verdict === "PLAUSIBLE" && !resolution.unverified && resolution.unconfirmed === null;
+    mergedVerdictWords = (entry) => `${entry.resolution.verdict}${confirmedInPart(entry) === null ? "" : " in part"}`;
     openChoices = (candidates, settled4) => choicesShown(candidates, settled4).flatMap((shown) => shown.settled === null ? shown.verifiers : []);
     idParts = (id) => {
       const dash = id.lastIndexOf("-");
@@ -35817,7 +35824,7 @@ function namedFindings(run2, revision) {
   const answer3 = revision.phase === "answer" ? "answer to " : "";
   return revision.change.findings.map((id) => {
     const entry = findings.get(id);
-    return `${answer3}${entry === void 0 ? id : `${id} (${entry.primary.angle}, ${entry.resolution.verdict}${confirmedInPart(entry) === null ? "" : " in part"})`}`;
+    return `${answer3}${entry === void 0 ? id : `${id} (${entry.primary.angle}, ${mergedVerdictWords(entry)})`}`;
   }).join(", ");
 }
 function trailer(run2, revision) {
@@ -38467,7 +38474,11 @@ function decisionTextFailures(id, fix, ask, facts) {
     ...optionFailures(id, ask, facts.options)
   ];
 }
-function checkFindingV4(id, entries, lineCount, major, facts) {
+function unconfirmedHolders(decided) {
+  const inPart = [...decided.values()].some((facts) => facts.unconfirmed === "in-part");
+  return `a finding whose PLAUSIBLE verdict records why${inPart ? ", or a finding that is CONFIRMED in part," : ""}`;
+}
+function checkFindingV4(id, entries, lineCount, major, facts, holders) {
   const entry = singleEntry(id, entries);
   if ("settled" in entry) {
     const { settled: settled4 } = entry;
@@ -38492,9 +38503,9 @@ function checkFindingV4(id, entries, lineCount, major, facts) {
     ...major && kind !== null ? [`${id} is a major finding and has the kind ${kind}, which only a minor finding has`] : [],
     ...blank(action) ? [`${id} says not what deep-review would do`] : [],
     ...decisionTextFailures(id, fix, ask, facts),
-    ...facts.unconfirmed && (unconfirmed === null || blank(unconfirmed)) ? [facts.inPart ? `${id} is CONFIRMED in part, and the explanation does not say in \`unconfirmed\` which part is not confirmed and why` : `${id} has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why`] : [],
-    ...!facts.unconfirmed && unconfirmed !== null && blank(unconfirmed) ? [`${id} gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed`] : [],
-    ...!facts.unconfirmed && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only a finding whose PLAUSIBLE verdict records why has`] : [],
+    ...facts.unconfirmed !== null && (unconfirmed === null || blank(unconfirmed)) ? [facts.unconfirmed === "in-part" ? `${id} is CONFIRMED in part, and the explanation does not say in \`unconfirmed\` which part is not confirmed and why` : `${id} has a PLAUSIBLE verdict whose verifier says why it is not confirmed, and the explanation does not say why`] : [],
+    ...facts.unconfirmed === null && unconfirmed !== null && blank(unconfirmed) ? [`${id} gives an empty unconfirmed; give null, since its verdict records no reason it is not confirmed`] : [],
+    ...facts.unconfirmed === null && unconfirmed !== null && !blank(unconfirmed) ? [`${id} says why it is not confirmed, which only ${holders} has`] : [],
     ...verdictFailures(`the explanation of ${id}`, [title, problem, action, postedDiagram ?? "", postedChecked ?? "", ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...escapedBreakFailures(`the explanation of ${id}`, [title, problem, action, postedChecked ?? "", unconfirmed ?? "", ...postedCases.map((cited) => cited.sentence), ...decisionTexts]),
     ...diagramFailuresOf(`the diagram of ${id}`, postedDiagram)
@@ -38553,7 +38564,7 @@ function dueFailures(due, text3, missing, extra) {
   if (due) return text3 === null ? [missing] : [];
   return text3 === null ? [] : [extra];
 }
-function checkShortFinding(id, entries, facts, openChoice) {
+function checkShortFinding(id, entries, facts, openChoice, holders) {
   if (entries.length === 0) return { value: null, failures: [`\`short.findings\` has no entry for ${id}`] };
   if (entries.length > 1) return { value: null, failures: [`\`short.findings\` has ${String(entries.length)} entries for ${id}, and a finding has one`] };
   const entry = entries[0];
@@ -38564,7 +38575,7 @@ function checkShortFinding(id, entries, facts, openChoice) {
     failures: [
       ...decided.due === null ? [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives no \`${decided.dueName}\``] : [],
       ...decided.other === null ? [] : [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives \`${decided.otherName}\`, which only a finding decided ${decided.otherName} has`],
-      ...dueFailures(facts.unconfirmed, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.inPart ? "in `unconfirmed` which part of it is not confirmed" : "why its PLAUSIBLE verdict is not confirmed, which its verifier recorded"}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only a finding whose PLAUSIBLE verdict records why has`),
+      ...dueFailures(facts.unconfirmed !== null, unconfirmed, `the entry of ${id} in \`short.findings\` does not say ${facts.unconfirmed === "in-part" ? "in `unconfirmed` which part of it is not confirmed" : "why its PLAUSIBLE verdict is not confirmed, which its verifier recorded"}`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only ${holders} has`),
       ...facts.decision !== "fix" || fix === null ? [] : [
         ...dueFailures(facts.departs, fix.departure, `${id} departs from a written rule, and its entry of \`short.findings\` does not say the rule, the fact against it and what the fix does`, `${id} departs from no written rule, and its entry of \`short.findings\` gives a \`departure\``),
         ...dueFailures(openChoice, fix.choice, `${id} has a choice that no decision settled, and its entry of \`short.findings\` does not give it`, `${id} has no choice that the decision left open, and its entry of \`short.findings\` gives a \`choice\``)
@@ -38590,7 +38601,7 @@ function checkShort(output2, input2, held, factsOf) {
       change: { value: change, failures: [...shortTextFailures(shortTexts.change(change)), ...idsIn(change, input2.core.candidates).map((id) => `\`short.change\` names ${id}, an id of this review; it is about the change as submitted, and names no finding or candidate`)] },
       look: { value: look, failures: checkShortLook(look, output2.conditions, input2, held.removed) },
       risk: { value: risk, failures: [...risk.length === held.unconfirmed ? [] : [`\`short.risk\` has ${String(risk.length)} sentences, and the assessor did not confirm ${counted(held.unconfirmed, "fact", "facts")}; give one sentence for each, in their order, and no other`], ...shortTextFailures(shortTexts.risk(risk))] },
-      findings: new Map(input2.ids.map((id) => [id, unexplained.has(id) ? null : checkShortFinding(id, findings.filter((entry) => entry.id === id), factsOf(id), held.openChoices.has(id))])),
+      findings: new Map(input2.ids.map((id) => [id, unexplained.has(id) ? null : checkShortFinding(id, findings.filter((entry) => entry.id === id), factsOf(id), held.openChoices.has(id), unconfirmedHolders(input2.decided))])),
       accepted: new Map(held.accepted.map((id) => [id, checkShortAccepted(id, accepted, acceptedStrays)]))
     },
     strays: [...findings.map((entry) => entry.id).filter((id) => !input2.ids.includes(id)), ...held.accepted.length === 0 ? notAccepted : []]
@@ -38619,7 +38630,7 @@ function checkWrittenAnswer(output2, input2) {
     conditions: { value: conditions, failures: [...checkConditions(conditions, input2.core.held, input2.core.judge), ...conditions.flatMap((entry) => escapedBreakFailures(`the entry for ${entry.condition}`, [entry.explanation ?? "", entry.unexplained ?? ""]))] },
     conclusion: { value: output2.summary, failures: checkText("the summary", output2.summary) },
     areas: { value: areas, failures: [...checkAreas(areas, input2.ids, major), ...areas.flatMap((area, index2) => escapedBreakFailures(`area ${String(index2 + 1)}`, [area.title, area.intro]))] },
-    findings: new Map(input2.ids.map((id) => [id, checkFindingV4(id, entries.get(id), input2.lineCount, major.includes(id), facts(id))])),
+    findings: new Map(input2.ids.map((id) => [id, checkFindingV4(id, entries.get(id), input2.lineCount, major.includes(id), facts(id), unconfirmedHolders(input2.decided))])),
     left: { value: output2.left, failures: checkLeft(output2.left, input2.left, input2.ids) },
     refuted: { value: refuted2, failures: [...checkRefuted(refuted2, refutedIds), ...refuted2.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output2.notExamined, failures: checkText("what the review did not examine", output2.notExamined) },
@@ -38925,13 +38936,12 @@ function decisionFactsOf(review2) {
     const decision = decided.get(entry.finding.id);
     if (!acting.has(entry.finding.id) || decision === void 0 || decision.decision === "leave") return [];
     const { resolution } = entry;
-    const inPart = confirmedInPart(entry) !== null;
+    const plausible = resolution.verdict === "PLAUSIBLE" && !resolution.unverified && resolution.unconfirmed !== null;
     return [[entry.finding.id, {
       decision: decision.decision,
       departs: decision.decision === "fix" && decision.departure !== null,
       options: decision.decision === "ask" ? decision.ask.options.length : 0,
-      unconfirmed: inPart || resolution.verdict === "PLAUSIBLE" && !resolution.unverified && resolution.unconfirmed !== null,
-      inPart
+      unconfirmed: confirmedInPart(entry) !== null ? "in-part" : plausible ? "plausible" : null
     }]];
   }));
 }
@@ -40990,18 +41000,20 @@ function needsFactsOf(context, questions, departures, checks, base, findings) {
   });
   const plausible = new Set(findings.filter((finding) => finding.verdict === "PLAUSIBLE").map((finding) => finding.id));
   const inPart = new Set(findings.filter((finding) => finding.inPart).map((finding) => finding.id));
-  const readNext = fix === null ? [] : fix.revisions.flatMap((revision, index2) => {
-    if (index2 < committed || revision.source.kind !== "fix" || revision.change.findings.some((id) => plausible.has(id))) return [];
-    const part = revision.change.findings.filter((id) => inPart.has(id)).map(number5);
-    return part.length === 0 ? [] : [`patch ${String(index2 + 1)}, the fix of ${findingWords(part)}, which deep-review confirmed only in part`];
-  });
-  const readFirst = fix === null ? [] : fix.revisions.flatMap((revision, index2) => {
-    if (index2 < committed) return [];
-    if (revision.source.kind === "attempt") return answeredLater(fix, revision) ? [`patch ${String(index2 + 1)}, edits of a fixer that did not finish, which a later fixer of the same work completed`] : [];
-    if (revision.source.kind !== "fix") return [];
-    const unconfirmed = revision.change.findings.filter((id) => plausible.has(id)).map(number5);
-    return unconfirmed.length === 0 ? [] : [`patch ${String(index2 + 1)}, the fix of ${findingWords(unconfirmed)}, which the verifier did not confirm`];
-  });
+  const readFirst = [];
+  const readNext = [];
+  if (fix !== null) {
+    for (const [index2, revision] of fix.revisions.entries()) {
+      if (index2 < committed) continue;
+      const patch = `patch ${String(index2 + 1)}`;
+      if (answeredLater(fix, revision)) readFirst.push(`${patch}, edits of a fixer that did not finish, which a later fixer of the same work completed`);
+      if (revision.source.kind !== "fix") continue;
+      const unconfirmed = revision.change.findings.filter((id) => plausible.has(id)).map(number5);
+      const part = revision.change.findings.filter((id) => inPart.has(id)).map(number5);
+      if (unconfirmed.length > 0) readFirst.push(`${patch}, the fix of ${findingWords(unconfirmed)}, which the verifier did not confirm`);
+      else if (part.length > 0) readNext.push(`${patch}, the fix of ${findingWords(part)}, which deep-review confirmed only in part`);
+    }
+  }
   const uncommitted = fix === null ? 0 : fix.revisions.length - committed;
   const departureFate = (departure) => {
     switch (departure.fate) {
@@ -41858,6 +41870,8 @@ var init_pull_request_words = __esm({
       inPartChoiceLabel: "The problem is there, and a choice remains",
       inPartUnverified: "No verifier examined this part, since its verifier failed twice.",
       inPartBefore: "The verdict of this part was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.",
+      inPartUnverifiedLabel: "Not examined by a verifier, since its verifier failed twice",
+      inPartBeforeLabel: "Verdict recorded before verifiers gave their reason on its own, with its evidence in the report of the run",
       actionLabel: "**What deep-review would do.**",
       departureLabel: "**Against a written rule.**",
       ruleLabel: "Rule",
@@ -42316,6 +42330,8 @@ var init_pull_request_words = __esm({
       inPartChoiceLabel: "\uBB38\uC81C\uB294 \uD655\uC778\uD588\uACE0 \uC120\uD0DD\uC774 \uB0A8\uC74C",
       inPartUnverified: "\uC774 \uBD80\uBD84\uC740 \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       inPartBefore: "\uC774 \uBD80\uBD84\uC758 \uD310\uC815\uC740 \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC774\uC720\uB97C \uB530\uB85C \uBC1D\uD788\uAE30 \uC804\uC5D0 \uAE30\uB85D\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
+      inPartUnverifiedLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uACF3",
+      inPartBeforeLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC774\uC720\uB97C \uB530\uB85C \uBC1D\uD788\uAE30 \uC804\uC5D0 \uD310\uC815\uC774 \uAE30\uB85D\uB41C \uACF3(\uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC74C)",
       actionLabel: "**deep-review\uAC00 \uD560 \uC77C.**",
       departureLabel: "**\uADDC\uCE59 \uC608\uC678 \uC218\uC815.**",
       ruleLabel: "\uADDC\uCE59",
@@ -42755,7 +42771,7 @@ function needKeyOf(finding, need2) {
       return "newReview";
   }
 }
-var individualValues, acts, actingFix, plausibleFix, fixInPart, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, inList, notShown, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
+var individualValues, acts, plausibleFix, fixInPart, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, inList, notShown, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
   "src/review/pull-request-view.ts"() {
     "use strict";
@@ -42771,9 +42787,8 @@ var init_pull_request_view = __esm({
     init_vocabulary();
     individualValues = { fix: "individual", ask: "individual" };
     acts = (view) => demandActs(view.demand.decided);
-    actingFix = (view) => view.decision?.decision === "fix" && acts(view);
-    plausibleFix = (view) => actingFix(view) && view.finding.verdict === "PLAUSIBLE";
-    fixInPart = (view) => actingFix(view) && view.inPart !== null;
+    plausibleFix = (view) => view.decision?.decision === "fix" && acts(view) && view.finding.verdict === "PLAUSIBLE";
+    fixInPart = (view) => view.decision?.decision === "fix" && (acts(view) || editsNow(view)) && view.inPart !== null;
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
     answeredQuestion = (view) => view.question !== null && !openQuestion(view);
     openDeparture = (view) => view.departure !== null && view.departure.review === null;
@@ -44272,8 +44287,8 @@ var init_requests_words = __esm({
         confirmed: "confirmed",
         "not-confirmed": "not confirmed"
       },
-      partNotConfirmed: "one part not confirmed",
-      partNotExamined: "deep-review did not examine one part of this finding.",
+      partNotConfirmed: { one: "one part not confirmed", other: "some parts not confirmed" },
+      partNotExamined: { one: "deep-review did not examine one part of this finding.", other: "deep-review did not examine some parts of this finding." },
       needs: {
         answer: "This question waits for an answer.",
         "accept-or-reject": "This fix goes against a written rule. An engineer accepts it or rejects it.",
@@ -44469,8 +44484,8 @@ var init_requests_words = __esm({
         confirmed: "\uD655\uC778\uD568",
         "not-confirmed": "\uBBF8\uD655\uC778"
       },
-      partNotConfirmed: "\uC77C\uBD80 \uBBF8\uD655\uC778",
-      partNotExamined: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC77C\uBD80\uB97C \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
+      partNotConfirmed: same("\uC77C\uBD80 \uBBF8\uD655\uC778"),
+      partNotExamined: same("\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC77C\uBD80\uB97C \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."),
       needs: {
         answer: "\uBBF8\uB2F5\uBCC0 \uC9C8\uBB38\uC785\uB2C8\uB2E4.",
         "accept-or-reject": "\uC774 \uC218\uC815\uC740 \uC801\uD78C \uADDC\uCE59\uACFC \uB2E4\uB985\uB2C8\uB2E4. \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC218\uB77D\uD558\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4.",
@@ -44535,6 +44550,17 @@ var init_requests_words = __esm({
 });
 
 // src/review/short-asks.ts
+function inPartLine(review2, ids2, fixed) {
+  const parts = rankedFindings(review2).flatMap((entry) => {
+    const part = ids2.includes(entry.finding.id) ? confirmedInPart(entry) : null;
+    return part === null ? [] : [{ id: entry.finding.id, open: part.unconfirmed.length, unexamined: part.unconfirmed.filter(({ resolution }) => resolution.unverified).length }];
+  });
+  if (parts.length === 0) return [];
+  const one = parts.length === 1;
+  const unexamined = parts.map((part) => part.unexamined).filter((n) => n > 0);
+  const sentence2 = unexamined.length === 0 ? "" : `, and the sentence ${formsShown(fixed.partNotExamined, unexamined)} after your text for a part that no verifier examined`;
+  return [`- ${one ? "The finding" : "The findings"} ${idList(parts.map((part) => part.id))} ${one ? "is" : "are"} confirmed in part. In \`title\`, \`problem\` and \`fix\` or \`ask\`, state as a fact only what is confirmed, and ask in \`unconfirmed\` about the part that is not. The review shows the words ${formsShown(fixed.partNotConfirmed, parts.map((part) => part.open))} beside the title${sentence2}.`];
+}
 function limitWords(field, english3) {
   const limits = shortLimits[field];
   const size = [...limits.sentences === void 0 ? [] : [counted(limits.sentences, "sentence", "sentences")], `${String(limits.characters)} characters`].join(" and ");
@@ -44609,7 +44635,6 @@ function shortAsks(review2, scope, language) {
   const limit = (field) => limitWords(field, primary === "en");
   const fixes = having((id) => facts.get(id)?.decision === "fix");
   const asks = having((id) => facts.get(id)?.decision === "ask");
-  const inPart = having((id) => facts.get(id)?.inPart === true);
   return [
     "### The short form of the review",
     "",
@@ -44635,8 +44660,8 @@ function shortAsks(review2, scope, language) {
       "",
       `- \`title\`: the result that a user or an engineer sees, and not the code that causes it. ${limit("title")}.`,
       `- \`problem\`: what goes wrong, for whom, and in which condition. Name a thing from the code by what it does, and give its identifier in parentheses. ${limit("problem")}.`,
-      `- \`unconfirmed\`: the fact that deep-review did not confirm, as a question that the author of the change can answer. ${limit("unconfirmed")}. ${dueFor(having((id) => facts.get(id)?.unconfirmed === true), "No finding needs it, so give null.")}`,
-      ...inPart.length === 0 ? [] : [`- ${inPart.length === 1 ? "The finding" : "The findings"} ${idList(inPart)} ${inPart.length === 1 ? "is" : "are"} confirmed in part. In \`title\`, \`problem\` and \`fix\` or \`ask\`, state as a fact only what is confirmed, and ask in \`unconfirmed\` about the part that is not. The review shows the words "${fixed.partNotConfirmed}" beside the title, and the sentence "${fixed.partNotExamined}" after your text for a part that no verifier examined.`],
+      `- \`unconfirmed\`: the fact that deep-review did not confirm, as a question that the author of the change can answer. ${limit("unconfirmed")}. ${dueFor(having((id) => (facts.get(id)?.unconfirmed ?? null) !== null), "No finding needs it, so give null.")}`,
+      ...inPartLine(review2, ids2, fixed),
       ...fixes.length === 0 ? ["- `fix`: null in each entry, because deep-review decided no fix."] : [
         `- \`fix\`, for a finding decided \`fix\` (${idList(fixes)}), with \`ask\` null. Give:`,
         `  - \`request\`: what to change, as an instruction to the engineer. ${limit("request")}.`,
@@ -44658,7 +44683,7 @@ function shortAsks(review2, scope, language) {
     ""
   ];
 }
-var quoted2, dueFor, commonRules, englishWordsFor, koreanWordsFor;
+var quoted2, formsShown, dueFor, commonRules, englishWordsFor, koreanWordsFor;
 var init_short_asks = __esm({
   "src/review/short-asks.ts"() {
     "use strict";
@@ -44667,7 +44692,9 @@ var init_short_asks = __esm({
     init_language_rules();
     init_markdown();
     init_requests_words();
+    init_state();
     quoted2 = (words2) => words2.map((word2) => `"${word2}"`).join(", ");
+    formsShown = (text3, numbers) => [...new Set(numbers.map((n) => `"${countedText(text3, n)}"`))].join(" or ");
     dueFor = (ids2, none) => ids2.length === 0 ? none : `Give it for ${idList(ids2)}, and give null for each other finding.`;
     commonRules = [
       "- A paragraph has 6 sentences at most and one topic.",
@@ -44770,12 +44797,12 @@ function candidateLines2(candidate, primary, clean, fence) {
     ...noteLines2(candidate.verdict, clean)
   ];
 }
-function partLine({ confirmed, unconfirmed, choices }) {
+function partLine({ confirmed, unconfirmed, choices, choicesByAngle }) {
   const named = (label, candidates) => candidates.length === 0 ? [] : [`${label}: ${idList(candidates.map(({ candidate }) => candidate.id))}`];
   return `    what its candidates establish: ${[
     ...named("confirmed", confirmed),
-    ...named("the problem is there, and a choice remains", choices.filter((resolved) => !withoutKind(resolved))),
-    ...named("PLAUSIBLE, and its evidence says why", choices.filter(withoutKind)),
+    ...named("the problem is there, and a choice remains", choices),
+    ...named("PLAUSIBLE, and its evidence says why", choicesByAngle),
     ...named("not confirmed", unconfirmed)
   ].join("; ")}`;
 }
@@ -44785,7 +44812,7 @@ function explainWords(entry, version2) {
 }
 function findingLines(entry, number5, explained, decision, demand2, clean, fence) {
   const part = confirmedInPart(entry);
-  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : part === null ? entry.resolution.verdict : `${entry.resolution.verdict} in part`;
+  const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : mergedVerdictWords(entry);
   return [
     `#### ${String(number5)}. ${entry.finding.id}: ${explained ?? "context only, not to explain"}`,
     "",
@@ -44870,21 +44897,24 @@ function reportAsks(ids2, report2) {
     report2.refuted.length === 0 ? "No candidate of this review was refuted, so give `refuted` empty." : `Give one line in \`refuted\` for each of these ${counted(report2.refuted.length, "refuted candidate", "refuted candidates")}, by its id, and for no other: ${idList(report2.refuted)}.`
   ];
 }
+function inPartAsks(inPart) {
+  if (inPart.length === 0) return [];
+  return ["", `${inPart.length === 1 ? "This finding is" : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? "it" : "each"}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`];
+}
 function writtenAsks(ids2, left, unconfirmed, inPart) {
   const due = unconfirmed.filter((id) => inPart.includes(id));
+  const source = due.length === 0 ? "as its verifier recorded" : "or is CONFIRMED only in part";
+  const sources = due.length === 0 ? "" : ` ${due.length === unconfirmed.length ? "" : "For a PLAUSIBLE finding, give what its verifier recorded. "}For a finding CONFIRMED in part, follow the paragraph below on its \`unconfirmed\`.`;
   return [
     ids2.length === 0 ? "No finding of this review asks a person to act, so you explain none: give no area and no entry in `findings`." : `Explain these ${counted(ids2.length, "finding", "findings")}, each by its id, with an entry of \`findings\`: ${idList(ids2)}.`,
     "",
     left.length === 0 ? "No finding of this review is left as is, so give `left` empty." : `Give one entry of \`left\` for each of these ${counted(left.length, "finding", "findings")} left as is, by its id, and for no other: ${idList(left)}.`,
     "",
-    unconfirmed.length === 0 ? "No finding you explain has a PLAUSIBLE verdict whose verifier said why it is not CONFIRMED, so give every `unconfirmed` null." : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, "finding", "findings")} is not CONFIRMED, as its verifier recorded, and give it null for every other: ${idList(unconfirmed)}. A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
-    ...inPart.length === 0 ? [] : [
+    unconfirmed.length === 0 ? "No finding you explain has a PLAUSIBLE verdict whose verifier said why it is not CONFIRMED, so give every `unconfirmed` null." : `Say in \`unconfirmed\` why each of these ${counted(unconfirmed.length, "finding", "findings")} is not CONFIRMED, ${source}, and give it null for every other: ${idList(unconfirmed)}.${sources} A finding whose evidence says it is not CONFIRMED and that is not listed here recorded no line of why, so its verdict is shown with no text of yours.`,
+    ...inPartAsks(inPart),
+    ...due.length === 0 ? [] : [
       "",
-      `${inPart.length === 1 ? "This finding is" : `These ${String(inPart.length)} findings are`} CONFIRMED in part: ${idList(inPart)}. The engine merged candidates with one cause into ${inPart.length === 1 ? "it" : "each"}, and at least one of them is not confirmed; the line \`what its candidates establish\` names them. A reader decides on a fix and on a merge from your text, so never state as a fact what only a candidate that is not confirmed claims, also when that candidate is the primary one and the summary of the finding repeats it. In the title, the problem and every other text, state what the other candidates establish, and leave the claim out, or say with it that nobody confirmed it. A candidate whose problem is there and leaves a choice is established: never call it not confirmed.`,
-      ...due.length === 0 ? [] : [
-        "",
-        `Your role prompt gives \`unconfirmed\` only to a PLAUSIBLE finding. The review needs it also for ${due.length === 1 ? "this finding that is" : "these findings that are"} CONFIRMED in part: ${idList(due)}. Say in it which part of the finding is not confirmed, and why: the fact on the line \`not CONFIRMED, a fact not settled\` of a candidate, what the evidence of a candidate with no such line says, or, for a candidate that no verifier examined, that nobody examined what it claims.`
-      ]
+      `Your role prompt gives \`unconfirmed\` only to a PLAUSIBLE finding. The review needs it also for ${due.length === 1 ? "this finding that is" : "these findings that are"} CONFIRMED in part: ${idList(due)}. Say in it which part of the finding is not confirmed, and why: the fact on the line \`not CONFIRMED, a fact not settled\` of a candidate, what the evidence of a candidate with no such line says, or, for a candidate that no verifier examined, that nobody examined what it claims.`
     ]
   ];
 }
@@ -44950,7 +44980,7 @@ function writerTask(state, input2) {
     const answers = checkedWrittenAnswers(state, review2, input2, ids2, [], version2);
     dropped = answers.length === 0 ? [] : mergedForRun(review2, version2, answers).dropped;
     const facts = decisionFactsOf(review2);
-    unconfirmed = ids2.filter((id) => facts.get(id)?.unconfirmed === true);
+    unconfirmed = ids2.filter((id) => (facts.get(id)?.unconfirmed ?? null) !== null);
   } else {
     const answers = checkedAnswers(state, review2, input2, ids2, null);
     dropped = answers.length === 0 ? [] : mergeAnswers(version2, answers, ids2).dropped;
@@ -44964,7 +44994,8 @@ function writerTask(state, input2) {
     `Write every text of your answer in the language ${languageWords(language)}.`,
     "",
     ...writesReview(version2) ? writtenAsks(ids2, left, unconfirmed, inPart) : [
-      ids2.length === 0 ? `No finding of this review asks a person to act, so you explain none: give the conclusion with no action, ${version2 === 1 ? "the account" : "no area"}, and no entry in \`findings\`.` : `Explain these ${counted(ids2.length, "finding", "findings")}, each by its id, with an action of the conclusion and an entry of \`findings\`: ${ids2.join(", ")}. Every other finding below is context, which you explain nowhere.`
+      ids2.length === 0 ? `No finding of this review asks a person to act, so you explain none: give the conclusion with no action, ${version2 === 1 ? "the account" : "no area"}, and no entry in \`findings\`.` : `Explain these ${counted(ids2.length, "finding", "findings")}, each by its id, with an action of the conclusion and an entry of \`findings\`: ${ids2.join(", ")}. Every other finding below is context, which you explain nowhere.`,
+      ...inPartAsks(inPart)
     ],
     ...report2 === null ? [] : ["", ...reportAsks(ids2, report2).flatMap((line, index2) => index2 === 0 ? [line] : ["", line])],
     "",
@@ -45997,7 +46028,7 @@ function findingBlock(state, finding, entry, decision, numbers, scratch) {
     "",
     `### ${String(own2)}. ${said2(firstSentence(entry.finding.summary))}`,
     "",
-    `${statusWords2[finding.status]}. ${capitalized(finding.severity)}, ${resolution.verdict}${confirmedInPart(entry) === null ? "" : " in part"}${resolution.unverified ? ", which no verifier examined" : ""}.`,
+    `${statusWords2[finding.status]}. ${capitalized(finding.severity)}, ${mergedVerdictWords(entry)}${resolution.unverified ? ", which no verifier examined" : ""}.`,
     "",
     ...fields.map((field) => `- ${field}`)
   ];
@@ -50002,27 +50033,27 @@ function problemBlocks(view, finding, say) {
   const paragraphs = say.paragraphs(written.problem);
   return paragraphs.map((paragraph, index2) => [index2 === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
-function partReason(view, finding, { confirmed, unconfirmed, choices }, say, shape) {
+function partReason(view, finding, { confirmed, unconfirmed, choices, choicesByAngle }, say, shape) {
   const { words: words2 } = view;
-  const factsLeft = unconfirmed.flatMap(({ resolution }) => resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]);
+  const reasons = unconfirmed.flatMap((resolved) => recordedReason(resolved) ?? []);
+  const factsLeft = reasons.filter(({ speaker }) => speaker === "verifier");
+  const claims = reasons.filter(({ speaker }) => speaker === "finder");
   const unexamined = unconfirmed.filter(({ resolution }) => resolution.unverified);
-  const before = [...unconfirmed, ...choices].some(withoutKind);
-  const recorded = choices.filter((resolved) => !withoutKind(resolved));
+  const plausible = [...unconfirmed, ...choicesByAngle];
+  const before = plausible.filter(withoutKind);
+  const noReason = (candidates, sentence2, label) => candidates.length === 0 ? [] : [plausible.length === 1 ? sentence2 : factsLine([[label, candidatePlaces(view, candidates)]])];
   const kinds = [...factsLeft.length === 0 ? [] : [words2.unconfirmedKinds.fact], ...unexamined.length === 0 ? [] : [words2.unverifiedMark]];
   const summary = kinds.length === 0 ? words2.inPartSummary : labeledValue(words2.inPartSummary, valueList(kinds));
   const places = factsLine([
     ["CONFIRMED", candidatePlaces(view, confirmed)],
-    ["PLAUSIBLE", candidatePlaces(view, [...unconfirmed, ...choices.filter(withoutKind)])],
-    ...recorded.length === 0 ? [] : [[words2.inPartChoiceLabel, candidatePlaces(view, recorded)]]
+    ["PLAUSIBLE", candidatePlaces(view, plausible)],
+    ...choices.length === 0 ? [] : [[words2.inPartChoiceLabel, candidatePlaces(view, choices)]]
   ]);
   const written = shape === "folded" ? finding.written?.unconfirmed ?? null : null;
   const texts = [
-    ...written !== null ? [paragraphText(sentenceText(say.prose(written)))] : [
-      ...factsLeft.map((text3) => recordedWords(view, "verifier", sentenceText(say.words(text3)))),
-      ...unexamined.map(({ candidate }) => recordedWords(view, "finder", sentenceText(say.words(candidate.summary))))
-    ],
-    ...unexamined.length === 0 ? [] : [words2.inPartUnverified],
-    ...before ? [words2.inPartBefore] : []
+    ...written !== null ? [paragraphText(sentenceText(say.prose(written)))] : [...factsLeft, ...claims].map(({ speaker, text: text3 }) => recordedWords(view, speaker, sentenceText(say.words(text3)))),
+    ...noReason(unexamined, words2.inPartUnverified, words2.inPartUnverifiedLabel),
+    ...noReason(before, words2.inPartBefore, words2.inPartBeforeLabel)
   ];
   return shape === "inline" ? [`**${summary}.** ${[places, ...texts].join(" ")}`] : details(summary, [places], ...texts.map((text3) => [text3]));
 }
@@ -50704,11 +50735,9 @@ function notExaminedSection(view, say) {
   const written = view.notExamined === null ? [] : say.paragraphs(view.notExamined).map((paragraph) => [paragraph]);
   if (count3 === 0 || cut) return { lines: blocks([words2.notExaminedHeading], ...written, items) };
   const entries = view.refuted.map(({ candidate, claim: claim3, why }) => {
-    const location = repositoryLocation(candidate) === null ? null : { path: candidate.file, line: candidate.line };
-    const place = location === null ? words2.noPlace : locationLink(view, location);
     const said2 = claim3 === null ? recordedWords(view, "finder", sentenceText(say.words(candidate.summary))) : sentenceText(say.prose(claim3));
     const refutedBecause = why === null ? factsLine([[words2.evidenceLabel, words2.inReport]]) : `${words2.refutedWhyLabel} ${sentenceText(say.prose(why))}`;
-    return `- ${place}: ${said2} ${refutedBecause}`;
+    return `- ${candidatePlace(view, candidate)}: ${said2} ${refutedBecause}`;
   });
   return { lines: blocks([words2.notExaminedHeading], ...written, items, details(labeledValue(words2.refutedSummary, String(count3)), entries)) };
 }
@@ -50734,7 +50763,7 @@ function severityLine(view) {
 }
 function meaningBlocks(view) {
   const { words: words2, counts } = view;
-  const meanings = [words2.verdictMeanings, ...counts.unverified === 0 ? [] : [words2.unverifiedMeaning], ...view.findings.some((finding) => finding.inPart !== null) ? [words2.inPartMeaning] : [], words2.severityMeanings].join(" ");
+  const meanings = [words2.verdictMeanings, ...counts.unverified === 0 ? [] : [words2.unverifiedMeaning], ...view.findings.some((finding) => finding.inPart !== null && !notShown(finding)) ? [words2.inPartMeaning] : [], words2.severityMeanings].join(" ");
   const risk = view.brief.risk.state === "assessed" ? [[words2.riskMeanings]] : [];
   const needs = view.findings.some((finding) => needOf(finding) !== "nothing") ? [[`- **${words2.waitingLabel}**: ${words2.needMeanings.waiting}`, ...waitingNeeds.map((need2) => `- **${words2.needValues[need2]}**: ${words2.needMeanings[need2]}`)]] : [];
   return [[meanings], ...risk, ...needs];
@@ -50856,6 +50885,7 @@ function leftBlock(view, finding, say) {
   const leave = finding.decision?.decision === "leave" ? finding.decision : null;
   const by = leave?.leave.supersededBy ?? null;
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
+  const restoredInPart = finding.inPart !== null && finding.decision?.decision === "fix" && editsNow(finding);
   const reason = leave === null ? [] : [[words2.reasonLabel, words2.leaveReasons[leave.leave.reason]], ...byFinding === null ? [] : [[words2.supersededByLabel, findingRef(view, byFinding)]]];
   const why = finding.left !== null ? [[`${words2.leftWhyLabel} ${sentenceText(say.prose(finding.left.why))}`]] : leave === null ? [] : [[`${words2.leftWhyLabel} ${recordedWords(view, "decider", say.sentence(leave.grounds))}`]];
   return blocks(
@@ -50873,7 +50903,7 @@ function leftBlock(view, finding, say) {
     ...departureBlocks(view, finding, say, "block", content),
     ...settledFacts(view, finding),
     [verdictLine2(view, finding)],
-    finding.question === null ? [] : unconfirmedReason(view, finding, say, "inline"),
+    finding.question !== null || restoredInPart ? unconfirmedReason(view, finding, say, "inline") : [],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline", content)
   );
 }
@@ -51020,7 +51050,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, rankingLine, firstValues, candidatePlaces, answerNotice, reportCommand, joinedParts, traceLine, fixCommandText, fixCommand, answerCommandText, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, notShownOf, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, rankingLine, firstValues, candidatePlace, candidatePlaces, answerNotice, reportCommand, joinedParts, traceLine, fixCommandText, fixCommand, answerCommandText, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, notShownOf, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -51094,7 +51124,8 @@ var init_pull_request_form = __esm({
       ...finding.inPart === null ? [] : [view.words.inPartVerdict],
       ...verdictMarks(view, finding)
     ];
-    candidatePlaces = (view, candidates) => valueList([...new Set(candidates.map(({ candidate }) => repositoryLocation(candidate) === null ? view.words.noPlace : locationLink(view, { path: candidate.file, line: candidate.line })))]);
+    candidatePlace = (view, candidate) => repositoryLocation(candidate) === null ? view.words.noPlace : locationLink(view, { path: candidate.file, line: candidate.line });
+    candidatePlaces = (view, candidates) => valueList([...new Set(candidates.map(({ candidate }) => candidatePlace(view, candidate)))]);
     answerNotice = (words2, surface) => surface === "comment" ? words2.commentAnswerNotice : words2.blockAnswerNotice;
     reportCommand = (view, finding) => `deep-review report --run ${shortRunId(view.state.id)} --finding ${String(finding)}`;
     joinedParts = (parts) => blocks(parts.status, parts.explanation, parts.decision, parts.evidence, parts.code);
@@ -51336,7 +51367,7 @@ function lookLines(page, say) {
     const recorded = what === null ? [] : [`${fixed.recordedLabel} ${say.sentence(what)}`];
     return [`- ${[fixed.conditions[condition2], `${fixed.unexplainedLabel} ${sentenceText(say.prose(unexplained))}`, ...recorded].join(" ")}`];
   });
-  const accepted = page.shortest ? [] : page.accepted.map((finding) => `- ${filled(fixed.acceptedByTheChange, { n: String(finding.finding.number), severity: finding.finding.severity })} ${acceptedText(page, finding, say)}`);
+  const accepted = page.shortest ? [] : page.accepted.map((finding) => `- ${filled(fixed.acceptedByTheChange, { n: String(finding.finding.number), severity: valueList([finding.finding.severity, ...partWords(page, finding)]) })} ${acceptedText(page, finding, say)}`);
   return [[bold(fixed.looksHeading)], [gradeLine(page)], [...items, ...conditions, ...accepted]];
 }
 function acceptedText(page, finding, say) {
@@ -51539,11 +51570,11 @@ function unconfirmedBlock(page, finding, say) {
   const written = page.short.findings.get(finding.finding.id)?.unconfirmed ?? null;
   if (finding.inPart !== null) {
     const { unconfirmed: parts } = finding.inPart;
-    const unexamined = parts.some(({ resolution }) => resolution.unverified);
-    const recorded = parts.flatMap(({ candidate, resolution }) => resolution.unverified ? [candidate.summary] : resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]);
+    const unexamined = parts.filter(({ resolution }) => resolution.unverified).length;
+    const recorded = parts.flatMap((resolved) => recordedReason(resolved) ?? []);
     if (written === null && recorded.length === 0) return [];
-    const text3 = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map((words2) => say.sentence(words2)).join(" "), say);
-    return unexamined ? [[...text3, fixed.partNotExamined].join(" ")] : text3;
+    const text3 = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map(({ text: words2 }) => say.sentence(words2)).join(" "), say);
+    return unexamined === 0 ? text3 : [[...text3, countedText(fixed.partNotExamined, unexamined)].join(" ")];
   }
   const { unconfirmed } = finding;
   if (checkedOf(finding) !== "not-confirmed" || unconfirmed === null) return [];
@@ -51687,7 +51718,7 @@ function requestsForm(input2) {
     leftOut: { body: order.slice(0, made), comments: cuts }
   };
 }
-var bold, hasChange, asTitle, recordedTitle, requestKinds, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, namesGap, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
+var bold, hasChange, asTitle, recordedTitle, requestKinds, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, namesGap, partWords, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
 var init_requests_form = __esm({
   "src/review/requests-form.ts"() {
     "use strict";
@@ -51715,10 +51746,12 @@ var init_requests_form = __esm({
     unconfirmedFacts = (page) => page.brief.risk.state === "assessed" ? page.brief.risk.unconfirmed : [];
     numbered = (findings) => valueList([...findings].sort((a, b) => a - b).map(String));
     namesGap = (page) => Object.entries(gapCountsOf(page)).some(([kind, count3]) => kind !== "others" && count3 > 0);
-    firstLine2 = ({ fixed }, finding, title) => {
+    partWords = ({ fixed }, finding) => finding.inPart === null ? [] : [countedText(fixed.partNotConfirmed, finding.inPart.unconfirmed.length)];
+    firstLine2 = (page, finding, title) => {
+      const { fixed } = page;
       const n = String(finding.finding.number);
       const name = title === null ? filled(fixed.findingName, { n }) : filled(fixed.findingTitle, { n, title });
-      return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)], ...finding.inPart === null ? [] : [fixed.partNotConfirmed]])})`;
+      return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)], ...partWords(page, finding)])})`;
     };
     codeLine = (page, finding) => finding.placement.location === null ? [] : [filled(page.fixed.codePlace, { place: locationLink(page, finding.placement.location) })];
     labeled = (page, label, written, recorded, say) => [`${bold(label)} ${written === null ? `${page.fixed.recordedLabel} ${recorded()}` : sentenceText(say.prose(written))}`];
@@ -52283,8 +52316,8 @@ function briefJson(brief, local, notShown2, review2) {
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    // Version 12 has no field for a finding that is confirmed in part, here and in `fixes` (PD8 of the unconfirmed part of a merged finding).
-    findings: brief.findings.map(({ inPart: _, ...finding }) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand), reviewValue: reviewValueJson(reviewValueOf(review2, finding.id)) })),
+    // The version names its fields, here and in `fixes`, so a new field of the brief, such as the mark of a finding confirmed in part, does not reach the JSON (PD8 of the unconfirmed part of a merged finding).
+    findings: brief.findings.map((finding) => ({ number: finding.number, id: finding.id, merged: [...finding.merged], severity: finding.severity, verdict: finding.verdict, status: finding.status, summary: finding.summary, origin: originJson(finding.origin), demand: demandJson(finding.demand), reviewValue: reviewValueJson(reviewValueOf(review2, finding.id)) })),
     valuer: valuerJson(review2),
     needs: brief.needs.map((need2) => ({ ...need2, lines: [...need2.lines] })),
     needsLine: brief.needsLine,
@@ -52292,7 +52325,7 @@ function briefJson(brief, local, notShown2, review2) {
     checks: brief.checks.map((check2) => ({ kind: check2.kind, before: check2.before, last: check2.last === null ? null : { ...check2.last }, base: check2.base === null ? null : { ...check2.base }, fault: check2.fault, meaning: check2.meaning, comparedBy: check2.comparedBy })),
     baseChecks: brief.baseChecks,
     base: brief.base,
-    fixes: brief.fixes.map(({ inPart: _, ...fix }) => ({ ...fix, kinds: [...fix.kinds], patches: [...fix.patches] })),
+    fixes: brief.fixes.map((fix) => ({ finding: fix.finding, severity: fix.severity, plausible: fix.plausible, againstRule: fix.againstRule, subject: fix.subject, kinds: [...fix.kinds], patches: [...fix.patches] })),
     notExamined: brief.notExamined.map((gap) => gap.text),
     leftAs: brief.leftAs,
     questions: brief.questions.map((question) => ({
