@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
+import { Checkpoint, evidenceDirectoryName } from '../../src/checkpoint/checkpoint.ts';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
 import { Ledger, ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
@@ -530,6 +530,15 @@ describe('replayDecider', { timeout: 600_000 }, () => {
       await assert.rejects(replay({ output, printTask: true }), (error: unknown) => error instanceof ReplayRefusedError && /^The output directory .* is inside the tree .*, where the decider would read the replay's files and they would read as changes to the tree; give it an output directory outside the tree$/.test(error.message), output);
       assert.ok(!existsSync(output), `nothing was written at ${output}`);
     }
+  });
+
+  it('refuses a checkpoint that holds the ledger alone, and makes no directory in it', async () => {
+    const root = checkpointOf(recordedRows());
+    rmSync(join(root, evidenceDirectoryName), { recursive: true });
+    const output = newDirectory('ledger-alone');
+    await assert.rejects(replay({ checkpoint: root, output, printTask: true }), { name: 'ReplayRefusedError', message: `${root} holds no directory artifacts, so the files that run ${runId} froze cannot be read; give the whole checkpoint directory of the run, not its ledger alone` });
+    assert.deepEqual(readdirSync(root), [ledgerFileName]);
+    assert.ok(!existsSync(output));
   });
 
   it('refuses an output directory inside the recorded checkpoint, or the checkpoint itself, and writes nothing there', async () => {

@@ -1,12 +1,15 @@
 /**
- * Where a replay runs and where it writes, checked before any worker is
- * paid for, as the replays of merge-rank, the decider, the writer, the
- * assessor and the valuer take them.
+ * Where a replay runs, where it writes and where it reads the frozen files
+ * of the run, checked before any worker is paid for. The replays of
+ * merge-rank, the decider, the writer, the assessor and the valuer take
+ * their tree and their output directory from here.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
+import { EvidenceStore } from '../evidence/store.ts';
 import { isInside } from '../paths.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { treeDifferences } from './run.ts';
@@ -32,6 +35,14 @@ export function replayPlaces(state: RunState, options: { readonly tree: string; 
   if (isInside(tree, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the tree ${tree}, ${reads}`);
   if (existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each replay a directory of its own`);
   return { tree, output };
+}
+
+/** The frozen files of the recorded checkpoint at `root`, which holds the run `runId`, as the replays of merge-rank and the decider read them. A checkpoint without the directory of these files is refused. */
+export function recordedEvidence(root: string, runId: string): EvidenceStore {
+  const frozen = join(root, evidenceDirectoryName);
+  // The store makes its directory when there is none, and a replay makes nothing in the recorded checkpoint.
+  if (!existsSync(frozen)) throw new ReplayRefusedError(`${root} holds no directory ${evidenceDirectoryName}, so the files that run ${runId} froze cannot be read; give the whole checkpoint directory of the run, not its ledger alone`);
+  return new EvidenceStore(frozen);
 }
 
 /** Refuse an output directory inside the recorded checkpoint at `root`, which a replay only reads, as the replays of merge-rank and the decider do. */

@@ -15,14 +15,11 @@
  * own workers in a checkpoint of its own under the output directory, and
  * calls real models when given a real runtime.
  */
-import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { Effort, RankedFinding, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
-import { EvidenceStore } from '../evidence/store.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { orderedRanking, taskFor } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
@@ -37,7 +34,7 @@ import { sameAsRecorded, sameAsRecordedLine, type SameAsRecorded } from './compa
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldPrefix } from './fold-prefix.ts';
-import { refuseInsideCheckpoint, replayPlaces } from './places.ts';
+import { recordedEvidence, refuseInsideCheckpoint, replayPlaces } from './places.ts';
 import { compareRankings, rankingFacts, renderRankingComparison, type RankingComparison, type RankingFacts } from './ranking-facts.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
@@ -165,10 +162,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const platform = options.platform ?? process.platform;
   const root = resolve(options.checkpoint);
   const { state, review, scope, ranking: recordedRanking, launch } = foldBeforeRanking(readRecordedRun(root, options.run));
-  const frozen = join(root, evidenceDirectoryName);
-  // The store makes its directory when there is none, and a replay makes nothing in the recorded checkpoint.
-  if (!existsSync(frozen)) throw new ReplayRefusedError(`${root} holds no directory ${evidenceDirectoryName}, so the files that run ${state.id} froze cannot be read; give the whole checkpoint directory of the run, not its ledger alone`);
-  const evidence = new EvidenceStore(frozen);
+  const evidence = recordedEvidence(root, state.id);
 
   const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
   refuseInsideCheckpoint(root, output);
