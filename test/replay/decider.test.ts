@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
+import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
 import { Ledger, ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
 import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
 import { decisionsFileName, factsFileName, readRecordedRun, replayDecider, reviewFileName, type DeciderReplayOptions, type DeciderReplayOutcome } from '../../src/replay/decider.ts';
@@ -12,7 +13,7 @@ import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
-import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
+import { baseEnvironment, fakeClaude, fakeCodex } from '../helpers/launcher.ts';
 import { writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
@@ -77,6 +78,17 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     });
 
   const read = (output: string, name: string): string => readFileSync(join(output, name), 'utf8');
+
+  /** The launch of the first decider that a replay recorded in its own checkpoint. */
+  const launchOf = (output: string): WorkerLaunch => {
+    const replayed = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: '0.0.0-test' });
+    try {
+      const [run] = replayed.ledger.listRuns();
+      return Object.values(replayed.fold(run!.id).workers)[0]!.launch;
+    } finally {
+      replayed.close();
+    }
+  };
 
   it('reads the run up to its decision, never the decisions this engine refuses, and prints the task without launching', async () => {
     // The decisions as the first gate's ledgers hold them, in a shape the fold of this engine refuses.
@@ -243,21 +255,12 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.ok(decider !== undefined, 'the recorded run launched a decider');
     const policyModel = decider.payload.model!;
     const withLaunch = (change: Record<string, unknown>): EventRow[] => original.map(({ row, payload }) => (row === decider.row ? { ...row, payload: JSON.stringify({ ...payload, ...change }) } : row));
-    const launchedDecider = (output: string): { model: string; effort: string; timeoutMs: number; budgetUsd: number | null } => {
-      const replayed = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: '0.0.0-test' });
-      try {
-        const [run] = replayed.ledger.listRuns();
-        return Object.values(replayed.fold(run!.id).workers)[0]!.launch;
-      } finally {
-        replayed.close();
-      }
-    };
     box.script({ decider: { output: deciderAnswer([{}, {}, { decision: 'leave', reason: 'settled', settledFor: ['SWEEP-1'] }]) } });
 
     const recordedOutput = newDirectory('recorded-settings');
     await replay({ checkpoint: checkpointOf(withLaunch({ model: 'claude-recorded-model', effort: 'low', timeoutMs: 123_456, budgetUsd: 1.5 })), output: recordedOutput });
 
-    const launched = launchedDecider(recordedOutput);
+    const launched = launchOf(recordedOutput);
     assert.deepEqual([launched.model, launched.effort, launched.timeoutMs, launched.budgetUsd], ['claude-recorded-model', 'low', 123_456, 1.5]);
     const recordedFacts = JSON.parse(read(recordedOutput, factsFileName)) as { model: string; effort: string; settingsFrom: string };
     assert.deepEqual([recordedFacts.model, recordedFacts.effort, recordedFacts.settingsFrom], ['claude-recorded-model', 'low', 'recorded']);
@@ -265,8 +268,40 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     const otherOutput = newDirectory('policy-settings');
     await replay({ checkpoint: checkpointOf(withLaunch({ runtime: 'codex', model: 'codex-recorded-model' })), output: otherOutput });
 
-    assert.equal(launchedDecider(otherOutput).model, policyModel, 'a decider recorded on another runtime gives the roles\' policy');
+    assert.equal(launchOf(otherOutput).model, policyModel, 'a decider recorded on another runtime gives the roles\' policy');
     assert.equal((JSON.parse(read(otherOutput, factsFileName)) as { settingsFrom: string }).settingsFrom, 'policy');
+  });
+
+  it('runs with the model and the effort that the flags name, and says in the facts and the log which settings they named', async () => {
+    box.script({ decider: { output: deciderAnswer([{}, {}, { decision: 'leave', reason: 'settled', settledFor: ['SWEEP-1'] }]) } });
+    const run = async (change: Partial<DeciderReplayOptions>) => {
+      const output = newDirectory('named');
+      const lines: string[] = [];
+      await replay({ output, ...change, log: (line) => lines.push(line) });
+      const facts = JSON.parse(read(output, factsFileName)) as { model: string; effort: string; settingsFrom: string; named: string[]; roleNote: string };
+      const { model, effort } = launchOf(output);
+      assert.deepEqual([model, effort], [facts.model, facts.effort], 'the facts say what was launched');
+      return { ...facts, log: lines.find((line) => line.startsWith('the decider runs with'))! };
+    };
+    const recorded = await run({});
+    assert.deepEqual([recorded.settingsFrom, recorded.named], ['recorded', []]);
+    assert.ok(recorded.log.endsWith(` on claude ${recorded.model} at effort ${recorded.effort}, as the run's decider ran`), recorded.log);
+    assert.equal(recorded.roleNote, 'The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with the model, effort, timeout and budget of the recorded decider\'s launch.');
+
+    const both = await run({ model: 'other-model', effort: 'max' });
+    assert.deepEqual([both.model, both.effort, both.settingsFrom, both.named], ['other-model', 'max', 'recorded', ['model', 'effort']]);
+    assert.ok(both.log.endsWith(' on claude other-model at effort max (the model and effort as the flags give them), with the other settings as the run\'s decider ran'), both.log);
+    assert.ok(both.roleNote.endsWith(', and with the model and effort that the flags named and the other settings of the recorded decider\'s launch.'), both.roleNote);
+
+    const other = await run({ runtime: 'codex', executableArgs: [fakeCodex], effort: 'medium' });
+    assert.deepEqual([other.effort, other.settingsFrom, other.named], ['medium', 'policy', ['effort']]);
+    assert.notEqual(other.model, recorded.model, 'the model is the one of the policy for that runtime');
+  });
+
+  it('refuses an effort that the runtime does not have, before it writes anything', async () => {
+    const output = newDirectory('effort');
+    await assert.rejects(replay({ output, runtime: 'codex', executableArgs: [fakeCodex], effort: 'max' }), (error: unknown) => error instanceof ReplayRefusedError && /^Runtime codex has no effort max; it has /.test(error.message));
+    assert.ok(!existsSync(output));
   });
 
   it('reads a snapshot of a ledger still open for writing, with the events its write-ahead log holds', () => {

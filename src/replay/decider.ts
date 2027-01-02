@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
-import type { CarriedEntry, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
+import type { CarriedEntry, Effort, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
@@ -30,6 +30,7 @@ import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { briefOf } from '../review/brief.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
+import { listed } from '../review/markdown.ts';
 import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
@@ -49,7 +50,7 @@ import { snapshotLedger } from './ledger-copy.ts';
 import { replayPlaces } from './places.ts';
 import { makeFoldedReplayTrees, replayRelatedScope } from './related.ts';
 import { writeWhole } from './run.ts';
-import { logToolsPath, replayedRole } from './settings.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsNamed } from './settings.ts';
 
 /** The file of the output directory that holds what the gate's metrics read. */
 export const factsFileName = 'facts.json';
@@ -265,6 +266,10 @@ export interface DeciderReplayOptions {
    * recorded no decider launch; otherwise the recorded launch's are kept.
    */
   readonly rolesRoot: string;
+  /** The model to run; by default the recorded decider's on its runtime, and the policy's of `rolesRoot` on another. */
+  readonly model?: string | undefined;
+  /** The effort to run at; by default taken as the model is. */
+  readonly effort?: Effort | undefined;
   /** Write the first attempt's prompt and launch nothing. */
   readonly printTask?: boolean;
   /** The engine version the replay's own checkpoint and the rendered review name. */
@@ -309,13 +314,14 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
-  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: recordedDeciderLaunch(state) });
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: recordedDeciderLaunch(state), model: options.model, effort: options.effort });
+  const named = settingsNamed(options);
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence, output);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []) }, block);
 
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
-  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${adapter.name} ${settings.model} at effort ${settings.effort}, ${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
+  log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${runsOnWords(adapter.name, settings, named)}, ${named.length === 0 ? '' : 'with the other settings '}${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
   logToolsPath(settings, log);
   await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
   const write = (name: string, text: string): string => {
@@ -355,8 +361,9 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     model: settings.model,
     effort: settings.effort,
     settingsFrom: settings.from,
+    named,
     roles: options.rolesRoot,
-    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${settings.from === 'recorded' ? 'the model, effort, timeout and budget of the recorded decider\'s launch' : 'the model, effort, timeout and budget of the roles\' policy, since the run recorded no decider launch on this runtime'}.`,
+    roleNote: `The decider ran with the role prompt above and this engine, not with the roles the run pinned, and with ${named.length === 0 ? 'the model, effort, timeout and budget' : `the ${listed(named)} that the flags named and the other settings`} of ${settings.from === 'recorded' ? 'the recorded decider\'s launch' : 'the roles\' policy, since the run recorded no decider launch on this runtime'}.`,
   };
   if (accepted === null) {
     write(factsFileName, `${JSON.stringify({ ...launch, attempts, accepted: false }, null, 2)}\n`);
