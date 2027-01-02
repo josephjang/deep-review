@@ -2015,12 +2015,12 @@ function areasOf(view: FormView, say: Speaker): { readonly title: string; readon
 /**
  * The short line of a finding (R6 of the status first): its name, a link
  * only to its block or item in the body; in parentheses its severity, its
- * decision, `PLAUSIBLE` and the mark of a finding no verifier examined
- * when they apply, what it needs from a person, and what became of it when
- * an answer or an origin of a person changed it; its title; its place as
- * a link to its line at the head; and where its text is, or the command
- * that prints it when its text is left out. Each part is a fact or the
- * writer's title, so code joins no fact into a sentence.
+ * decision, `PLAUSIBLE`, `CONFIRMED in part` and the mark of a finding no
+ * verifier examined when they apply, what it needs from a person, and what
+ * became of it when an answer or an origin of a person changed it; its
+ * title; its place as a link to its line at the head; and where its text
+ * is, or the command that prints it when its text is left out. Each part
+ * is a fact or the writer's title, so code joins no fact into a sentence.
  */
 function shortLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
