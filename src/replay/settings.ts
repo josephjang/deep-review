@@ -1,6 +1,8 @@
 /**
- * What a replayed worker is launched with. Every replay of one role takes
- * it here, so each answers the same way where a setting comes from.
+ * What a replayed worker is launched with. The replays of the verifiers,
+ * merge-rank, the decider, the writer and the assessor take it here, so
+ * each answers the same way where a setting comes from. The valuer's replay
+ * does not: it always runs with the policy of the roles it is given.
  */
 import type { Effort, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
