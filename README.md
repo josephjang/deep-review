@@ -56,12 +56,13 @@ src/review/              the review: policy, schemas, prompts, planner, controll
                          patches and commit command
 src/review/checks/       the fix pass's checks: the manifest rules that hint the surveyor, running one
 src/replay/              replaying a recorded run's verifiers: the recorded prompt, the samples, their summary,
-                         and their score against labels; replaying its merge-rank, its decider, its writer, its
-                         assessor and its valuer; and reading it again with other settings, decisions or values
+                         and their score against labels; replaying its sweep, its merge-rank, its decider, its
+                         writer, its assessor and its valuer; and reading it again with other settings, decisions
+                         or values
 src/command.ts           the deep-review command: review, config, status, abandon, commit, answer, snapshot, claim
 src/cli.ts               the command's entry point, which the bundle is built from, and of the guard
-scripts/                 build, fixture, smoke, replay and replay score entry points, and the replays of merge-rank, the decider,
-                         the writer, the assessor and the valuer
+scripts/                 build, fixture, smoke, replay and replay score entry points, and the replays of the sweep, merge-rank,
+                         the decider, the writer, the assessor and the valuer
 test/                    node:test suites, mirroring src/
 test/fixtures/checkpoints/  golden checkpoints, one per ledger schema
 test/fixtures/reports/   the report renderer's snapshots
@@ -1373,6 +1374,7 @@ npm run resume-test   # stop a fix run on the fakes at every point, in each way,
 npm run review -- review --runtime claude --last-commit [--fix]   # run the engine from the sources; also status, abandon and commit
 npm run replay -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex>   # a recorded run's verifiers again, real runtimes, by hand
 npm run replay-score -- --results <results.json> --labels <labels.json>   # the replay's samples against labels; calls no model
+npm run replay-sweep -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex> [--model <id>] [--effort <level>] [--verify]   # a recorded run's sweep again, its candidates beside the recorded ones, with the current roles, by hand
 npm run replay-merge-rank -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex> [--model <id>] [--effort <level>]   # a recorded run's merge-rank again, compared with the recorded severities, with the current roles, by hand
 npm run replay-decider -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex> [--model <id>] [--effort <level>]   # a recorded run's decider again, with the current roles, by hand
 npm run replay-writer -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex>   # a recorded run's writer again, at the version of its answer that fits the run, by hand
@@ -1479,6 +1481,12 @@ candidate labeled `unsure` scores no sample. The PLAUSIBLE an unverified
 candidate carries is no verifier's judgment, so it scores nothing for
 its sample, and `summary.md` compares it with no other sample. It reads the two files,
 calls no model and writes only what `--output` names.
+
+`npm run replay-sweep` runs a recorded run's sweep again. The sweep is the last search of a review: after the first candidates are verified, one worker reads the change again and proposes what the finders missed, at most 12 candidates. So a change of its role prompt, its model or its effort can be measured over the same change, without another review. The replay shows two effects together: what the new sweep finds, and which candidates of the recorded sweep it leaves out, as a full list of 12 can do. It reads a copy of the run's ledger up to the answer of its sweep, and builds the task as the sweep phase does, with the role prompt of `--roles`, this checkout's `roles/` by default. It refuses a run that recorded no answer of a sweep and a run from before the survey of the repository. `--tree`, `--output`, `--model`, `--effort` and the settings of the worker are as for `npm run replay-merge-rank` below. An answer that gives no list of candidates, as one with 13 of them, gets one more worker with the same prompt.
+
+Into `--output` it writes the prompt and the answer of each attempt, `comparison.md` for a person and `facts.json`. For each recorded candidate, both say what became of it: its verdict, whether the deduplication folded it into another one, and the severity and the decision of its finding. So a person sees whether a candidate that the new sweep left out mattered. When the run ended before its decisions, or holds an event that this engine cannot read there, the facts say so. The candidates of the two sweeps are matched by place: the same file, and lines at most 5 apart. A match is a hint and no proof that two candidates describe one defect, so the comparison gives both summaries. It names the candidates of each side with no match on the other one.
+
+With `--verify`, the new candidates then go through the deduplication and the verification that follow a sweep in a review, with the steps of the engine, so each one gets a verdict with its evidence. Their workers run with the settings of the recorded workers of these roles, or with those of the policy of `--roles` on another runtime. `--model` and `--effort` do not change them. The tokens, the time and the cost of the sweep and of these checks are given apart, each `null` in `facts.json` and "not reported" in `comparison.md` when the runtime did not report it. `facts.json` also says whether the role prompt, the task and the scope block are the ones that the recorded worker was sent. The command exits 1 when no answer was accepted, and with `--verify` also when a new candidate got no verdict. The recorded checkpoint is only read. It calls real models and costs real money; `--print-task` writes the prompt and the facts of the recorded sweep, and launches nothing.
 
 `npm run replay-merge-rank` runs a recorded run's merge-rank again, the worker that merges the findings with one cause and gives each a severity. So a difference in the severities of two runtimes, two models, two efforts or two role prompts can be measured over the same findings, without another review. It reads a copy of the run's ledger up to its ranking, and builds the task as the merge-rank phase does, with the role prompt of `--roles`, this checkout's `roles/` by default. It refuses a run that recorded no ranking and a run from before the survey of the repository. `--tree` must be a checkout of the repository at the reviewed commit, with the files as the run reviewed them: no change for a run of committed changes, and exactly the uncommitted changes that the run reviewed for a run of those. A tree that differs is refused, and the refusal names each file. The worker runs with the model, effort, timeout, budget and Codex sandbox of the recorded launch on the same runtime, and with those of the policy of `--roles` on another; `--model` and `--effort` replace those two. On each runtime it finds the directories of `tools.path` that the run recorded first on its `PATH`, and the log names them. An answer that the phase would refuse, or a worker that gives none, gets one more worker with the same prompt.
 

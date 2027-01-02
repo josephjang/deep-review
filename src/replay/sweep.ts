@@ -1,0 +1,351 @@
+/**
+ * Replaying a recorded run's sweep, the last search of a review: one
+ * worker reads the change again after the first candidates were verified,
+ * and proposes what the finders missed, up to the limit of one answer. So
+ * a change of its role prompt, its model or its effort can be measured
+ * over the same change and the same verified candidates: what the new
+ * sweep finds, and which candidates of the recorded one it leaves out. The
+ * run's ledger is read up to the answer of its sweep, the task is built
+ * again by this engine as the phase builds it, one worker is launched on
+ * the runtime named, and its answer is checked as the phase checks it. One
+ * that gives no candidates list gets one more worker with the same task.
+ * With `verify`, the new candidates then go through the deduplication and
+ * the verification that follow a sweep.
+ *
+ * A measurement tool, not part of a review: it reads a copy of the
+ * recorded ledger and never writes to the recorded checkpoint, records its
+ * own workers in a checkpoint of its own under the output directory, and
+ * calls real models when given a real runtime.
+ */
+import { join, resolve } from 'node:path';
+import { EvidenceError } from '../checkpoint/errors.ts';
+import type { Effort, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
+import type { RunState } from '../checkpoint/fold.ts';
+import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { conventionsKnown } from '../checkpoint/survey-state.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
+import { parseUnitLabel, unitLabel } from '../review/labels.ts';
+import { capitalized, counted } from '../review/markdown.ts';
+import { contributionOf, taskFor, unitOutputSchema } from '../review/phases.ts';
+import { composeWorkerPrompt } from '../review/prompts.ts';
+import { maxCandidates } from '../review/schemas.ts';
+import { settledWorkers, spendOf } from '../review/spend.ts';
+import { singleUnitKey } from '../review/vocabulary.ts';
+import type { RuntimeRegistry } from '../runtime/registry.ts';
+import { defaultRuntimes } from '../runtime/runtimes.ts';
+import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
+import { recordOf, sameAsRecorded, sameAsRecordedLine, type NotCompared, type SameAsRecorded } from './comparison.ts';
+import { readRecordedRun, type RecordedRun } from './decider.ts';
+import { ReplayRefusedError } from './errors.ts';
+import { foldOnward, foldPrefix, withEvents } from './fold-prefix.ts';
+import { recordedEvidence, replayPlaces } from './places.ts';
+import { withRoleText } from './prompt.ts';
+import { makeFoldedReplayTrees } from './related.ts';
+import { writeWhole } from './run.ts';
+import { logToolsPath, replayedRole, runsOnWords, settingsFacts, type ReplayedSettingsFacts, type ReplaySettings } from './settings.ts';
+import { checkerRoles, checkSweep, isSweepCheck, readerContext, type CheckAttempt, type Checker, type CheckerRole } from './sweep-checks.ts';
+import { compareSweeps, renderSweepComparison, sweepFacts, type SweepComparison, type SweepFacts } from './sweep-facts.ts';
+import { scopeBlockOf } from './writer.ts';
+
+/** The file of the output directory that holds the facts of both sweeps, what became of each candidate, their comparison and what each worker spent. */
+export const sweepFactsFileName = 'facts.json';
+
+/** The file of the output directory that holds the comparison with the recorded sweep, for a person. */
+export const comparisonFileName = 'comparison.md';
+
+/** The role and the unit the replayed worker runs as, those of the sweep phase. */
+const role = 'sweep';
+const unit = { role, phase: role, key: singleUnitKey(role) } as const;
+
+/** A run folded at the answer of its sweep: its state before the answer, which the task is built from, the launch of the worker that gave it, and the run after it. */
+export interface SweptRun {
+  readonly state: RunState;
+  readonly review: ReviewState;
+  readonly scope: ScopeState;
+  readonly launch: WorkerLaunch;
+  /** The run up to its first decisions, or as far towards them as this engine can read, which says what became of each candidate. */
+  readonly after: RunState;
+  /** Why `after` ends before that, or null. */
+  readonly notRead: string | null;
+}
+
+/**
+ * The run folded up to the answer of its sweep and not with it, and what
+ * the run made of its candidates. Refused when the run recorded no answer
+ * of a sweep, when it holds an event this engine cannot read up to that
+ * answer, and when its conventions were never surveyed, which the worker's
+ * prompt gives. What comes after the answer only tells what became of the
+ * recorded candidates, so an event there that this engine cannot read is a
+ * reason in the facts and no refusal.
+ */
+export function foldBeforeSweep(run: RecordedRun): SweptRun {
+  const answered = run.events.findIndex((event) => event.kind === 'candidates.recorded' && (event.payload as { readonly phase?: unknown }).phase === role);
+  if (answered === -1) throw new ReplayRefusedError(`Run ${run.runId} recorded no answer of a sweep, so it has no sweep to replay`);
+  const where = 'before or at the answer of its sweep';
+  const state = foldPrefix(run, run.events.slice(0, answered), where);
+  const swept = foldPrefix(run, run.events.slice(0, answered + 1), where);
+  const { review, scope } = state;
+  if (review === null || scope === null) throw new Error(`Run ${run.runId} recorded the answer of a sweep and holds no review`);
+  if (conventionsKnown(review.survey).status === 'predates-survey') throw new ReplayRefusedError(`Run ${run.runId} was configured before deep-review surveyed a repository, so the prompt of its sweep cannot be built again`);
+  const { workerId } = run.events[answered]!.payload as { readonly workerId: string };
+  const launch = state.workers[workerId]?.launch;
+  if (launch === undefined) throw new ReplayRefusedError(`Run ${run.runId} names worker ${workerId} for its sweep and recorded no launch of it, so what gave the candidates is not known`);
+  const decided = run.events.findIndex((event) => event.kind === 'decisions.recorded');
+  const { state: after, notRead } = foldOnward(swept, run.events.slice(answered + 1, decided === -1 ? undefined : decided + 1));
+  return { state, review, scope, launch, after, notRead };
+}
+
+/** What one checker of the new candidates ran with. */
+export interface CheckerFacts {
+  readonly model: string;
+  readonly effort: Effort;
+  readonly settingsFrom: ReplaySettings['from'];
+  /** Whether its role prompt is to the byte the one that the recorded worker of the role was sent; null when the run launched none or its prompt cannot be read. */
+  readonly rolePromptAsRecorded: boolean | null;
+}
+
+/** What the replay of a run measured. */
+export interface SweepReplayFacts extends ReplayedSettingsFacts {
+  readonly sameAsRecorded: SameAsRecorded | NotCompared;
+  /** The candidates that one answer of a sweep holds at most. */
+  readonly limit: number;
+  /** The recorded sweep: the worker that gave it, what the workers of the phase spent, what its deduplication and its verification spent, or null when no worker ran for them, and its facts. */
+  readonly recorded: Pick<WorkerLaunch, 'workerId' | 'runtime' | 'model' | 'effort'> & {
+    readonly spend: Spend;
+    readonly checksSpend: Spend | null;
+    /** Why some of its candidates have no verdict, severity or decision here, or null when none lacks one. */
+    readonly missing: string | null;
+    readonly sweep: SweepFacts;
+  };
+  /** The launches of the sweep in order; none when the task was only printed. */
+  readonly attempts: readonly AttemptRecord[];
+  /** What these launches spent together; null when nothing was launched. */
+  readonly spend: Spend | null;
+  /** The facts of the new candidates, null when no answer was accepted. Nothing ranks or decides them, so each `finding` is null. */
+  readonly replayed: SweepFacts | null;
+  /** How the new candidates were checked: what each checker ran with, its launches, what they spent, or null when none was needed, and why they stopped before the end, or null. Null when nothing was checked. */
+  readonly checks: { readonly roles: Readonly<Record<CheckerRole, CheckerFacts>>; readonly attempts: readonly CheckAttempt[]; readonly spend: Spend | null; readonly stopped: string | null } | null;
+  readonly comparison: SweepComparison | null;
+}
+
+/** What the replay reads and where it writes, what its launches read, the two settings that a measurement varies, and whether the new candidates are checked. */
+export interface SweepReplayOptions extends LaunchOptions {
+  /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
+  readonly checkpoint: string;
+  /** The id of the run, or the start of it. */
+  readonly run: string;
+  /** A checkout of the repository at the commit the run reviewed, with the files as the run reviewed them: where the workers run. */
+  readonly tree: string;
+  /** A directory that is absent or empty, outside the tree and the recorded checkpoint, for the replay's files and its own checkpoint. */
+  readonly output: string;
+  readonly runtime: string;
+  /** The roles directory whose prompts the replay runs with, in place of the ones the run pinned. Its policy gives the launch settings only on another runtime than the recorded worker ran on. */
+  readonly rolesRoot: string;
+  /** Write the prompt of the first attempt and the facts of the recorded sweep, and launch nothing. */
+  readonly printTask?: boolean;
+  /** Run the deduplication and the verification on the new candidates. */
+  readonly verify?: boolean;
+  readonly runtimes?: RuntimeRegistry;
+  readonly platform?: NodeJS.Platform;
+  /** The model of the sweep; by default the recorded worker's on its runtime, and the policy's of `rolesRoot` on another. The checkers never take it. */
+  readonly model?: string | undefined;
+  /** The effort of the sweep; by default taken as the model is. The checkers never take it. */
+  readonly effort?: Effort | undefined;
+}
+
+/** What `compare` says of the recorded prompt, or why it cannot be read. Only the comparison needs this prompt, so a frozen file that is missing or damaged refuses no replay. */
+function comparedOrReason<T>(compare: () => T): T | NotCompared {
+  try {
+    return compare();
+  } catch (error) {
+    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { notCompared: error.message };
+    throw error;
+  }
+}
+
+/** Why some candidates of the recorded sweep have no verdict, severity or decision, or null when each one that stands has them. */
+function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): string | null {
+  if (sweep.list.every(({ verdict, finding }) => verdict === 'REFUTED' || (finding !== null && finding.decision !== null))) return null;
+  return notRead ?? `run ${after.id} recorded no ${after.review!.ranking === null ? 'ranking' : 'decisions'}`;
+}
+
+/** The checkers of the new candidates: each role as the roles assemble it, with the settings of the last worker of that role in the recorded run, or those of the policy. */
+function checkersOf(swept: SweptRun, evidence: EvidenceStore, role: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): Record<CheckerRole, { readonly checker: Checker; readonly facts: CheckerFacts }> {
+  const { state, after } = swept;
+  return recordOf(checkerRoles, (key) => {
+    const recorded = Object.values(after.workers).map((worker) => worker.launch).findLast((launch) => parseUnitLabel(launch.label)?.role === key) ?? null;
+    const checker = replayedRole({ ...role, role: key, state, recorded });
+    const same = recorded === null ? null : comparedOrReason(() => {
+      const prompt = evidence.read(recorded.prompt).toString('utf8');
+      return withRoleText(prompt, checker.assembled.prompt) === prompt;
+    });
+    const { model, effort, from } = checker.settings;
+    return { checker, facts: { model, effort, settingsFrom: from, rolePromptAsRecorded: typeof same === 'boolean' ? same : null } };
+  });
+}
+
+/** What the checkers of the new candidates run on, in a sentence without its period, for the log and the comparison. */
+const checkersWords = (runtime: string, { deduplication, verifier }: Readonly<Record<CheckerRole, CheckerFacts>>): string => {
+  const words = ({ model, effort, settingsFrom }: CheckerFacts): string => `${runtime} ${model} at effort ${effort} (${settingsFrom === 'recorded' ? 'the settings of the recorded launch' : 'the policy of the roles'})`;
+  return `the deduplication runs on ${words(deduplication)} and each verifier on ${words(verifier)}; --model and --effort set the worker of the sweep only, and not these`;
+};
+
+/** How the new candidates were checked, as the lines of the comparison say it. */
+function checksLines(runtime: string, { roles, stopped }: NonNullable<SweepReplayFacts['checks']>): string[] {
+  const rolePrompts = checkerRoles.map((key) => {
+    const { rolePromptAsRecorded: same } = roles[key];
+    return `that of the ${key} ${same === null ? 'could not be compared with a recorded one' : same ? 'is the recorded one' : 'is not the recorded one'}`;
+  });
+  return [
+    `${capitalized(checkersWords(runtime, roles))}.`,
+    '',
+    `Of the role prompts of these workers, ${rolePrompts.join(', and ')}. A role prompt that differs can change the verdicts of the replayed side alone.`,
+    ...(stopped === null ? [] : ['', `The checks stopped before their end, so some replayed candidates have no verdict: ${stopped}`]),
+  ];
+}
+
+/** The facts of a sweep in one line of the log. */
+const factsLine = ({ candidates, limitReached, folded, verdicts, unverified, notJudged }: SweepFacts): string =>
+  `${counted(candidates, 'candidate', 'candidates')}${limitReached ? ', the limit of one answer' : ''}; ${[`${String(folded)} folded`, ...Object.entries(verdicts).map(([verdict, count]) => `${String(count)} ${verdict}`), `${String(unverified)} unverified`, `${String(notJudged)} with no verdict`].join(', ')}`;
+
+export interface SweepReplayOutcome {
+  readonly facts: SweepReplayFacts;
+  /** Whether the replay gave what it was asked for: the prompt, or an accepted answer, and with `verify` a verdict for each new candidate. */
+  readonly complete: boolean;
+}
+
+/**
+ * Replay the sweep of a recorded run. In order: read the run up to the
+ * answer of its sweep and refuse one that `foldBeforeSweep` refuses;
+ * refuse a checkpoint without the files that the run froze, and an output
+ * directory inside the checkpoint, which is only read; refuse a tree that
+ * does not hold the reviewed commit with the files as the run reviewed
+ * them, and an output directory inside it or holding anything; build the
+ * prompt with the roles given; then, unless only printing the task, launch
+ * up to `maxReplayAttempts` workers, and compare the candidates of an
+ * accepted answer with the recorded ones. With `verify`, these candidates
+ * are then checked as a review checks them. The facts and the comparison
+ * are written before the checks and again after them, so an error in the
+ * checks loses nothing that the sweep was paid for.
+ */
+export async function replaySweep(options: SweepReplayOptions): Promise<SweepReplayOutcome> {
+  const { log } = options;
+  const platform = options.platform ?? process.platform;
+  const root = resolve(options.checkpoint);
+  const swept = foldBeforeSweep(readRecordedRun(root, options.run));
+  const { state, review, scope, launch, after } = swept;
+  const evidence = recordedEvidence(root, state.id, options.output);
+
+  const { tree, output } = replayPlaces(state, options, 'where the worker would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
+
+  const runtimes = options.runtimes ?? defaultRuntimes();
+  const adapter = runtimes.get(options.runtime);
+  const { assembled, settings } = replayedRole({ rolesRoot: options.rolesRoot, platform, role, adapter, state, recorded: launch, model: options.model, effort: options.effort });
+  // Read before the sweep is paid for, so that settings which cannot run refuse the replay and not its checks.
+  const checkers = options.verify === true ? checkersOf(swept, evidence, { rolesRoot: options.rolesRoot, platform, adapter }) : null;
+  const task = taskFor(unit, review);
+  const block = scopeBlockOf(state, scope, tree, evidence, output);
+  const prompt = composeWorkerPrompt(assembled.prompt, { role, phase: unit.phase, unitKey: unit.key, task }, block);
+  const same = comparedOrReason(() => sameAsRecorded({ prompt, task, scopeBlock: block, recorded: launch, state, evidence, tree, output }));
+  const recordedAdapter = runtimes.get(launch.runtime);
+  const sweeps = settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === role);
+  const checks = settledWorkers(after).filter((worker) => isSweepCheck(worker.launch));
+  const recordedSweep = sweepFacts(after.review!);
+  const facts: SweepReplayFacts = {
+    ...settingsFacts(state.id, adapter.name, settings, options.rolesRoot),
+    sameAsRecorded: same,
+    limit: maxCandidates,
+    recorded: {
+      workerId: launch.workerId,
+      runtime: launch.runtime,
+      model: launch.model,
+      effort: launch.effort,
+      spend: spendOf(sweeps, recordedAdapter),
+      checksSpend: checks.length === 0 ? null : spendOf(checks, recordedAdapter),
+      missing: missingOutcomes(swept, recordedSweep),
+      sweep: recordedSweep,
+    },
+    attempts: [],
+    spend: null,
+    replayed: null,
+    checks: null,
+    comparison: null,
+  };
+
+  log(`replaying the sweep of run ${state.id}: read up to sequence ${String(state.lastSequence)}, before the answer of its sweep`);
+  log(`the recorded sweep, by ${launch.runtime} ${launch.model} at effort ${launch.effort}: ${factsLine(recordedSweep)}`);
+  if (facts.recorded.missing !== null) log(`not every recorded candidate has a verdict, a severity and a decision here: ${facts.recorded.missing}`);
+  log(`the worker runs on ${runsOnWords(adapter.name, settings)}, with the other settings ${settings.from === 'recorded' ? 'of the recorded launch' : `of the policy of the roles, since the recorded worker ran on ${launch.runtime}`}`);
+  const checkerFacts = checkers === null ? null : recordOf(checkerRoles, (key) => checkers[key].facts);
+  if (checkerFacts !== null) log(`for the new candidates, ${checkersWords(adapter.name, checkerFacts)}`);
+  logToolsPath(settings, log);
+  log(sameAsRecordedLine(options.rolesRoot, same, 'candidates'));
+  await makeFoldedReplayTrees({ state, scope, recordedRoot: root, output, tree, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log });
+  const write = (name: string, text: string): void => {
+    writeWhole(join(output, name), text);
+  };
+  const writeFacts = (measured: SweepReplayFacts): void => {
+    write(sweepFactsFileName, `${JSON.stringify(measured, null, 2)}\n`);
+  };
+
+  if (options.printTask === true) {
+    write(promptFileName(1), prompt);
+    writeFacts(facts);
+    log(`print task: the prompt of the first attempt, ${String(Buffer.byteLength(prompt, 'utf8'))} bytes, at ${join(output, promptFileName(1))}; nothing was launched${checkers === null ? '' : ', so there are no candidates to check'}`);
+    return { facts, complete: true };
+  }
+
+  const { attempts: launched, accepted, spend } = await runAttempts({
+    options,
+    runtimes,
+    adapter,
+    platform,
+    settings,
+    state,
+    tree,
+    output,
+    label: unitLabel(role, unit.phase, unit.key),
+    outputSchema: unitOutputSchema(unit, review),
+    promptOf: () => prompt,
+    // The run with the new candidates in place of the recorded ones, as the phase would record them. This answer freezes no file, so nothing is written to the recorded store.
+    check: (_answer, receipt) => withEvents(state, contributionOf(unit, receipt, readerContext(state, tree, evidence, log)), options.engine),
+    write,
+  });
+  const attempts = launched.map(attemptRecord);
+  if (accepted === null) {
+    const failed: SweepReplayFacts = { ...facts, attempts, spend };
+    writeFacts(failed);
+    log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so there are no candidates to compare`);
+    return { facts: failed, complete: false };
+  }
+
+  /** Write the facts and the comparison of the new sweep as `replayedRun` holds it. */
+  const measure = (replayedRun: RunState, checked: SweepReplayFacts['checks']): SweepReplayFacts => {
+    const replayed = sweepFacts(replayedRun.review!);
+    const comparison = compareSweeps(recordedSweep.list, replayed.list);
+    const measured: SweepReplayFacts = { ...facts, attempts, spend, replayed, checks: checked, comparison };
+    writeFacts(measured);
+    write(comparisonFileName, renderSweepComparison(
+      state.id,
+      { ...facts.recorded, facts: recordedSweep },
+      { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, checksSpend: checked?.spend ?? null },
+      comparison,
+      { same, recordedMissing: facts.recorded.missing, checks: checked === null ? null : checksLines(adapter.name, checked) },
+    ));
+    return measured;
+  };
+  const found = measure(accepted.value, null);
+  log(`the replayed sweep: ${factsLine(found.replayed!)}`);
+  if (checkers === null || checkerFacts === null) return { facts: found, complete: true };
+
+  const { state: checkedRun, attempts: checkAttempts, spend: checksSpend, stopped } = await checkSweep({
+    options, runtimes, adapter, platform, tree, output, write,
+    checkers: recordOf(checkerRoles, (key) => checkers[key].checker),
+    state: accepted.value,
+    scopeBlock: block,
+  });
+  const verified = measure(checkedRun, { roles: checkerFacts, attempts: checkAttempts, spend: checksSpend, stopped });
+  log(`the replayed sweep, checked: ${factsLine(verified.replayed!)}`);
+  if (stopped !== null) log(`the checks stopped before their end: ${stopped}`);
+  return { facts: verified, complete: verified.replayed!.unverified + verified.replayed!.notJudged === 0 };
+}

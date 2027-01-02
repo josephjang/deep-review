@@ -1,8 +1,9 @@
 /**
- * What the replays of merge-rank and the decider share to compare a replay
- * with the recorded worker: which parts of the prompt are the recorded
- * ones, the builder of the records that both count in, and the parts of
- * the comparison as Markdown that do not depend on what the role answers.
+ * What the replays of the sweep, merge-rank and the decider share to
+ * compare a replay with the recorded worker: which parts of the prompt are
+ * the recorded ones, the builder of the records that they count in, and
+ * the parts of the comparison as Markdown that do not depend on what the
+ * role answers.
  */
 import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';

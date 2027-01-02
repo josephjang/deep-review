@@ -1,0 +1,197 @@
+/**
+ * The deduplication and the verification that follow a sweep in a review,
+ * for the candidates of a replayed one. The planner of the engine decides
+ * each step, so the units, the attempts of each and what follows a failure
+ * are those of a review. What a worker answers is checked and folded as in
+ * a review too, but in memory: the workers alone are recorded, in the
+ * checkpoint of the replay.
+ */
+import { join } from 'node:path';
+import { Checkpoint, type NewEvent } from '../checkpoint/checkpoint.ts';
+import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
+import type { RunState } from '../checkpoint/fold.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
+import { noCheckSettings } from '../review/checks/discover.ts';
+import { writtenVersion } from '../review/event-versions.ts';
+import { parseUnitLabel, unitLabel } from '../review/labels.ts';
+import { contributionOf, taskFor, unitOutputSchema, type ContributionContext } from '../review/phases.ts';
+import { composeWorkerPrompt } from '../review/prompts.ts';
+import { settledWorkers, spendOf } from '../review/spend.ts';
+import { nextStep, type Live, type Unit } from '../review/steps.ts';
+import { rawMatch } from '../review/tree.ts';
+import { unitName, type Phase } from '../review/vocabulary.ts';
+import type { AssembledRole } from '../roles/assemble.ts';
+import type { RuntimeAdapter } from '../runtime/adapter.ts';
+import type { RuntimeRegistry } from '../runtime/registry.ts';
+import { attemptLine, attemptRecord, launchReplayWorker, workerEnvironment, type AttemptRecord, type Checked, type LaunchOptions } from './attempts.ts';
+import { withEvents } from './fold-prefix.ts';
+import { replayCheckpointDirectoryName, treeDifferences } from './run.ts';
+import type { ReplaySettings } from './settings.ts';
+
+/** The roles that check the candidates of a sweep. */
+export const checkerRoles = ['deduplication', 'verifier'] as const;
+export type CheckerRole = (typeof checkerRoles)[number];
+
+/** The phases that check them, which run after the sweep and before the merge. */
+const checkPhases: readonly Phase[] = ['sweep-deduplication', 'sweep-verification'];
+
+/** Whether a launch is one of a worker that checked the candidates of a sweep. */
+export function isSweepCheck(launch: WorkerLaunch): boolean {
+  const unit = parseUnitLabel(launch.label);
+  return unit !== null && checkPhases.includes(unit.phase);
+}
+
+/** A checker as the roles assemble it, and what it is launched with. */
+export interface Checker {
+  readonly assembled: AssembledRole;
+  readonly settings: ReplaySettings;
+}
+
+/** What the checks of a sweep run with. */
+export interface SweepChecksInput {
+  readonly options: LaunchOptions;
+  readonly runtimes: RuntimeRegistry;
+  readonly adapter: RuntimeAdapter;
+  readonly platform: NodeJS.Platform;
+  readonly checkers: Readonly<Record<CheckerRole, Checker>>;
+  /** The run with the candidates of the replayed sweep recorded, its sweep still running. */
+  readonly state: RunState;
+  readonly tree: string;
+  readonly output: string;
+  /** The scope block of the sweep, which is that of these workers too. */
+  readonly scopeBlock: string;
+  /** Write a file of the output directory. */
+  readonly write: (name: string, text: string) => void;
+}
+
+/** One worker that checked candidates: an attempt of its unit, which its key names, such as `sweep-verification:g1`. */
+export interface CheckAttempt extends AttemptRecord {
+  readonly unit: string;
+}
+
+/** What the checks gave. */
+export interface SweepChecks {
+  /** The run as the checks left it, each candidate with what became of it. */
+  readonly state: RunState;
+  readonly attempts: readonly CheckAttempt[];
+  /** What the workers spent together, or null when no candidate needed one. */
+  readonly spend: Spend | null;
+  /** Why the checks stopped before their end, as a review would stop, or null. */
+  readonly stopped: string | null;
+}
+
+/** The files of the output directory with the prompt and the answer of a checker's attempt. */
+export const checkFileNames = (unit: Pick<Unit, 'phase' | 'key'>, attempt: number): { readonly prompt: string; readonly answer: string } => {
+  const name = `${unit.phase}${unit.key === unit.phase ? '' : `-${unit.key}`}-attempt-${String(attempt)}`;
+  return { prompt: `${name}-prompt.md`, answer: `${name}-answer.json` };
+};
+
+/** What recording the answer of a worker that only reads needs, such as the sweep and its checkers. */
+export const readerContext = (state: RunState, worktree: string, evidence: EvidenceStore, log: (line: string) => void): ContributionContext => ({
+  state,
+  worktree,
+  evidence,
+  match: rawMatch,
+  claims: null,
+  log,
+  survey: () => {
+    throw new Error('A replay of a sweep runs no surveyor');
+  },
+  claimsLost: false,
+});
+
+/**
+ * Check the candidates of a replayed sweep. The planner is asked for the
+ * next step until it starts the phase after the verification, or blocks as
+ * a review would, for example when the deduplication failed twice. The run
+ * budget of the recorded run does not apply, since the replay is no part of
+ * that run. An error that is no failure of a worker, such as a preflight
+ * that fails, ends the checks once the workers in flight have ended.
+ */
+export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> {
+  const { options, adapter, platform, tree, write } = input;
+  const replay = Checkpoint.open(join(input.output, replayCheckpointDirectoryName), { engine: options.engine });
+  try {
+    const run = replay.createRun({ worktree: tree });
+    const environment = workerEnvironment(input.state, options, platform);
+    let state: RunState = { ...input.state, review: { ...input.state.review!, limits: { ...input.state.review!.limits, runBudgetUsd: null } } };
+    const record = (...events: NewEvent[]): void => {
+      state = withEvents(state, events, options.engine);
+    };
+    const attempts: CheckAttempt[] = [];
+    const inFlight = new Map<string, Promise<void>>();
+    const errors: unknown[] = [];
+
+    const check = async (unit: Unit): Promise<void> => {
+      const { assembled, settings } = input.checkers[unit.role as CheckerRole];
+      const review = state.review!;
+      const attempt = (review.units[unit.phase][unit.key]?.failures.length ?? 0) + 1;
+      const task = taskFor(unit, review, { readerScratch: adapter.capabilities.readOnlyScratch });
+      const prompt = composeWorkerPrompt(assembled.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task }, input.scopeBlock);
+      const files = checkFileNames(unit, attempt);
+      write(files.prompt, prompt);
+      const { receipt, spend } = await launchReplayWorker(replay, run.id, { options, runtimes: input.runtimes, adapter, platform, settings, environment, label: unitLabel(unit.role, unit.phase, unit.key), prompt, outputSchema: unitOutputSchema(unit, review), shell: true });
+      if (receipt.output !== null) write(files.answer, `${JSON.stringify(receipt.output, null, 2)}\n`);
+      // A verdict that cites a run is checked against the scratch directory of its worker, which only the checkpoint of the replay records.
+      const events = contributionOf(unit, receipt, readerContext({ ...state, workers: replay.fold(run.id).workers }, tree, replay.evidence, options.log));
+      const failure = events.find((event) => event.kind === 'attempt.failed')?.payload as { readonly reason: string } | undefined;
+      const checked: Checked<null> = failure === undefined ? { kind: 'accepted', value: null } : { kind: receipt.outcome === 'completed' ? 'refused' : 'failed', reason: failure.reason };
+      attempts.push({ unit: unitName(unit.phase, unit.key), ...attemptRecord({ attempt, workerId: receipt.workerId, checked, spend }) });
+      options.log(`${unitName(unit.phase, unit.key)}, ${attemptLine(attempt, checked, spend)}`);
+      record(...events);
+    };
+
+    const live = (): Live => ({ running: new Set(inFlight.keys()), spend: { usd: null, charged: 0, lost: 0 }, evidencePath: (reference) => replay.evidence.pathOf(reference), checkSettings: noCheckSettings, claimsLost: null });
+    let stopped: string | null = null;
+    for (let done = false; !done;) {
+      if (errors.length > 0) {
+        await Promise.all(inFlight.values());
+        throw errors[0];
+      }
+      const step = nextStep(state.review!, live());
+      switch (step.kind) {
+        case 'start-phase':
+          if (checkPhases.includes(step.phase)) record({ kind: 'phase.started', version: writtenVersion('phase.started', [step.phase]), payload: { phase: step.phase, attempt: step.attempt } });
+          else done = true;
+          break;
+        case 'check-worktree':
+          // The replay compared the tree with the recorded scope before its first worker, and does so again after the last one.
+          record({ kind: 'worktree.checked', version: writtenVersion('worktree.checked', [step.phase], { moment: step.moment }), payload: { phase: step.phase, attempt: step.attempt, moment: step.moment, drifted: false, files: [], head: null, strays: [] } });
+          break;
+        case 'plan-verification':
+          record({ kind: 'verification.planned', version: 1, payload: { phase: step.phase, groups: step.groups } });
+          break;
+        case 'launch':
+          for (const unit of step.units) {
+            const name = unitName(unit.phase, unit.key);
+            inFlight.set(name, check(unit).catch((error: unknown) => void errors.push(error)).finally(() => void inFlight.delete(name)));
+          }
+          break;
+        case 'await':
+          await Promise.race(inFlight.values());
+          break;
+        case 'degrade':
+          for (const degradation of step.degradations) {
+            if (degradation.kind !== 'group.unverified') throw new Error(`The checks of a sweep met ${degradation.kind}`);
+            options.log(`group ${degradation.groupId} of the verification is unverified: ${degradation.reason}`);
+            record({ kind: 'group.unverified', version: 1, payload: { phase: degradation.phase, groupId: degradation.groupId, reason: degradation.reason } });
+          }
+          break;
+        case 'finish-phase':
+          record({ kind: 'phase.finished', version: writtenVersion('phase.finished', [step.phase]), payload: { phase: step.phase, attempt: step.attempt, outcome: step.outcome, blocker: step.blocker } });
+          break;
+        case 'blocked':
+          stopped = step.blocker.detail;
+          done = true;
+          break;
+        default:
+          throw new Error(`The checks of a sweep met the step ${step.kind}`);
+      }
+    }
+    const changes = treeDifferences(input.state, tree);
+    if (changes.length > 0) options.log(`the workers that checked the candidates left the tree changed: ${changes.join('; ')}`);
+    return { state, attempts, spend: attempts.length === 0 ? null : spendOf(settledWorkers(replay.fold(run.id)), adapter), stopped };
+  } finally {
+    replay.close();
+  }
+}
