@@ -13,7 +13,7 @@ import { decisionCountsOf } from '../../src/review/pull-request-view.ts';
 import type { WriterOutputV4 } from '../../src/review/schemas.ts';
 import type { ChangeMessages } from '../../src/review/tasks.ts';
 import { hasCore, writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
-import { askDecision, decidedOf, decisions, departure, mergeRanked, withBaseChecks, withCitedRuns, withCoreForm, withDocumentationStep, withPullRequest, worker, type History } from '../helpers/review-history.ts';
+import { askDecision, decidedOf, decisions, departure, mergeRanked, withBaseChecks, withCitedRuns, withCoreForm, withDocumentationStep, withMergedConfirmed, withPullRequest, worker, type History } from '../helpers/review-history.ts';
 
 // The checks of the writer's answer of version 4 (R2, R3, PD11, TD2, TD7, TD8 of the review in the writer's words).
 
@@ -64,8 +64,8 @@ function goodAnswer(): WriterOutputV4 {
   };
 }
 
-const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: false };
-const askFacts: DecisionFacts = { decision: 'ask', departs: false, options: 2, unconfirmed: false };
+const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: false, inPart: false };
+const askFacts: DecisionFacts = { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false };
 
 function input(decided: Readonly<Record<string, DecisionFacts>> = {}): WrittenAnswerCheckInput {
   return {
@@ -270,9 +270,9 @@ describe('what the run holds an answer of version 4 to', () => {
   it('gives each finding to explain its decision as decided, with its departure, the count of its options and whether its verdict records why it is not confirmed', () => {
     const review = decidedRun([{ ...decisions[0], departure }, askDecision('SWEEP-1', true)]);
     assert.deepEqual([...decisionFactsOf(review)], [
-      ['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: false }],
-      ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false }],
-    ], 'SWEEP-1 is PLAUSIBLE with no verifier, so nothing records why it is not confirmed');
+      ['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: true, inPart: true }],
+      ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }],
+    ], 'RIPPLE-1 is confirmed in part, since no verifier examined SWEEP-2; SWEEP-1 is PLAUSIBLE with no verifier, so nothing records why it is not confirmed');
     assert.deepEqual(findingsLeftAsIs(review), []);
   });
 
@@ -350,8 +350,8 @@ describe('the writer\'s task of an answer of version 4 (R2, R6, TD6 of the revie
   const evidence = new EvidenceStore(join(directory, 'evidence'));
   const messages: ChangeMessages = { kind: 'read', messages: [{ commit: 'f'.repeat(40), message: 'Accept an empty file' }], withTree: false };
   const input: WriterTaskInput = { worktree: join(directory, 'no-repository'), evidence, machine: { worktree: '/repo', checkpoint: '/repo/.git/deep-review-checkpoint', gitCommon: '/repo/.git', engine: '/opt/deep-review', scratch: [], environment: {}, home: '/home/me', rootEntries: ['home', 'opt', 'repo'] }, commitMessages: messages, version: 4 };
-  /** The decided run of a pull request, configured at version 12, while its explanation runs: RIPPLE-1 a fix, SWEEP-1 left as is. */
-  const running = (): History => withCoreForm(withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(mergeRanked(), decisions), null))))).start('explanation');
+  /** The decided run of a pull request, configured at version 12, while its explanation runs: RIPPLE-1 a fix, SWEEP-1 left as is; by default both candidates of RIPPLE-1 are CONFIRMED. */
+  const running = (merged = withMergedConfirmed(mergeRanked())): History => withCoreForm(withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(merged, decisions), null))))).start('explanation');
 
   it('asks for the findings to explain and the findings left as is, gives the counts by decision and each gap as data, and asks for the parts of version 4', () => {
     const task = writerTask(running().fold(), input);
@@ -361,7 +361,8 @@ describe('the writer\'s task of an answer of version 4 (R2, R6, TD6 of the revie
     assert.match(task, /^#### 2\. SWEEP-1: left as is: give it a title and a reason in `left`, and explain it nowhere else$/m);
     assert.match(task, /^### The counts of the run\n\nThe engine's counts, [^\n]*\n\n- candidates the review passes raised: \d+$/m);
     assert.match(task, /^- findings deep-review decided to fix: 1\n- of them, fixes against a written rule: 0\n- findings deep-review asks the author about: 0\n- findings deep-review decided to leave as is: 1$/m);
-    assert.match(task, /^### What the review did not examine\n\nEach gap as the engine records it, [^\n]*\n\n- a review pass that did not run: the footguns pass; [^\n]*\n- no verifier examined: finding 2; candidates merged into finding 1$/m);
+    assert.match(task, /^### What the review did not examine\n\nEach gap as the engine records it, [^\n]*\n\n- a review pass that did not run: the footguns pass; [^\n]*\n- no verifier examined: finding 2$/m);
+    assert.match(writerTask(running(mergeRanked()).fold(), input), /^- no verifier examined: finding 2; candidates merged into finding 1$/m);
     assert.match(task, /^### The commit messages of the change$/m, 'version 4 keeps the core of version 3');
     assert.match(task, /Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them\.$/);
     assert.doesNotMatch(task, /an action of the conclusion/);
