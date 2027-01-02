@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
 import { Ledger, ledgerFileName, type EventRow } from '../../src/checkpoint/ledger.ts';
 import { answerFileName, promptFileName } from '../../src/replay/attempts.ts';
-import { decisionsFileName, factsFileName, readRecordedRun, replayDecider, reviewFileName, type DeciderReplayOptions, type DeciderReplayOutcome } from '../../src/replay/decider.ts';
+import { comparisonFileName, decisionsFileName, factsFileName, readRecordedRun, replayDecider, reviewFileName, type DeciderReplayFacts, type DeciderReplayOptions, type DeciderReplayOutcome } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
@@ -18,16 +19,23 @@ import { writeRecordedCheckpoint } from '../helpers/recorded-checkpoint.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
+const replayScript = resolve(import.meta.dirname, '../../scripts/replay-decider.ts');
+
 /** The choice the verifier of SWEEP-1 leaves to the author. */
 const sweepChoice = 'Either inline other() into its one caller, or keep it as a function of its own.';
 
+/** The answer of the recorded decider: two fixes, of which that of SCAN-2 records no rejected alternative, and SWEEP-1 left as outside the change. */
+const recordedAnswer = deciderAnswer([{}, { rejected: false }, { decision: 'leave', reason: 'outside-change-not-regression' }]);
+
 /**
  * The recorded review: reviewScript's, ranked SCAN-1, SCAN-2 and SWEEP-1,
- * whose verifier names a choice for the author, decided by the recorded
- * decider as two fixes and a finding left as outside the change.
+ * whose verifier names a choice for the author, with the effects `wrong`,
+ * `none` and one that the reason does not give.
  */
 const recordedScript: Script = {
   ...reviewScript,
+  'merge-rank': { output: { findings: ['Effect `wrong`: a. Reach `rare`: b. Recovery `needs-fix`: c.', 'Effect `none`: a. Reach `rare`: b. Recovery `needs-fix`: c.', 'A cleanup.'].map((reason, index) => ({ primary: index, members: [], severity: 'minor', summary: `finding [${String(index)}]`, reason })) } },
+  decider: { output: recordedAnswer, costUsd: 0.25 },
   'verifier:sweep-verification:g1': { output: { verdicts: [{ index: 0, verdict: 'PLAUSIBLE', evidence: 'other() has one caller', basis: 'traced', runs: [], unconfirmed: { kind: 'choice', text: 'whether other() stays a function is a choice of shape' }, authorChoice: sweepChoice }] } },
 };
 
@@ -79,6 +87,8 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
   const read = (output: string, name: string): string => readFileSync(join(output, name), 'utf8');
 
+  const factsOf = (output: string): DeciderReplayFacts => JSON.parse(read(output, factsFileName)) as DeciderReplayFacts;
+
   /** The launch of the first decider that a replay recorded in its own checkpoint. */
   const launchOf = (output: string): WorkerLaunch => {
     const replayed = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: '0.0.0-test' });
@@ -99,7 +109,10 @@ describe('replayDecider', { timeout: 600_000 }, () => {
 
     const outcome = await replay({ checkpoint: root, run: runId.slice(0, 8), output, printTask: true });
 
-    assert.deepEqual(outcome, { runId, attempts: [], decisions: null, review: null });
+    assert.deepEqual(outcome, { runId, attempts: [], decisions: null, review: null, comparison: null });
+    const { recorded, sameAsRecorded } = factsOf(output);
+    assert.deepEqual([recorded!.decisions, sameAsRecorded], [null, { rolePrompt: true, task: true, scopeBlock: true }], 'the decisions are missing from the facts and stop nothing');
+    assert.match(recorded!.noDecisions!, /decisions/);
     const prompt = read(output, promptFileName(1));
     assert.match(prompt, /^Role: decider\nUnit: decision\nPhase: decision$/m);
     assert.match(prompt, /numbered \[0\] to \[2\]/);
@@ -302,6 +315,122 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     const output = newDirectory('effort');
     await assert.rejects(replay({ output, runtime: 'codex', executableArgs: [fakeCodex], effort: 'max' }), (error: unknown) => error instanceof ReplayRefusedError && /^Runtime codex has no effort max; it has /.test(error.message));
     assert.ok(!existsSync(output));
+  });
+
+  it('counts the recorded decisions and says which parts of the prompt are the recorded ones, with no worker and no change to the recorded checkpoint', async () => {
+    const root = checkpointOf(recordedRows());
+    const before = directoryContents(root);
+    const output = newDirectory('print-facts');
+    const lines: string[] = [];
+
+    await replay({ checkpoint: root, output, printTask: true, log: (line) => lines.push(line) });
+
+    assert.deepEqual(readdirSync(output).sort(), [promptFileName(1), factsFileName].sort());
+    const facts = factsOf(output);
+    assert.deepEqual([facts.accepted, facts.attempts, facts.spend, facts.replayed, facts.comparison, 'roleNote' in facts], [false, [], null, null, null, false]);
+    assert.deepEqual(facts.sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
+    assert.deepEqual(facts.effectsNotRead, [{ finding: 3, id: 'SWEEP-1', severity: 'minor', effect: { kind: 'not-read', named: [] } }]);
+    const { decisions, noDecisions, spend, toldOfRefusal, runtime } = facts.recorded!;
+    assert.deepEqual([runtime, noDecisions, toldOfRefusal, spend.workers, spend.costUsd, spend.inputTokens], ['claude', null, false, 1, 0.25, 7]);
+    assert.deepEqual(decisions!.decisions, { fix: 2, leave: 1, ask: 0 });
+    assert.deepEqual(decisions!.leaveReasons, { 'outside-change-not-regression': 1, superseded: 0, intended: 0, settled: 0 });
+    assert.deepEqual(decisions!.bySeverity.minor, { fix: 2, leave: 1, ask: 0 });
+    assert.deepEqual([decisions!.byEffect.wrong, decisions!.byEffect.none, decisions!.byEffect.notRead], [{ fix: 1, leave: 0, ask: 0 }, { fix: 1, leave: 0, ask: 0 }, { fix: 0, leave: 1, ask: 0 }]);
+    assert.deepEqual(decisions!.effectNone, { findings: 1, fixed: 1, withoutRejected: { count: 1, ids: ['SCAN-2'] } });
+    assert.ok(lines.some((line) => line.startsWith('the recorded decisions, by claude ') && line.endsWith(': 3 findings, 2 fix, 1 leave, 0 ask; a fix for 1 of the 1 with the effect none, 1 of these with no rejected alternative; the effect of 1 is not read')), lines.join('\n'));
+    assert.deepEqual(directoryContents(root), before, 'no file of the recorded checkpoint was made, written or removed');
+  });
+
+  it('counts the replayed decisions beside the recorded ones and writes their comparison, on another runtime that reports no cost', async () => {
+    box.script({ decider: { output: deciderAnswer([{}, { decision: 'leave', reason: 'settled' }, { decision: 'ask' }]) } });
+    const output = newDirectory('compared');
+
+    const outcome = await replay({ output, runtime: 'codex', executableArgs: [fakeCodex], model: 'model-b' });
+
+    assert.equal(outcome.comparison, join(output, comparisonFileName));
+    const facts = factsOf(output);
+    assert.deepEqual([facts.recorded!.decisions!.decisions, facts.replayed!.decisions], [{ fix: 2, leave: 1, ask: 0 }, { fix: 1, leave: 1, ask: 1 }]);
+    assert.deepEqual(facts.replayed!.effectNone, { findings: 1, fixed: 0, withoutRejected: { count: 0, ids: [] } });
+    assert.deepEqual(facts.comparison!.changed.map(({ id, recorded, replayed }) => [id, recorded, replayed]), [
+      ['SCAN-2', { decision: 'fix', leave: null }, { decision: 'leave', leave: 'settled' }],
+      ['SWEEP-1', { decision: 'leave', leave: 'outside-change-not-regression' }, { decision: 'ask', leave: null }],
+    ]);
+    assert.deepEqual([facts.spend!.workers, facts.spend!.costUsd, facts.attempts[0]!.costUsd, typeof facts.attempts[0]!.inputTokens], [1, null, null, 'number']);
+    const comparison = read(output, comparisonFileName).split('\n');
+    for (const line of [
+      '- Finding 2 (SCAN-2), minor, effect none: `fix` to `leave` as `settled`.',
+      '- Finding 3 (SWEEP-1), minor, effect not read: `leave` as `outside-change-not-regression` to `ask`.',
+      '| USD | 0.25 | not reported |',
+    ]) assert.ok(comparison.includes(line), `${line}\n\n${comparison.join('\n')}`);
+  });
+
+  it('says in the facts, the comparison and the log that a changed role prompt is not the recorded one', async () => {
+    const roles = newDirectory('roles');
+    cpSync(box.rolesRoot, roles, { recursive: true });
+    appendFileSync(join(roles, 'fragments', 'decider-rubric.md'), '\nOne more sentence of the rubric.\n');
+    box.script({ decider: { output: recordedAnswer } });
+    const output = newDirectory('other-roles');
+    const lines: string[] = [];
+
+    await replay({ output, rolesRoot: roles, log: (line) => lines.push(line) });
+
+    assert.deepEqual(factsOf(output).sameAsRecorded, { rolePrompt: false, task: true, scopeBlock: true });
+    assert.match(read(output, comparisonFileName), /^The role prompt of the replay is not the recorded one, its task, .*, is the recorded one, and its scope block, .*, is the recorded one, apart from the paths\.$/m);
+    assert.ok(lines.includes(`the role prompt of ${roles} is not the one the recorded worker was sent, the task with its findings is the same, and the scope block, its paths aside, is the same`), lines.join('\n'));
+  });
+
+  it('says that the recorded decider was told of a refusal, and compares the task with the one of the decider before it', async () => {
+    const refused = new ReviewSandbox();
+    try {
+      // The check refuses a superseded finding that names itself.
+      refused.script({ ...reviewScript, decider: [{ output: deciderAnswer([{ decision: 'leave', reason: 'superseded', supersededBy: 0 }, {}, {}]), costUsd: 0.5 }, { output: deciderAnswer([{}, {}, {}]), costUsd: 0.25 }] });
+      reportText(await refused.review('claude'));
+      const output = newDirectory('told');
+
+      await replay({ checkpoint: refused.checkpoint.root, run: refused.run().id, tree: refused.repo, rolesRoot: refused.rolesRoot, output, printTask: true });
+
+      const { recorded, sameAsRecorded } = factsOf(output);
+      assert.deepEqual([recorded!.toldOfRefusal, recorded!.spend.workers, recorded!.spend.costUsd, recorded!.decisions!.decisions], [true, 2, 0.75, { fix: 3, leave: 0, ask: 0 }]);
+      assert.deepEqual(sameAsRecorded, { rolePrompt: true, task: true, scopeBlock: true });
+    } finally {
+      refused.close();
+    }
+  });
+
+  it('replays a run that recorded no decisions, and compares nothing', async () => {
+    const rows = recordedRows();
+    const root = checkpointOf(rows.slice(0, rows.findIndex((row) => row.kind === 'decisions.recorded')));
+    box.script({ decider: { output: recordedAnswer } });
+    const output = newDirectory('no-decisions');
+    const lines: string[] = [];
+
+    const outcome = await replay({ checkpoint: root, output, log: (line) => lines.push(line) });
+
+    assert.deepEqual([outcome.attempts.map((attempt) => attempt.outcome), outcome.comparison], [['accepted'], null]);
+    const facts = factsOf(output);
+    assert.deepEqual([facts.recorded!.decisions, facts.recorded!.noDecisions, facts.comparison, facts.replayed!.decisions], [null, `Run ${runId} recorded no decisions`, null, { fix: 2, leave: 1, ask: 0 }]);
+    assert.ok(lines.includes(`no recorded decisions are compared: Run ${runId} recorded no decisions`), lines.join('\n'));
+    assert.ok(!existsSync(join(output, comparisonFileName)));
+  });
+
+  it('is what scripts/replay-decider.ts runs, which names each file it wrote and exits 1 when no answer was accepted', () => {
+    const scratch = newDirectory('script-scratch');
+    mkdirSync(scratch);
+    const run = (script: Script, output: string, ...more: string[]) => {
+      box.script(script);
+      const flags = ['--checkpoint', box.checkpoint.root, '--run', runId, '--tree', box.repo, '--output', output, '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', box.rolesRoot, ...more];
+      return spawnSync(process.execPath, [replayScript, ...flags], { encoding: 'utf8', env: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, TEMP: scratch, TMP: scratch, TMPDIR: scratch } });
+    };
+    const output = newDirectory('script');
+    const answered = run({ decider: { output: recordedAnswer } }, output, '--model', 'named-model', '--effort', 'low');
+    assert.equal(answered.status, 0, `${answered.stdout}\n${answered.stderr}`);
+    for (const [name, file] of [['decisions', decisionsFileName], ['review', reviewFileName], ['comparison', comparisonFileName], ['facts', factsFileName]] as const) assert.ok(answered.stdout.includes(`${name}: ${join(output, file)}`), answered.stdout);
+    assert.deepEqual([factsOf(output).model, factsOf(output).effort], ['named-model', 'low']);
+    assert.equal(run({ decider: { exit: 1 } }, newDirectory('script')).status, 1);
+    const printed = newDirectory('script');
+    const task = run({}, printed, '--print-task');
+    assert.equal(task.status, 0, `${task.stdout}\n${task.stderr}`);
+    assert.ok(task.stdout.endsWith(`facts: ${join(printed, factsFileName)}\n`), task.stdout);
   });
 
   it('reads a snapshot of a ledger still open for writing, with the events its write-ahead log holds', () => {

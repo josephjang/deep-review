@@ -10,7 +10,7 @@ import { counted, factsTable, idList, listed } from '../review/markdown.ts';
 import { severities, type Severity, type Verdict } from '../review/vocabulary.ts';
 import { comparedLines, costSection, listOr, sideColumns, type ComparedWorker, type SameAsRecorded } from './comparison.ts';
 import { pairsOf } from './samples.ts';
-import { axisNames, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisReading, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
+import { axisNames, readingWords, readSeverityValues, severityAxes, severityOf, valuesRead, type AxisValue, type SeverityAxis, type SeverityReading, type SeverityValues } from './severity-values.ts';
 
 /** A count and its share of a whole, from 0 to 1, or null when the whole is empty. */
 export interface Share {
@@ -199,8 +199,6 @@ export interface RankingSide extends ComparedWorker {
 }
 
 const percent = (share: number | null): string => (share === null ? 'no share' : `${(share * 100).toFixed(0)}%`);
-
-const readingWords = (reading: AxisReading): string => (reading.kind === 'read' ? reading.value : reading.named.length === 0 ? 'not read' : `not read (${listed(reading.named)})`);
 
 const valueWords = (values: SeverityReading): string => axisNames.map((axis) => `${axis} ${readingWords(values[axis])}`).join(', ');
 

@@ -7,6 +7,7 @@
  * value that the text does not give plainly is reported as not read: it is
  * never counted as one of the known values.
  */
+import { listed } from '../review/markdown.ts';
 import { severities, type Severity } from '../review/vocabulary.ts';
 
 /** The values of each axis, in the order of the rubric. A test holds them, and the table below, to the rubric. */
@@ -61,6 +62,9 @@ function readAxis<A extends SeverityAxis>(reason: string, axis: A): AxisReading<
   const named = [...new Set(values.map((value) => value.toLowerCase() as AxisValue<A>))];
   return named.length === 1 ? { kind: 'read', value: named[0]! } : { kind: 'not-read', named };
 }
+
+/** What a reason says of one axis, in words: the value, or that it is not read, with the values it names. */
+export const readingWords = (reading: AxisReading): string => (reading.kind === 'read' ? reading.value : reading.named.length === 0 ? 'not read' : `not read (${listed(reading.named)})`);
 
 /** What the reason of a finding says of each axis. */
 export const readSeverityValues = (reason: string): SeverityReading => ({ effect: readAxis(reason, 'effect'), reach: readAxis(reason, 'reach'), recovery: readAxis(reason, 'recovery') });
