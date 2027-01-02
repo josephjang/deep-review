@@ -138,20 +138,22 @@ describe('the lists of the fixes in the brief (R8)', () => {
     assert.equal(lines.at(-1), `A plausible finding is one that the verifier did not confirm. ${meaning}`);
   });
 
-  it('names a patch of such a finding to read first, after each patch of a finding that is not confirmed', () => {
+  it('names a patch of such a finding to read first, after each patch of a finding that is not confirmed, and names no patch when each finding is confirmed', () => {
     const fixed = decidedFixRun([decisions[0], decisions[1]]).fold();
+    const itemOf = (state: RunState): string => briefOf(state).needs.find((need) => need.condition === 'uncommitted')!.lines[0]!;
     const readOf = (state: RunState): string => {
       const fix = state.review!.fix!;
       const patch = fix.revisions[0]!;
       // Patch 1 fixes RIPPLE-1, and patch 2 SWEEP-1, which no verifier examined.
       const revisions = [patch, { ...patch, change: { ...patch.change, findings: ['SWEEP-1'] }, source: { kind: 'fix' as const, key: 'c2-1', workerId: worker(61) } }];
-      const brief = briefOf({ ...state, review: { ...state.review!, fix: { ...fix, revisions } } } as RunState);
-      return /Read first (.*?)\. If you do nothing/.exec(brief.needs.find((need) => need.condition === 'uncommitted')!.lines[0]!)![1]!;
+      return /Read first (.*?)\. If you do nothing/.exec(itemOf({ ...state, review: { ...state.review!, fix: { ...fix, revisions } } } as RunState))![1]!;
     };
     const plausible = 'patch 2, the fix of finding 2, which the verifier did not confirm';
     assert.equal(readOf(verdicts('confirmed', 'fact', fixed)), `${plausible} and patch 1, the fix of finding 1, which deep-review confirmed only in part`);
     assert.equal(readOf(verdicts('confirmed', 'choice', fixed)), plausible);
     assert.equal(readOf(verdicts('confirmed', 'confirmed', fixed)), plausible);
+    // The run itself has patch 1 only.
+    assert.equal(itemOf(verdicts('confirmed', 'confirmed', fixed)), '**Review the 1 uncommitted patch, then commit it.** If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`.');
   });
 });
 
