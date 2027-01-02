@@ -2,11 +2,11 @@
 
 ## Summary
 
-A run of deep-review can stop before it writes its report, for example at a usage limit of the model provider. At that moment, its record often contains the findings and the decision on each one, but no message says so. With this proposal, the messages of `review` and `report` about such a run say how many findings the record contains. They also say if each finding has its decision, and they name the command that gives both.
+A run of deep-review can stop before it writes its report, for example at a usage limit of the model provider. At that moment, its record often contains the findings and the decision on each one. A run can also stop after it wrote a report and started to work again. No message about the stop says so. With this proposal, the messages of `review` and `report` about such a run name what a person can read now. For a run with an earlier report, they give the path of that report. For a run that never wrote one, they give the number of the findings, they say if each finding has its decision, and they name the command that gives both.
 
 ## Problem
 
-deep-review records its work step by step in the ledger, the append-only record of a run. It first records the findings of the run with their severity. Then it records one decision for each finding: fix it, leave it, or ask the author. After that, a run of a pull request writes the explanation of the review, and a run with `--fix` applies the fixes. The report comes last. Thus a run can stop with each decision on the record and with no report.
+deep-review records its work step by step in the ledger, the append-only record of a run. It first records the findings of the run with their severity. Then it records one decision for each finding: fix it, leave it, or ask the author. After that, a run of a pull request writes the explanation of the review, and a run with `--fix` applies the fixes. Only then does it write its report. Thus a run can stop with each decision on the record and with no report.
 
 Two commands tell a person about a stopped run, and neither names the findings. The last lines of `review` are the blocker and the action. The blocker is the reason of the stop, and the action says how to continue or to close the run. `report` refuses a run with no report, and its refusal names the same blocker:
 
@@ -18,9 +18,11 @@ refused: run <id> has no current report, since it is blocked (worker-failed); de
 
 On 2027-01-02, a real run met a usage limit in the last step before its report. Its record contained 57 findings, each with its decision. The person waited until the reset of the limit to read them. That run reviewed a private repository, so the author keeps its record outside this repository.
 
+A run can also stop after a report. `review --pr <number> --fix` writes the report of the review, and then the same run applies the fixes. When the fixes stop, the command prints nothing on stdout, and its last lines do not name that report. `report` refuses the run with the words above. The path of the report is only in earlier lines of the log, and in the line `Continued from:` of `deep-review status --run <id>`. Two other steps can stop after a report in the same way: an answer pass, which applies the answers of a person, and a fix pass that a command opens again.
+
 ## Goals
 
-A run can stop with findings on the record and with no report. The person then learns this from the messages about the stop. The person also learns which command gives the findings now. An agent that runs the skill of deep-review can give the same messages to the person, and it can run the command.
+A run can stop with findings on the record, or with an earlier report, and with no current report. The person then learns this from the messages about the stop. The person also learns which file or which command gives the findings now. An agent that runs the skill of deep-review can give the same messages to the person, and it can run the command.
 
 ## Non-Goals
 
@@ -28,15 +30,11 @@ A run can stop with findings on the record and with no report. The person then l
 
 The change writes no part of the report for a stopped run. The report comes when the same command completes the run.
 
-### NG2: No new words for a run whose report a later step set aside
-
-A complete run can start to work again. This occurs when a fix pass continues a read-only review, when an answer pass starts, and when a command opens a fix pass again. The report of the run is then no longer current, and the run can stop again. Such a run keeps its messages as they were. Its report gave the findings and the decisions to the person, in a form that is easier to read than the JSON.
-
-### NG3: No new words where deep-review shows another run
+### NG2: No new words where deep-review shows another run
 
 `report` with no `--run` can show the report of an older run. It then names each later run with no report in a line `Not shown:`. This line stays as it is. `report --run <id>` with the id from that line gives the new words. The refusals of `publish` stay as they are too, because a person who wants to post a review needs the report.
 
-### NG4: No count of the questions that wait
+### NG3: No count of the questions that wait
 
 The messages give no number of questions. Issue [#182](https://github.com/josephjang/deep-review/issues/182) is about that count in `status`, and it stays a separate change.
 
@@ -52,7 +50,7 @@ action: run the command again, which gives the failed worker two fresh attempts,
 
 ### R2: Both refusals of `report` name the findings
 
-`report --run <id>` gets the same words at the end of its refusal when the run never had a report. `report` with no `--run` gets them for the newest run of the worktree when no run of the worktree has a report.
+`report --run <id>` gets the same words at the end of its refusal. `report` with no `--run` gets them for the newest run of the worktree when no run of the worktree has a report.
 
 These refusals also apply to an abandoned run and to a run with no blocker. The words are the same there, and PD3 gives the reason.
 
@@ -60,14 +58,25 @@ These refusals also apply to an abandoned run and to a run with no blocker. The 
 
 A run can stop between the record of the findings and the record of the decisions. Its messages then say `with no decision recorded`, and they name only `review.ranking`.
 
-### R4: Each other run keeps its messages byte for byte
+### R4: An earlier report is named, and nothing beside it
+
+A run with a report can start to work again. This occurs when a fix pass continues a read-only review, when an answer pass starts, and when a command opens a fix pass again. The report of the run is then no longer current. The messages of R1 and R2 give the path of that report, and they do not name `status --json`. This is an example:
+
+```text
+action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before this step, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
+```
+
+The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were, because `status --json` fails on the missing record too.
+
+The words call it a report before this step, and no more. After that report, a person can have recorded an answer, and a fixer can have changed the code.
+
+### R5: Each other run keeps its messages byte for byte
 
 These runs are:
 
 - a run that stopped before it recorded its findings
 - a run that found nothing
-- a run with a current report
-- a run of NG2.
+- a run with a current report.
 
 The ledger, each exit code, both forms of `status`, and the action on the record do not change.
 
@@ -91,11 +100,19 @@ Rejected: a new form of `report` for a stopped run. It is larger than the list, 
 
 ### PD3: The words depend on the record, not on the blocker
 
-`report --run <id>` gives the words for each run that recorded its findings and never had a report. Such a run has a blocker, or a person abandoned it, or it has neither. After a kill, the engine leaves no blocker on the record, so its run looks like a run in progress. The engine cannot tell the two apart from the ledger, and the words are true for both.
+`report --run <id>` gives the words for each run with no current report that has an earlier report or recorded its findings. Such a run has a blocker, or a person abandoned it, or it has neither. After a kill, the engine leaves no blocker on the record, so its run looks like a run in progress. The engine cannot tell the two apart from the ledger, and the words are true for both.
 
 ### PD4: One function decides, and one writes the words
 
-`recordedFindings` in `src/review/report-choice.ts` reads from a run what its record contains, and `recordedFindingsWords` writes the sentences. The three messages use both, so they cannot disagree. The words name the run by the first 8 characters of its id, which `--run` takes. Thus they keep their sense when a host shows them alone.
+`readableNow` in `src/review/report-choice.ts` finds what a person can read of a run, and `readableNowWords` writes the sentences. The three messages use both, so they cannot disagree. The words name the run by the first 8 characters of its id, which `--run` takes. Thus they keep their sense when a host shows them alone.
+
+### PD5: The earlier report comes before the record
+
+The author chose this on 2027-01-02. The first version of this proposal gave no new words to a run with an earlier report, because that report already gave the findings to the person. The review of the proposal showed that this is false when one command reviews a pull request and fixes it: the command prints nothing of the report. The purpose is the same for both runs: the person reads the finished decisions, and does not wait for the run to continue. The report is made for a person, so the messages name it and not the JSON.
+
+The ledger already keeps each report that a step set aside, beside that step. `status` reads the same facts for its line `Continued from:` and for `answerPasses` in its JSON. `readableNow` reads them too, so this change adds no second rule.
+
+Rejected: both the report and `status --json` in one message. The person then has to choose between them, and the JSON gives nothing that a person needs first.
 
 ## Against the vision note
 
@@ -115,7 +132,7 @@ The number of the findings comes from the record. The command gives each finding
 
 ### V4: The list in "How to use this document"
 
-The list names a proposal that increases the text in view of a surface. This proposal adds two sentences to a message of a stopped run, and no text to a surface.
+The list names a proposal that increases the text in view of a surface. This proposal adds at most two sentences to a message of a stopped run, and no text to a surface.
 
 ## Risks
 
@@ -126,6 +143,10 @@ An agent that runs the command gets the whole output, and a large run costs many
 ### RK2: A person takes the decisions for the result of the review
 
 The run can still add facts after the decisions, such as the explanation and the fixes. No later step of the review changes a recorded decision. The message says that the output is not the report.
+
+### RK3: A person takes an earlier report for the present state
+
+The run can hold answers and fixes that came after that report. The message says that the run wrote it before this step. Each message also says that the run is blocked, or that it has no current report.
 
 ## Verification
 
