@@ -309,12 +309,24 @@ describe('the short texts of the writer', () => {
       ...{ ids: ['RIPPLE-1', 'SWEEP-1'], lineCount: () => 12, left: ['SWEEP-2'], unconfirmed: 1 },
       report: { major: ['RIPPLE-1'], asks: ['SWEEP-1'], refuted: [] },
       core: { commits: null, files: ['src/a.ts'], candidates: [], held: [{ condition: 'public-interface', what: null, files: [] }], judge: 'assessor' },
-      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: false, options: 0, unconfirmed: true }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false }]]),
+      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: false, options: 0, unconfirmed: true, inPart: false }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }]]),
       short: { accepted: ['SWEEP-2'], openChoices: new Set(), unconfirmed: 1, removed: new Set() },
     });
     const failures = checked!.findings.get('RIPPLE-1')!.failures.join('; ');
     assert.match(failures, /RIPPLE-1 departs from no written rule, and its entry of `short\.findings` gives a `departure`/);
     assert.match(failures, /RIPPLE-1 has no choice that the decision left open, and its entry of `short\.findings` gives a `choice`/);
+  });
+
+  it('ask a finding that is confirmed in part which part of it is not confirmed (R7 of the unconfirmed part of a merged finding)', () => {
+    const failuresOf = (unconfirmed: string | null): readonly string[] => checkWrittenAnswer(answer(inFinding('RIPPLE-1', { unconfirmed })), {
+      ...{ ids: ['RIPPLE-1', 'SWEEP-1'], lineCount: () => 12, left: ['SWEEP-2'], unconfirmed: 1 },
+      report: { major: ['RIPPLE-1'], asks: ['SWEEP-1'], refuted: [] },
+      core: { commits: null, files: ['src/a.ts'], candidates: [], held: [{ condition: 'public-interface', what: null, files: [] }], judge: 'assessor' },
+      decided: new Map([['RIPPLE-1', { decision: 'fix', departs: true, options: 0, unconfirmed: true, inPart: true }], ['SWEEP-1', { decision: 'ask', departs: false, options: 2, unconfirmed: false, inPart: false }]]),
+      short: { accepted: ['SWEEP-2'], openChoices: new Set(['RIPPLE-1']), unconfirmed: 1, removed: new Set() },
+    }).short!.findings.get('RIPPLE-1')!.failures;
+    assert.deepEqual(failuresOf(null), ['the entry of RIPPLE-1 in `short.findings` does not say in `unconfirmed` which part of it is not confirmed']);
+    assert.deepEqual(failuresOf('Does an import job give an empty file to `parse()`?'), []);
   });
 
   it('need no entry for a finding, and no item for a condition, that the same answer cannot explain from the code', () => {

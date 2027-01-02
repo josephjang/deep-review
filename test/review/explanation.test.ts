@@ -21,7 +21,7 @@ import { reviewRoles } from '../../src/review/vocabulary.ts';
 import type { AssembledRole } from '../../src/roles/assemble.ts';
 import { claudeTools } from '../../src/runtime/claude.ts';
 import type { WorkerReceipt } from '../../src/runtime/launcher.ts';
-import { askDecision, changeReading, configuration, decidedOf, decisions, History, launch, mergeRanked, pullRequestFacts, pullRequestScope, readOnlyReported, withBaseChecks, withCitedRuns, withCoreForm, withWrittenForm, withDocumentationStep, withPullRequest, withReportForm, worker } from '../helpers/review-history.ts';
+import { askDecision, changeReading, configuration, decidedOf, decisions, History, launch, mergeRanked, pullRequestFacts, pullRequestScope, readOnlyReported, withBaseChecks, withCitedRuns, withCoreForm, withWrittenForm, withDocumentationStep, withMergedConfirmed, withPullRequest, withReportForm, worker } from '../helpers/review-history.ts';
 import { commitAll, createRepository, remove, write } from '../helpers/repository.ts';
 import { workerReceipt } from '../helpers/worker-receipt.ts';
 
@@ -369,9 +369,9 @@ function atCommits(history: History, fixture: Fixture): History {
   return result;
 }
 
-/** A read-only run of a pull request through its decision, RIPPLE-1 decided fix and SWEEP-1 as `sweep` says, at the fixture's commits. */
+/** A read-only run of a pull request through its decision, RIPPLE-1, both of its candidates CONFIRMED, decided fix and SWEEP-1 as `sweep` says, at the fixture's commits. */
 const decided = (fixture: Fixture, sweep: unknown = decisions[1]): History =>
-  atCommits(withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(mergeRanked(), [decisions[0], sweep]), null)))), fixture);
+  atCommits(withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(withMergedConfirmed(mergeRanked()), [decisions[0], sweep]), null)))), fixture);
 
 const receipt = (output: unknown): WorkerReceipt => workerReceipt(output, { workerId: worker(62) });
 
@@ -920,7 +920,7 @@ describe('the explanation phase of a run whose review reads as a report (R4, R10
       const payload = event.payload as { phase?: string; verdicts?: Record<string, unknown>[] };
       if (event.kind === 'deduplication.recorded' && payload.phase === 'deduplication') verified.add(event.kind, { ...payload, groups: [] }, event.version);
       else if (event.kind === 'verification.planned' && payload.phase === 'verification') verified.add(event.kind, { ...payload, groups: [{ id: 'g1', candidateIds: ['RIPPLE-1', 'SCAN-1'] }] }, event.version);
-      else if (event.kind === 'verdicts.recorded') verified.add(event.kind, { ...payload, verdicts: [...payload.verdicts!, { id: 'SCAN-1', verdict: 'REFUTED', evidence: 'the caller at /home/me/x.ts closes it first', basis: 'read', runs: [] }] }, event.version);
+      else if (event.kind === 'verdicts.recorded' && payload.phase === 'verification') verified.add(event.kind, { ...payload, verdicts: [...payload.verdicts!, { id: 'SCAN-1', verdict: 'REFUTED', evidence: 'the caller at /home/me/x.ts closes it first', basis: 'read', runs: [] }] }, event.version);
       else verified.add(event.kind, event.payload, event.version);
     }
     return withReportForm(verified, (verdict) => ({ unconfirmed: null, authorChoice: verdict.id === 'RIPPLE-1' ? 'return null for an empty file, or throw a named error' : null }));

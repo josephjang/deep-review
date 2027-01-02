@@ -13,7 +13,7 @@ import { droppedExplanation, frozenWrittenAnswerOf, recordedAnswerOf, riskFactsO
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV5, type WriterOutputV5 } from '../../src/review/schemas.ts';
 import { hasCore, writerTask } from '../../src/review/writer-task.ts';
-import { assessorAnswers, assessorFails, pullRequestDecided, withAssessment, withWrittenForm, worker, type History } from '../helpers/review-history.ts';
+import { assessorAnswers, assessorFails, pullRequestDecided, withAssessment, withMergedConfirmed, withWrittenForm, worker, type History } from '../helpers/review-history.ts';
 import { commitAll, createRepository, write } from '../helpers/repository.ts';
 
 // The writer's fifth form: what is at stake in the change (R11, TD9 of the risk of a change).
@@ -88,7 +88,7 @@ describe('the explanation of a run that assesses the risk of its change', () => 
   after(() => rmSync(directory, { recursive: true, force: true }));
 
   /** The run at version 15 while its explanation runs: RIPPLE-1 a fix, SWEEP-1 left as is, its assessment as `assess` records it. */
-  const explaining = (assess: (history: History) => History = assessorAnswers()): History => withAssessment(withWrittenForm(pullRequestDecided()), assess).start('explanation');
+  const explaining = (assess: (history: History) => History = assessorAnswers()): History => withAssessment(withWrittenForm(withMergedConfirmed(pullRequestDecided())), assess).start('explanation');
   /** Its state with the commits of the repository here. */
   const stateOf = (history: History): RunState => {
     const state = history.fold();
