@@ -189,11 +189,11 @@ interface SweepCheckers {
 }
 
 /** The checkers of the new candidates: each role as the roles assemble it, with the settings of the last worker of that role in the recorded run, or those of the policy. */
-function checkersOf(swept: SweptRun, evidence: EvidenceStore, role: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): SweepCheckers {
+function checkersOf(swept: SweptRun, evidence: EvidenceStore, launchedWith: Pick<Parameters<typeof replayedRole>[0], 'rolesRoot' | 'platform' | 'adapter'>): SweepCheckers {
   const { state, after } = swept;
   const launches = Object.values(after.workers).map((worker) => worker.launch);
   const recordedLaunches = recordOf(checkerRoles, (key) => launches.findLast((launch) => parseUnitLabel(launch.label)?.role === key) ?? null);
-  const checkers = recordOf(checkerRoles, (key) => replayedRole({ ...role, role: key, state, recorded: recordedLaunches[key] }));
+  const checkers = recordOf(checkerRoles, (key) => replayedRole({ ...launchedWith, role: key, state, recorded: recordedLaunches[key] }));
   const facts = recordOf(checkerRoles, (key): CheckerFacts => {
     const { assembled, settings: { model, effort, from } } = checkers[key];
     const recorded = recordedLaunches[key];
