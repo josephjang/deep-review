@@ -80,7 +80,7 @@ A candidate with the kind `choice` has a problem that is there. To call it not c
 
 ### R7: The writer knows which part is not confirmed
 
-The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed`, and for the short text `unconfirmed` in a run of the form `requests`, when a verifier recorded the fact. The check of the answer holds the writer to the same list.
+The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed`, and for the short text `unconfirmed` in a run of the form `requests`, when a verifier recorded the fact. The check of the answer holds the writer to the same list, and its failure text says that the finding is confirmed in part.
 
 ### R8: The lists of the fixes name a fix of a finding that is confirmed in part
 
@@ -139,6 +139,14 @@ The tasks of the decider, of the fixers and of the valuer already give each cand
 ### PD10: The trailer and the counts do not change
 
 The trailer `Deep-review:` of a commit names the finding with its merged verdict, and it stays one short line. The tables of the verdicts in the form `report` count the merged verdicts. Neither one states a claim of a finding.
+
+### PD11: The form `report` says what `CONFIRMED in part` means
+
+The form has a fold that says what CONFIRMED and PLAUSIBLE mean. A review that has the words `CONFIRMED in part` gets one more sentence there. The review of each other run keeps its bytes.
+
+### PD12: A patch of more than one finding is named once
+
+One patch can fix a finding that is not confirmed and a finding that is confirmed in part. The brief names such a patch one time, in its place of today, with the finding that is not confirmed.
 
 ## Against the vision note
 
