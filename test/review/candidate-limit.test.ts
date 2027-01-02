@@ -34,22 +34,22 @@ const fiveKorean = '바뀐 줄의 오류, 변경에 영향받는 코드, 설계 
 describe('the count of the candidates of each search (R2)', () => {
   it('is the number in the record, before the deduplication, in the order in which the searches run', () => {
     const counts = candidateCounts(run({ SCAN: 12, DESIGN: 5 }).review!);
-    assert.deepEqual([...counts], [['SCAN', 12], ['REMOVALS', 0], ['RIPPLE', 1], ['FOOTGUNS', null], ['WRAPPERS', 0], ['EFFICIENCY', 0], ['DESIGN', 5], ['DUPLICATION', 0], ['ALTITUDE', 0], ['CONVENTIONS', 0], ['SWEEP', 2]]);
+    assert.deepEqual(Object.entries(counts), [['SCAN', 12], ['REMOVALS', 0], ['RIPPLE', 1], ['FOOTGUNS', null], ['WRAPPERS', 0], ['EFFICIENCY', 0], ['DESIGN', 5], ['DUPLICATION', 0], ['ALTITUDE', 0], ['CONVENTIONS', 0], ['SWEEP', 2]]);
   });
 
   it('gives a candidate of the sweep to the sweep, and not to the angle that it names', () => {
     const state = run({ DESIGN: 11, SWEEP: 10 });
     assert.equal(Object.values(state.review!.candidates).filter((candidate) => candidate.angle === 'DESIGN').length > 12, true);
-    assert.equal(candidateCounts(state.review!).get('DESIGN'), 11);
-    assert.equal(candidateCounts(state.review!).get('SWEEP'), 10);
+    assert.equal(candidateCounts(state.review!).DESIGN, 11);
+    assert.equal(candidateCounts(state.review!).SWEEP, 10);
     assert.deepEqual(limitOf(state), []);
   });
 
   it('is absent for a search with no recorded answer: one that failed, and each one after the stop of a run', () => {
-    assert.equal(candidateCounts(run({}).review!).get('FOOTGUNS'), null);
+    assert.equal(candidateCounts(run({}).review!).FOOTGUNS, null);
     const stopped = candidateCounts(withCandidates(verified(), { RIPPLE: 12 }).fold().review!);
-    assert.equal(stopped.get('SWEEP'), null);
-    assert.equal(stopped.get('RIPPLE'), 12);
+    assert.equal(stopped.SWEEP, null);
+    assert.equal(stopped.RIPPLE, 12);
   });
 });
 

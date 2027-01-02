@@ -53,8 +53,8 @@ function angleRow(review: ReviewState, angle: Angle, candidates: number | null):
 /** The rows of the searches: each angle, then the sweep, which has no lead. */
 function searchRows(review: ReviewState): string[] {
   const counts = candidateCounts(review);
-  const sweep = counts.get(sweepIdPrefix) ?? null;
-  return [...angles.map((angle) => angleRow(review, angle, counts.get(angle) ?? null)), searchRow('Sweep', sweep === null ? 'not run' : 'run', sweep, '-')];
+  const sweep = counts[sweepIdPrefix];
+  return [...angles.map((angle) => angleRow(review, angle, counts[angle])), searchRow('Sweep', sweep === null ? 'not run' : 'run', sweep, '-')];
 }
 
 /** What one role spent, as its line of the statistics says it: its workers, their wall seconds and their cost. */

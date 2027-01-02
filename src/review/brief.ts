@@ -724,10 +724,10 @@ export function angleRan(review: ReviewState, angle: Angle): boolean {
  * answer. A candidate of the sweep also names an angle, so its phase says
  * which search returned it.
  */
-export function candidateCounts(review: ReviewState): ReadonlyMap<Search, number | null> {
+export function candidateCounts(review: ReviewState): Readonly<Record<Search, number | null>> {
   const returned = Object.values(review.candidates).map((candidate) => candidateIdPrefix(candidate.phase, candidate.angle));
   const answered = (search: Search): boolean => (search === sweepIdPrefix ? isAnswered(review, 'sweep', singleUnitKey('sweep')) : angleRan(review, search));
-  return new Map(searches.map((search) => [search, answered(search) ? returned.filter((of) => of === search).length : null]));
+  return Object.fromEntries(searches.map((search) => [search, answered(search) ? returned.filter((of) => of === search).length : null])) as Record<Search, number | null>;
 }
 
 /** Whether a search that returned `count` candidates is at the limit, so it can have more (R1 of a search at its limit). */
@@ -781,7 +781,8 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
   // What the run did not read of its related repositories (R14 of a review that reads related repositories).
   gaps.push(...relatedGapFacts(review.related));
   // Last, since each of these searches did run (R1, PD1 of a search at its limit).
-  const limited = [...candidateCounts(review)].filter(([, count]) => isAtLimit(count)).map(([search]) => search);
+  const counts = candidateCounts(review);
+  const limited = searches.filter((search) => isAtLimit(counts[search]));
   if (limited.length > 0) gaps.push({ kind: 'candidate-limit', searches: limited, limit: maxCandidates });
   return gaps;
 }
