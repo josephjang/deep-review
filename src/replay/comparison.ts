@@ -5,6 +5,7 @@
  * the parts of the comparison as Markdown that do not depend on what the
  * role answers.
  */
+import { EvidenceError } from '../checkpoint/errors.ts';
 import type { Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { collectArtifactReferences } from '../evidence/references.ts';
@@ -25,6 +26,16 @@ export interface SameAsRecorded {
 /** Why the prompt of a replay could not be compared with the recorded one, so that nobody knows which of its parts are the recorded ones. */
 export interface NotCompared {
   readonly notCompared: string;
+}
+
+/** What `compare` says of the recorded prompt, or why it cannot be read. For a replay that needs this prompt only for the comparison, and goes on when a frozen file is missing or damaged. The replay of merge-rank does not use it, and stops there. */
+export function comparedOrReason<T>(compare: () => T): T | NotCompared {
+  try {
+    return compare();
+  } catch (error) {
+    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { notCompared: error.message };
+    throw error;
+  }
 }
 
 /** The prompt of a replay, whole and in its parts, with what the recorded prompt is read with. */

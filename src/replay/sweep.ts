@@ -18,7 +18,6 @@
  * calls real models when given a real runtime.
  */
 import { join, resolve } from 'node:path';
-import { EvidenceError } from '../checkpoint/errors.ts';
 import type { Effort, ScopeState, Spend, WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
@@ -34,7 +33,7 @@ import { singleUnitKey, unitName, type Phase } from '../review/vocabulary.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { attemptRecord, maxReplayAttempts, promptFileName, runAttempts, type AttemptRecord, type LaunchOptions } from './attempts.ts';
-import { recordOf, sameAsRecorded, sameAsRecordedLine, type NotCompared, type SameAsRecorded } from './comparison.ts';
+import { comparedOrReason, recordOf, sameAsRecorded, sameAsRecordedLine, type NotCompared, type SameAsRecorded } from './comparison.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { foldOnward, foldPrefix, withEvents } from './fold-prefix.ts';
@@ -164,16 +163,6 @@ export interface SweepReplayOptions extends LaunchOptions {
   readonly model?: string | undefined;
   /** The effort of the sweep; by default taken as the model is. The checkers never take it. */
   readonly effort?: Effort | undefined;
-}
-
-/** What `compare` says of the recorded prompt, or why it cannot be read. Only the comparison needs this prompt, so a frozen file that is missing or damaged refuses no replay. */
-function comparedOrReason<T>(compare: () => T): T | NotCompared {
-  try {
-    return compare();
-  } catch (error) {
-    if (error instanceof EvidenceError || error instanceof ReplayRefusedError) return { notCompared: error.message };
-    throw error;
-  }
 }
 
 /** Why some candidates of the recorded sweep have no verdict, severity or decision, or null when each one that stands has them. */

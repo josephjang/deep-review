@@ -325,8 +325,10 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.match(text(output, promptFileName(1)), /^One more sentence of the sweep\.$/m);
 
     const lost = { sha256: 'f'.repeat(64), bytes: 1 };
-    const unread = await replay({}, { output: newDirectory('lost-prompt'), checkpoint: launchedWith([sweepLabel], { prompt: lost }), printTask: true });
+    const unread = await replay(sweepScript, { output: newDirectory('lost-prompt'), checkpoint: launchedWith([sweepLabel, deduplicationLabel, firstGroupLabel, secondGroupLabel], { prompt: lost }), verify: true });
+    assert.ok(unread.complete, 'the replay goes on without the recorded prompts');
     assert.deepEqual(Object.keys(unread.facts.sameAsRecorded), ['notCompared']);
+    assert.deepEqual(Object.values(unread.facts.checks!.roles).map(({ rolePromptAsRecorded }) => rolePromptAsRecorded), [null, null]);
   });
 
   it('refuses a run it cannot replay, settings that the sweep or a checker cannot run with, a tree that differs and an output directory inside the tree or the recorded checkpoint, before it writes anything', async () => {
