@@ -62,4 +62,20 @@ describe('readSeverityValues', () => {
       assert.equal(valuesRead(readSeverityValues(reason)), null, 'one axis that is not read leaves the finding with no values');
     }
   });
+
+  it('reads a reason of the longest length the schema allows without a stall, whatever run of marks it holds', () => {
+    for (const [start, run, expected] of [
+      ['effect', '*', '[], [], []'],
+      ['effect', ' *', '[], [], []'],
+      ['effect:', '*', '[], [], []'],
+      ['effect none', '*', 'none, [], []'],
+    ] as const) {
+      const reason = start + run.repeat(Math.floor((2000 - start.length) / run.length));
+      const from = performance.now();
+      assert.equal(words(readSeverityValues(reason)), expected, start);
+      const ms = performance.now() - from;
+      // The read takes about a millisecond. One whose work grows with the cube of the run takes seconds.
+      assert.ok(ms < 1000, `${start} and a run of "${run}" took ${ms.toFixed(0)} ms`);
+    }
+  });
 });
