@@ -68,7 +68,7 @@ A run with a report can start to work again. This occurs when a fix pass continu
 action: run the command again, which gives the failed worker two fresh attempts, or abandon the run. Run 0a1b2c3d wrote a report before it worked again, and that report can be read now: /work/app/.git/deep-review-checkpoint/reports/2027-01-02-0a1b2c3d.md
 ```
 
-The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were. In an answer pass and in a fix pass that continues a read-only review, `status --json` fails on the missing record too. In a fix pass that a command opened again, `status --json` works and still gives the findings and the decisions, but the messages do not say so. This is a known limit: the engine never deletes a record, so it occurs only in a damaged store. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
+The path is that of the copy of the report beside the ledger. When no copy exists, it is the path of the record in the evidence store. When neither file is there, the messages stay as they were. In an answer pass and in a fix pass that continues a read-only review, `status --json` fails on the missing record too. In a fix pass that a command opened again, `status --json` works and still gives the findings and the decisions. The messages do not say so. This is a known limit: the engine never deletes a record, so it occurs only in a damaged store. A record that a file error makes unreadable counts as missing, so these words never fail the command that prints them.
 
 The words say that the run wrote the report before it worked again, and no more. The answers of a person and the edits of a fixer can be newer than that report. The words name no step, because an abandoned run has none and the refusals of `report` do not name the step of a blocked run.
 
@@ -148,7 +148,7 @@ The run can hold answers and fixes that came after that report. The message says
 
 ## Verification
 
-The checks ran on Linux on 2027-01-02. This section names a commit by its subject. The first version of the code is in the commit "fix(review): say what can be read of a stopped run", and T3 to T5 give the checks of that version. Later commits changed the words about an earlier report, made a record that a file error makes unreadable count as missing, and added cases to the unit tests. T1 and T2 describe the tests after these commits.
+The checks ran on Linux on 2027-01-02. This section names a commit by its subject. The first version of the code is in the commit "fix(review): say what can be read of a stopped run". The later commits of the same pull request hold the fixes of its review. Each check below ran on the code with these fixes.
 
 ### T1: The real command on the fake runtime
 
@@ -158,11 +158,11 @@ A run of a pull request meets a usage limit in the explanation, and each message
 
 A run that stops in the decision gets the words with no decision, also after a person abandons it. A run that stops in the triage, before the ranking, keeps its messages.
 
-Three runs stop after a report: in the fix pass of one `review --pr 42 --fix`, in an answer pass, and in a fix pass that a higher budget opened again. Each message gives the path of the copy, which exists. In the first of these tests, stdout is empty. Without the copy, the message gives the path of the record that the line `Continued from:` of `status` also gives. Without both files, the messages are as before.
+Three runs stop after a report. The first stops in the fix pass of one `review --pr 42 --fix`, and the second in an answer pass. The third stops in a fix pass that a higher budget opened again. Each message gives the path of the copy, which exists. In the test of the first run, stdout is empty. Without the copy, the message gives the path of the record that the line `Continued from:` of `status` also gives. Without both files, the messages are as before.
 
 ### T2: The functions alone
 
-`test/review/report-choice.test.ts` tests `readableNow` on runs that the test builds from events. Two of these runs are an exception: the test completes by hand the state of a reopened fix pass, and that of a continued run in a later answer pass. It tests `readableNowWords` on values that it gives directly. The file adds the cases that T1 does not run: a run with no blocker, a fix run that never wrote a report, a run that found nothing, a record that cannot be read, one finding in the singular, and a continued run that works again in a later answer pass, whose later report is the one named.
+`test/review/report-choice.test.ts` tests `readableNow` on runs that the test builds from events. The test completes the state of two runs by hand: a reopened fix pass, and a continued run in a later answer pass. It tests `readableNowWords` on values that it gives directly. The file adds the cases that T1 does not run. These are a run with no blocker, a fix run that never wrote a report, and a run that found nothing. They are also a record that cannot be read, and one finding in the singular. The last case is a continued run that works again in a later answer pass, whose later report is the one named.
 
 ### T3: Messages that stay
 
@@ -170,8 +170,8 @@ Three runs stop after a report: in the fix pass of one `review --pr 42 --fix`, i
 
 ### T4: The run of the section "Problem"
 
-`report --run <id>` ran on a copy of the checkpoint of that run. Before the change, the refusal ended after "shows where it is". With the change, it continues with "Run <id> has 57 findings, each with its decision, and they can be read now", and the exit code is 2 both times.
+`report --run <id>` ran on a copy of the checkpoint of that run. Before the change, the refusal ended after "shows where it is". With the change, it continues with "Run <id> has 57 findings, each with its decision, and they can be read now", and the exit code is 2 both times. The output of `status --run <id> --json` is the same byte for byte.
 
 ### T5: The checks of the repository
 
-`npm run check` and `npm run verify` pass at the commit that this section names, on the `main` of that day: 5,860 tests pass, none fails, and 13 are skipped on Linux. `npm run test:contract` did not run on the computer of the author, because the change does not touch how the engine stops, resumes, starts a worker or adds to the ledger. CI runs it for the pull request.
+`npm run check` and `npm run verify` pass on the `main` of that day. Of the tests, 5,861 pass, none fails, and 13 are skipped on Linux. `npm run test:contract` did not run on the computer of the author. The change does not touch how the engine stops, resumes, starts a worker or adds to the ledger. CI runs it for the pull request.
