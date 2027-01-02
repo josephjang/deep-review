@@ -381,6 +381,8 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
       return [countedText(fixed.gapWorkers, gap.count)];
     case 'assessment':
       return [fixed.gapAssessment];
+    case 'candidate-limit':
+      return [countedText(fixed.gapCandidateLimit, gap.searches.length, { limit: String(gap.limit), names: valueList(gap.searches.map((search) => words.searches[search])) })];
     case 'related':
       switch (gap.form) {
         case 'context':
@@ -425,6 +427,8 @@ function shortestGap({ fixed }: Page, gap: GapFacts): { readonly counts?: Partia
       return { line: countedText(fixed.gapWorkers, gap.count) };
     case 'assessment':
       return { line: fixed.gapAssessment };
+    case 'candidate-limit':
+      return { counts: { searches: gap.searches.length } };
     case 'check':
     case 'budget':
     case 'series':
@@ -447,7 +451,7 @@ function shortestGap({ fixed }: Page, gap: GapFacts): { readonly counts?: Partia
 
 /** The counts of the gaps in the shortest form, in the order of their lines (R16). */
 function gapCountsOf(page: Page): GapCounts {
-  const counts: Record<keyof GapCounts, number> = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0 };
+  const counts: Record<keyof GapCounts, number> = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0, searches: 0 };
   const keys = Object.keys(counts) as (keyof GapCounts)[];
   for (const gap of gapsOf(page)) {
     const added = shortestGap(page, gap).counts;

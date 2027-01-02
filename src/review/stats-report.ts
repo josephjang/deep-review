@@ -2,7 +2,8 @@
  * What `deep-review report --stats` prints (R9, TD7 of the report for the
  * person): the parts of a run that serve a maintainer of deep-review and
  * that the report no longer holds, rendered from the fold alone like the
- * report. The statistics of each phase, the angles with their leads, the
+ * report. The statistics of each phase, the angles and the sweep with the
+ * number of their candidates and their leads, the
  * digest of the roles, the verdicts by basis and the runs the validations
  * cite (R8 of runs on the record), and for a fix run the clusters and
  * batches that held
@@ -14,11 +15,11 @@ import { allBatches, clusterOf, exactPath, holdersKeyedBy, lastClaimOf, planOfRo
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { shownFailure } from './assessment.ts';
-import { angleRan } from './brief.ts';
+import { angleRan, candidateCounts, isAtLimit } from './brief.ts';
 import { counted, inlineText, tableCell } from './markdown.ts';
 import { usd, type ReportInput } from './report.ts';
 import { rankedFindings } from './state.ts';
-import { angles, editingPhases, phases, verdictBases, verdicts, type Angle } from './vocabulary.ts';
+import { angles, editingPhases, phases, sweepIdPrefix, verdictBases, verdicts, type Angle } from './vocabulary.ts';
 
 const count = (value: number | null): string => (value === null ? '-' : String(value));
 /** A cost cell: the reported sum, and how many workers' cost it leaves out. */
@@ -37,12 +38,22 @@ function statisticsTable(review: ReviewState, statistics: ReportInput['statistic
   ];
 }
 
-function angleRow(review: ReviewState, angle: Angle): string {
-  if (angle === 'SCAN') return `| SCAN | ${angleRan(review, angle) ? 'run (as the triage)' : 'not run'} | - |`;
+/** The number of the candidates of a search as its row gives it, marked when it is the limit (R6 of a search at its limit). */
+const candidatesCell = (value: number | null): string => `${count(value)}${isAtLimit(value) ? ' (the limit)' : ''}`;
+
+function angleRow(review: ReviewState, angle: Angle, candidates: string): string {
+  if (angle === 'SCAN') return `| SCAN | ${angleRan(review, angle) ? 'run (as the triage)' : 'not run'} | ${candidates} | - |`;
   const notRun = review.anglesNotRun[angle];
   const lead = review.leads?.find((entry) => entry.angle === angle)?.lead ?? null;
   const status = angleRan(review, angle) ? 'run' : notRun === undefined ? 'not run' : `not run (${tableCell(notRun)})`;
-  return `| ${angle} | ${status} | ${lead === null ? 'none' : tableCell(lead)} |`;
+  return `| ${angle} | ${status} | ${candidates} | ${lead === null ? 'none' : tableCell(lead)} |`;
+}
+
+/** The rows of the searches: each angle, then the sweep, which has no lead. */
+function searchRows(review: ReviewState): string[] {
+  const counts = candidateCounts(review);
+  const sweep = counts.get(sweepIdPrefix) ?? null;
+  return [...angles.map((angle) => angleRow(review, angle, candidatesCell(counts.get(angle) ?? null))), `| Sweep | ${sweep === null ? 'not run' : 'run'} | ${candidatesCell(sweep)} | - |`];
 }
 
 /** What one role spent, as its line of the statistics says it: its workers, their wall seconds and their cost. */
@@ -159,7 +170,7 @@ export function renderStats(state: RunState, statistics: ReportInput['statistics
   const parts = [
     [`# Statistics of run ${state.id}`],
     ['## Statistics', '', ...statisticsTable(review, statistics), ...valuerLine(review, spent.valuer)],
-    ['## Angles', '', '| Angle | Ran | Lead from SCAN |', '|---|---|---|', ...angles.map((angle) => angleRow(review, angle)), ...assessorLine(review, spent.assessor)],
+    ['## Angles', '', '| Angle | Ran | Candidates | Lead from SCAN |', '|---|---|---|---|', ...searchRows(review), ...assessorLine(review, spent.assessor)],
     ['## Roles', '', `Roles digest: ${review.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...(review.citedRuns ? [citedRunsPart(review)] : []),

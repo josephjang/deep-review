@@ -21,7 +21,7 @@ import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-v
 import { shortAsks } from './short-asks.ts';
 import { confirmedInPart, findingNumbers, mergedVerdictWords, rankedFindings, refuted, resolutionOf, shownChoiceLines, type MixedVerdicts, type ReportFinding, type Resolved } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
-import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
+import { searchTargets, verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
 
 /** A language tag with its name in English where the platform knows it, as `ko (Korean)`. */
 function languageWords(tag: string): string {
@@ -228,6 +228,9 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
       return `- workers a stop ended whose work did not run again: ${String(gap.count)}`;
     case 'assessment':
       return '- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own';
+    case 'candidate-limit':
+      // With no name of a search, since the writer's text goes to the pull request as it is (R5, PD4 of a search at its limit).
+      return `- searches that ran and returned ${String(gap.limit)} candidates, which is the limit for each, by what each looks for: ${gap.searches.map((search) => searchTargets[search]).join(', ')}; nobody knows if there are more, so do not write that the review missed one`;
     case 'related':
       switch (gap.form) {
         case 'context':

@@ -24569,7 +24569,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, languageRules, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, findingPlaces, minorValues, minorValueSchema, defaultMinorValue, publishForms, publishFormSchema, defaultPublishForm, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, addedInformationValues, actionabilityValues, actionCostChecks, statementSourceKinds, statementParts, reviewValues, reviewValueSchema, reviewValueTable, valueSentences, decisionCountWords, heldCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, valueUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, namerUnitKey;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, languageRules, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, findingPlaces, minorValues, minorValueSchema, defaultMinorValue, publishForms, publishFormSchema, defaultPublishForm, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, addedInformationValues, actionabilityValues, actionCostChecks, statementSourceKinds, statementParts, reviewValues, reviewValueSchema, reviewValueTable, valueSentences, decisionCountWords, heldCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, searches, searchTargets, triageUnitKey, assessmentUnitKey, valueUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -24794,6 +24794,20 @@ var init_vocabulary = __esm({
     candidateIdSchema2 = external_exports.string().regex(/^[A-Z]+-[1-9][0-9]*$/, "a candidate id is an upper-case prefix, a dash and a number from 1");
     groupIdSchema2 = external_exports.string().regex(/^g[1-9][0-9]*$/, "a group id is g and a number from 1");
     sweepIdPrefix = "SWEEP";
+    searches = [...angles, sweepIdPrefix];
+    searchTargets = {
+      SCAN: "errors in changed lines",
+      REMOVALS: "behavior that the change removed",
+      RIPPLE: "effects on other code",
+      FOOTGUNS: "known pitfalls of the programming language",
+      WRAPPERS: "errors in code that wraps other code",
+      EFFICIENCY: "wasted time or memory",
+      DESIGN: "design problems",
+      DUPLICATION: "repeated or unneeded code",
+      ALTITUDE: "changes that treat only symptoms",
+      CONVENTIONS: "code that breaks a repository rule",
+      SWEEP: "problems that the other searches missed"
+    };
     triageUnitKey = "SCAN";
     assessmentUnitKey = "assessment";
     valueUnitKey = "value";
@@ -41144,6 +41158,11 @@ function fixesOf(context, findings) {
 function angleRan(review2, angle) {
   return angle === "SCAN" ? isAnswered(review2, "triage", triageUnitKey) : review2.anglesNotRun[angle] === void 0 && isAnswered(review2, "finders", angle);
 }
+function candidateCounts(review2) {
+  const returned = Object.values(review2.candidates).map((candidate) => candidate.phase === "sweep" ? sweepIdPrefix : candidate.angle);
+  const answered2 = (search) => search === sweepIdPrefix ? isAnswered(review2, "sweep", singleUnitKey("sweep")) : angleRan(review2, search);
+  return new Map(searches.map((search) => [search, answered2(search) ? returned.filter((of) => of === search).length : null]));
+}
 function gapFactsOf(context) {
   const { state, review: review2 } = context;
   const scope = state.scope;
@@ -41175,6 +41194,8 @@ function gapFactsOf(context) {
   const ended = workers.filter((worker) => parseUnitLabel(worker.launch.label)?.role !== "valuer" && (worker.status === "lost" || worker.status === "finished" && endedByKill(worker.finish)) && !ranAgain(workers, worker));
   if (ended.length > 0) gaps.push({ kind: "workers", count: ended.length });
   gaps.push(...relatedGapFacts(review2.related));
+  const limited = [...candidateCounts(review2)].filter(([, count3]) => isAtLimit(count3)).map(([search]) => search);
+  if (limited.length > 0) gaps.push({ kind: "candidate-limit", searches: limited, limit: maxCandidates });
   return gaps;
 }
 function gapText(facts) {
@@ -41208,6 +41229,8 @@ function gapText(facts) {
       return "The assessment of the change did not run, so its risk was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own.";
     case "related":
       return relatedGapText(facts);
+    case "candidate-limit":
+      return `The review pass for ${facts.searches.length === 1 ? "this kind" : "each of these kinds"} of problem returned ${String(facts.limit)} candidates, which is its limit. There can be more: ${facts.searches.map((search) => searchTargets[search]).join(", ")}.`;
   }
 }
 function notExaminedOf(context) {
@@ -41385,7 +41408,8 @@ function mergeParagraph(brief) {
     ...brief.baseChecks && brief.status.kind === "fix" && brief.checks.length > 0 ? [`The base is ${brief.base}.`] : [],
     ...shared2 ? ["A check that fails the same way on the base has no failure that the change adds."] : [],
     ...byModel ? ["A model's comparison is the reading of the worker that compared the failures of the change with those of the base."] : [],
-    ...brief.notExamined.length === 0 ? [covered] : brief.notExamined.map((gap) => gap.text),
+    ...brief.notExamined.every((gap) => gap.kind === "candidate-limit") ? [covered] : [],
+    ...brief.notExamined.map((gap) => gap.text),
     ...brief.leftAs === null ? [] : [brief.leftAs]
   ].join(" ");
 }
@@ -41460,7 +41484,7 @@ function briefChatForm(brief) {
     `${brief.status.kind === "review" ? "What deep-review would fix" : "What deep-review fixed"}: deep-review report --fixes --run ${run2}`
   ];
 }
-var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
+var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, isAtLimit, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
 var init_brief = __esm({
   "src/review/brief.ts"() {
     "use strict";
@@ -41478,6 +41502,7 @@ var init_brief = __esm({
     init_markdown();
     init_needs();
     init_runs();
+    init_schemas3();
     init_state();
     init_survey_report();
     init_gaps();
@@ -41508,7 +41533,8 @@ var init_brief = __esm({
     isPlanned = (finding) => finding.status === "planned" || finding.status === "planned-against-rule";
     appliedDefault = (context, finding) => finding.status === "question" && context.outcomes.get(finding.id)?.last === "applied";
     passNames = { SCAN: "first", REMOVALS: "removals", RIPPLE: "ripple effects", FOOTGUNS: "footguns", WRAPPERS: "wrappers", EFFICIENCY: "efficiency", DESIGN: "design", DUPLICATION: "duplication", ALTITUDE: "altitude", CONVENTIONS: "conventions" };
-    gapKindOf = { angle: "angle", unverified: "unverified", excluded: "excluded", oversized: "oversized", check: "check", budget: "budget", series: "stop", documentation: "documentation", workers: "stop", assessment: "assessment", related: "related" };
+    isAtLimit = (count3) => count3 !== null && count3 >= maxCandidates;
+    gapKindOf = { angle: "angle", unverified: "unverified", excluded: "excluded", oversized: "oversized", check: "check", budget: "budget", series: "stop", documentation: "documentation", workers: "stop", assessment: "assessment", related: "related", "candidate-limit": "candidate-limit" };
     fateWords = {
       applied: "A fixer applied it.",
       "already-in-tree": "It was already in the tree.",
@@ -41718,7 +41744,8 @@ var init_pull_request_words = __esm({
         documentation: "The documentation step did not run",
         workers: "Workers a stop ended",
         assessment: "The risk of the change was not assessed, and the two conditions were not judged",
-        related: "A related repository the review did not read"
+        related: "A related repository the review did not read",
+        "candidate-limit": "Searches that reached their limit of candidates, so there can be more"
       },
       contextRepair: "Start a new review after repair. Resuming keeps this failure.",
       contextLabel: "Guidelines unavailable to the namer",
@@ -41762,6 +41789,8 @@ var init_pull_request_words = __esm({
         "other-owner": "deep-review did not confirm that the 2 owners are in one enterprise",
         "under-review": "it is the repository of this pull request"
       },
+      searches: searchTargets,
+      searchLimitLabel: "Limit for each search",
       mergedUnverifiedLabel: "Findings with a merged candidate no verifier examined",
       otherCandidatesLabel: "Other candidates no verifier examined",
       pathsLabel: "Patterns",
@@ -42178,7 +42207,8 @@ var init_pull_request_words = __esm({
         documentation: "\uC2E4\uD589\uB418\uC9C0 \uC54A\uC740 \uBB38\uC11C\uD654 \uB2E8\uACC4",
         workers: "\uC911\uB2E8\uC73C\uB85C \uB05D\uB09C \uC791\uC5C5\uC790",
         assessment: "\uC774 \uBCC0\uACBD\uC758 \uC704\uD5D8\uC744 \uD3C9\uAC00\uD558\uC9C0 \uC54A\uC558\uACE0 \uB450 \uC870\uAC74\uB3C4 \uD310\uB2E8\uD558\uC9C0 \uC54A\uC74C",
-        related: "\uB9AC\uBDF0\uAC00 \uC77D\uC9C0 \uC54A\uC740 \uAD00\uB828 \uC800\uC7A5\uC18C"
+        related: "\uB9AC\uBDF0\uAC00 \uC77D\uC9C0 \uC54A\uC740 \uAD00\uB828 \uC800\uC7A5\uC18C",
+        "candidate-limit": "\uD6C4\uBCF4 \uD55C\uB3C4\uC5D0 \uB3C4\uB2EC\uD574\uC11C \uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uB294 \uD0D0\uC0C9"
       },
       contextRepair: "\uBB38\uC81C\uB97C \uD574\uACB0\uD55C \uB4A4 \uC0C8 \uB9AC\uBDF0\uB97C \uC2DC\uC791\uD558\uC138\uC694. \uC7AC\uAC1C\uD558\uBA74 \uC774 \uC2E4\uD328 \uAE30\uB85D\uC774 \uC720\uC9C0\uB429\uB2C8\uB2E4.",
       contextLabel: "\uC800\uC7A5\uC18C\uB97C \uC120\uD0DD\uD560 \uB54C \uC0AC\uC6A9\uD558\uC9C0 \uBABB\uD55C \uC9C0\uCE68",
@@ -42222,6 +42252,20 @@ var init_pull_request_words = __esm({
         "other-owner": "\uB450 \uC18C\uC720\uC790\uAC00 \uAC19\uC740 \uC5D4\uD130\uD504\uB77C\uC774\uC988\uC5D0 \uC788\uB294\uC9C0 deep-review\uAC00 \uD655\uC778\uD558\uC9C0 \uBABB\uD568",
         "under-review": "\uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC758 \uC800\uC7A5\uC18C"
       },
+      searches: {
+        SCAN: "\uBC14\uB010 \uC904\uC758 \uC624\uB958",
+        REMOVALS: "\uBCC0\uACBD\uC73C\uB85C \uC0AC\uB77C\uC9C4 \uB3D9\uC791",
+        RIPPLE: "\uBCC0\uACBD\uC5D0 \uC601\uD5A5\uBC1B\uB294 \uCF54\uB4DC",
+        FOOTGUNS: "\uD504\uB85C\uADF8\uB798\uBC0D \uC5B8\uC5B4\uC5D0\uC11C \uD754\uD55C \uC2E4\uC218",
+        WRAPPERS: "\uB2E4\uB978 \uCF54\uB4DC\uB97C \uAC10\uC2F8\uB294 \uCF54\uB4DC\uC758 \uC624\uB958",
+        EFFICIENCY: "\uC2DC\uAC04\uC774\uB098 \uBA54\uBAA8\uB9AC\uC758 \uB0AD\uBE44",
+        DESIGN: "\uC124\uACC4 \uBB38\uC81C",
+        DUPLICATION: "\uC911\uBCF5\uB418\uAC70\uB098 \uD544\uC694 \uC5C6\uB294 \uCF54\uB4DC",
+        ALTITUDE: "\uC99D\uC0C1\uB9CC \uACE0\uCE5C \uBCC0\uACBD",
+        CONVENTIONS: "\uC800\uC7A5\uC18C\uC758 \uADDC\uCE59\uC744 \uC5B4\uAE34 \uCF54\uB4DC",
+        SWEEP: "\uB2E4\uB978 \uD0D0\uC0C9\uC774 \uB193\uCE5C \uBB38\uC81C"
+      },
+      searchLimitLabel: "\uD0D0\uC0C9\uB9C8\uB2E4\uC758 \uD55C\uB3C4",
       mergedUnverifiedLabel: "\uD569\uCCD0\uC9C4 \uD6C4\uBCF4\uB97C \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
       otherCandidatesLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uB2E4\uB978 \uD6C4\uBCF4",
       pathsLabel: "\uD328\uD134",
@@ -44260,6 +44304,10 @@ var init_requests_words = __esm({
       },
       gapRelatedFailure: "deep-review did not find which repositories relate to this change, so it read none.",
       gapContext: "deep-review selected the related repositories without the guidelines of {name}. Cause: {cause}.",
+      gapCandidateLimit: {
+        one: "The search for this kind of problem reached its limit of {limit} possible defects. There can be more: {names}.",
+        other: "The search for each of these kinds of problem reached its limit of {limit} possible defects. There can be more: {names}."
+      },
       gapCounts: {
         excluded: "Changed files that `scope.exclude` leaves out: {n}.",
         oversized: "Files too large to read: {n}.",
@@ -44267,7 +44315,8 @@ var init_requests_words = __esm({
         others: "Other possible defects not examined: {n}.",
         angles: "Parts of the review that did not run: {n}.",
         related: "Related repositories not read: {n}.",
-        contexts: "Repositories with guidelines not read: {n}."
+        contexts: "Repositories with guidelines not read: {n}.",
+        searches: "Kinds of problem for which the search reached its limit of possible defects, so there can be more: {n}."
       },
       relatedTrees: { one: "This review also read this repository: {list}.", other: "This review also read these repositories: {list}." },
       relatedNotes: {
@@ -44457,6 +44506,10 @@ var init_requests_words = __esm({
       gapRelated: same("\uC77D\uC9C0 \uC54A\uC740 \uAD00\uB828 \uC800\uC7A5\uC18C\uAC00 \uC788\uC2B5\uB2C8\uB2E4: {names}. \uC6D0\uC778: {causes}."),
       gapRelatedFailure: "\uC774 \uBCC0\uACBD\uACFC \uAD00\uB828\uB41C \uC800\uC7A5\uC18C\uB97C \uCC3E\uC9C0 \uBABB\uD574\uC11C, \uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uC77D\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       gapContext: "\uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uACE0\uB97C \uB54C {name}\uC758 \uC9C0\uCE68\uC744 \uC0AC\uC6A9\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uC6D0\uC778: {cause}.",
+      gapCandidateLimit: {
+        one: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4: {names}.",
+        other: "\uB2E4\uC74C \uC885\uB958\uC758 \uBB38\uC81C\uB97C \uCC3E\uB294 \uD0D0\uC0C9\uC740 \uAC01\uAC01 \uACB0\uD568 \uD6C4\uBCF4\uB97C \uD55C\uB3C4\uC778 {limit}\uAC74\uAE4C\uC9C0 \uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uBB38\uC81C\uAC00 \uB354 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4: {names}."
+      },
       gapCounts: {
         excluded: "`scope.exclude`\uAC00 \uC81C\uC678\uD55C \uBCC0\uACBD \uD30C\uC77C: {n}\uAC1C.",
         oversized: "\uB108\uBB34 \uCEE4\uC11C \uC77D\uC9C0 \uBABB\uD55C \uD30C\uC77C: {n}\uAC1C.",
@@ -44464,7 +44517,8 @@ var init_requests_words = __esm({
         others: "\uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uB2E4\uB978 \uACB0\uD568 \uD6C4\uBCF4: {n}\uAC74.",
         angles: "\uC2E4\uD589\uD558\uC9C0 \uC54A\uC740 \uB9AC\uBDF0 \uBD80\uBD84: {n}\uAC74.",
         related: "\uC77D\uC9C0 \uC54A\uC740 \uAD00\uB828 \uC800\uC7A5\uC18C: {n}\uAC1C.",
-        contexts: "\uC9C0\uCE68\uC744 \uC77D\uC9C0 \uBABB\uD55C \uC800\uC7A5\uC18C: {n}\uAC1C."
+        contexts: "\uC9C0\uCE68\uC744 \uC77D\uC9C0 \uBABB\uD55C \uC800\uC7A5\uC18C: {n}\uAC1C.",
+        searches: "\uD0D0\uC0C9\uC774 \uACB0\uD568 \uD6C4\uBCF4 \uD55C\uB3C4\uC5D0 \uB3C4\uB2EC\uD574\uC11C \uB354 \uC788\uC744 \uC218 \uC788\uB294 \uBB38\uC81C\uC758 \uC885\uB958: {n}\uAC1C."
       },
       relatedTrees: same("\uC774 \uB9AC\uBDF0\uB294 \uB2E4\uC74C \uC800\uC7A5\uC18C\uB3C4 \uC77D\uC5C8\uC2B5\uB2C8\uB2E4: {list}."),
       relatedNotes: {
@@ -44870,6 +44924,8 @@ function gapLine(gap, clean) {
       return `- workers a stop ended whose work did not run again: ${String(gap.count)}`;
     case "assessment":
       return "- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own";
+    case "candidate-limit":
+      return `- searches that ran and returned ${String(gap.limit)} candidates, which is the limit for each, by what each looks for: ${gap.searches.map((search) => searchTargets[search]).join(", ")}; nobody knows if there are more, so do not write that the review missed one`;
     case "related":
       switch (gap.form) {
         case "context":
@@ -50712,6 +50768,8 @@ function gapFacts(view, gap, say) {
       return factsLine([[labels.workers, String(gap.count)]]);
     case "assessment":
       return factsLine([[labels.assessment, words2.yesNo.yes]]);
+    case "candidate-limit":
+      return factsLine([[labels["candidate-limit"], valueList(gap.searches.map((search) => words2.searches[search]))], [words2.searchLimitLabel, String(gap.limit)]]);
     case "related":
       switch (gap.form) {
         case "context":
@@ -51407,6 +51465,8 @@ function gapLine2(page, gap, say) {
       return [countedText(fixed.gapWorkers, gap.count)];
     case "assessment":
       return [fixed.gapAssessment];
+    case "candidate-limit":
+      return [countedText(fixed.gapCandidateLimit, gap.searches.length, { limit: String(gap.limit), names: valueList(gap.searches.map((search) => words2.searches[search])) })];
     case "related":
       switch (gap.form) {
         case "context":
@@ -51439,6 +51499,8 @@ function shortestGap({ fixed }, gap) {
       return { line: countedText(fixed.gapWorkers, gap.count) };
     case "assessment":
       return { line: fixed.gapAssessment };
+    case "candidate-limit":
+      return { counts: { searches: gap.searches.length } };
     case "check":
     case "budget":
     case "series":
@@ -51459,7 +51521,7 @@ function shortestGap({ fixed }, gap) {
   }
 }
 function gapCountsOf(page) {
-  const counts = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0 };
+  const counts = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0, searches: 0 };
   const keys = Object.keys(counts);
   for (const gap of gapsOf(page)) {
     const added = shortestGap(page, gap).counts;
@@ -52370,7 +52432,7 @@ var init_brief_json = __esm({
     answer = external_exports.strictObject({ kind: external_exports.enum(["option", "accept", "reject"]), option: external_exports.number().int().min(1).nullable(), words: text2, at: text2, applied: external_exports.boolean() });
     gapKindsV1 = ["angle", "unverified", "excluded", "oversized", "check", "fix", "budget", "stop"];
     gapKindsV2 = [...gapKindsV1, "documentation"];
-    gapKinds = [...gapKindsV2, "assessment", "related"];
+    gapKinds = [...gapKindsV2, "assessment", "related", "candidate-limit"];
     lookConditions = ["departure", "plausible", "public-interface", "wide-effect"];
     changeV1 = external_exports.strictObject({ what: text2, why: text2.nullable(), whyFrom: external_exports.array(text2), restsOn: external_exports.array(text2), publicInterface: condition, wideEffect: condition });
     briefJsonV1 = external_exports.strictObject({
@@ -52732,12 +52794,17 @@ function statisticsTable(review2, statistics) {
     row("Total", statistics.total)
   ];
 }
-function angleRow(review2, angle) {
-  if (angle === "SCAN") return `| SCAN | ${angleRan(review2, angle) ? "run (as the triage)" : "not run"} | - |`;
+function angleRow(review2, angle, candidates) {
+  if (angle === "SCAN") return `| SCAN | ${angleRan(review2, angle) ? "run (as the triage)" : "not run"} | ${candidates} | - |`;
   const notRun = review2.anglesNotRun[angle];
   const lead = review2.leads?.find((entry) => entry.angle === angle)?.lead ?? null;
   const status3 = angleRan(review2, angle) ? "run" : notRun === void 0 ? "not run" : `not run (${tableCell(notRun)})`;
-  return `| ${angle} | ${status3} | ${lead === null ? "none" : tableCell(lead)} |`;
+  return `| ${angle} | ${status3} | ${candidates} | ${lead === null ? "none" : tableCell(lead)} |`;
+}
+function searchRows(review2) {
+  const counts = candidateCounts(review2);
+  const sweep = counts.get(sweepIdPrefix) ?? null;
+  return [...angles.map((angle) => angleRow(review2, angle, candidatesCell(counts.get(angle) ?? null))), `| Sweep | ${sweep === null ? "not run" : "run"} | ${candidatesCell(sweep)} | - |`];
 }
 function assessorLine(review2, spend) {
   if (!review2.assessmentStep) return [];
@@ -52809,7 +52876,7 @@ function renderStats(state, statistics, spent) {
   const parts = [
     [`# Statistics of run ${state.id}`],
     ["## Statistics", "", ...statisticsTable(review2, statistics), ...valuerLine(review2, spent.valuer)],
-    ["## Angles", "", "| Angle | Ran | Lead from SCAN |", "|---|---|---|", ...angles.map((angle) => angleRow(review2, angle)), ...assessorLine(review2, spent.assessor)],
+    ["## Angles", "", "| Angle | Ran | Candidates | Lead from SCAN |", "|---|---|---|---|", ...searchRows(review2), ...assessorLine(review2, spent.assessor)],
     ["## Roles", "", `Roles digest: ${review2.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...review2.citedRuns ? [citedRunsPart(review2)] : [],
@@ -52817,7 +52884,7 @@ function renderStats(state, statistics, spent) {
   ];
   return parts.flatMap((part, index2) => index2 === 0 ? part : ["", ...part]);
 }
-var count2, costCell, roleSpendWords;
+var count2, costCell, candidatesCell, roleSpendWords;
 var init_stats_report = __esm({
   "src/review/stats-report.ts"() {
     "use strict";
@@ -52830,6 +52897,7 @@ var init_stats_report = __esm({
     init_vocabulary();
     count2 = (value) => value === null ? "-" : String(value);
     costCell = (spend) => `${usd2(spend.costUsd)}${spend.costUnreported === null || spend.costUnreported === 0 ? "" : ` (${counted(spend.costUnreported, "worker", "workers")} unreported)`}`;
+    candidatesCell = (value) => `${count2(value)}${isAtLimit(value) ? " (the limit)" : ""}`;
     roleSpendWords = (spend) => `${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`;
   }
 });

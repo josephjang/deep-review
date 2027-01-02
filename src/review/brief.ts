@@ -28,11 +28,12 @@ import { findingOutcomes, lastFixAnswer, scratchSpellings, type FindingOutcome, 
 import { capitalized, checkAnchor, codeSpan, counted, findingAnchor, findingWords, inlineText, listed, paragraphText, quoted, sentenceText, tableCell } from './markdown.ts';
 import { answerCommand, lastMomentWords, needsCountLine, needsOf, shownDecisions, shownUnfinished, type BriefNeed, type NeedDeparture, type NeedQuestion, type NeedsFacts } from './needs.ts';
 import { shortRunId } from './runs.ts';
+import { maxCandidates } from './schemas.ts';
 import { confirmedInPart, findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
 import { droppedByOperator } from './survey-report.ts';
 import { relatedGapFacts, relatedGapText, type RelatedGapFacts } from '../related/gaps.ts';
 import { parseUnitLabel } from './labels.ts';
-import { documentationUnitKey, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Severity, type ValidationMethod } from './vocabulary.ts';
+import { documentationUnitKey, searches, searchTargets, singleUnitKey, sweepIdPrefix, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Search, type Severity, type ValidationMethod } from './vocabulary.ts';
 
 /** The core of the change: the triage's whole account, uncut (R3), or why the run has none. */
 export type BriefChange =
@@ -226,9 +227,10 @@ export interface BriefFix {
  * commit` short; the cause of a documentation step that did not run; the
  * count of workers a stop ended whose work did not run again; and an
  * assessment that failed, so the risk was not assessed and nobody judged
- * the two conditions (R13 of the risk of a change). The
- * brief words each (`gapText`); the form of the pull request shows each
- * as data.
+ * the two conditions (R13 of the risk of a change); and the searches that
+ * returned as many candidates as the limit, so each can have more (R1 of a
+ * search at its limit). The brief words each (`gapText`); the form of the
+ * pull request shows each as data.
  */
 export type GapFacts =
   | { readonly kind: 'angle'; readonly pass: Angle }
@@ -241,6 +243,7 @@ export type GapFacts =
   | { readonly kind: 'documentation'; readonly cause: StepNotRunCause }
   | { readonly kind: 'workers'; readonly count: number }
   | { readonly kind: 'assessment' }
+  | { readonly kind: 'candidate-limit'; readonly searches: readonly Search[]; readonly limit: number }
   | RelatedGapFacts;
 
 /** A gap of what the run did not examine (R10 of the brief of a run), with its kind, so a reader of the brief tells gaps apart without reading their words, its words, and its facts. */
@@ -715,12 +718,29 @@ export function angleRan(review: ReviewState, angle: Angle): boolean {
 }
 
 /**
+ * The number of candidates that each search returned, in the order in
+ * which the searches run (R2, R6 of a search at its limit): those of the
+ * record, before the deduplication, and null for a search with no recorded
+ * answer. A candidate of the sweep also names an angle, so its phase says
+ * which search returned it.
+ */
+export function candidateCounts(review: ReviewState): ReadonlyMap<Search, number | null> {
+  const returned = Object.values(review.candidates).map((candidate): Search => (candidate.phase === 'sweep' ? sweepIdPrefix : candidate.angle));
+  const answered = (search: Search): boolean => (search === sweepIdPrefix ? isAnswered(review, 'sweep', singleUnitKey('sweep')) : angleRan(review, search));
+  return new Map(searches.map((search) => [search, answered(search) ? returned.filter((of) => of === search).length : null]));
+}
+
+/** Whether a search that returned `count` candidates is at the limit, so it can have more (R1 of a search at its limit). */
+export const isAtLimit = (count: number | null): boolean => count !== null && count >= maxCandidates;
+
+/**
  * What the run did not examine, each gap as its facts (R4, R10 of the
  * report for the person; R10 of the brief of a run): the review passes
  * that did not run, the findings no verifier examined, the paths the
  * settings left out, the files too large to freeze, the checks with no
  * command, the steps the run budget stopped, a stop of the commits, a
- * documentation step that did not run, and the work a stop ended. What
+ * documentation step that did not run, the work a stop ended, and last the
+ * searches that reached their limit of candidates. What
  * needs the person is an item of "What needs you", not a gap. A worker of
  * the valuer that a stop ended is no gap: the part on what the review
  * covered says that no worker judged the review value, and the brief, which
@@ -760,11 +780,14 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
   if (ended.length > 0) gaps.push({ kind: 'workers', count: ended.length });
   // What the run did not read of its related repositories (R14 of a review that reads related repositories).
   gaps.push(...relatedGapFacts(review.related));
+  // Last, since each of these searches did run (R1, PD1 of a search at its limit).
+  const limited = [...candidateCounts(review)].filter(([, count]) => isAtLimit(count)).map(([search]) => search);
+  if (limited.length > 0) gaps.push({ kind: 'candidate-limit', searches: limited, limit: maxCandidates });
   return gaps;
 }
 
 /** The kind of the brief that each gap's facts have: a stop of the commits and the workers a stop ended are both a stop. */
-const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop', assessment: 'assessment', related: 'related' };
+const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop', assessment: 'assessment', related: 'related', 'candidate-limit': 'candidate-limit' };
 
 /** A gap in the plain words of the brief and the report. */
 function gapText(facts: GapFacts): string {
@@ -798,6 +821,8 @@ function gapText(facts: GapFacts): string {
       return 'The assessment of the change did not run, so its risk was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own.';
     case 'related':
       return relatedGapText(facts);
+    case 'candidate-limit':
+      return `The review pass for ${facts.searches.length === 1 ? 'this kind' : 'each of these kinds'} of problem returned ${String(facts.limit)} candidates, which is its limit. There can be more: ${facts.searches.map((search) => searchTargets[search]).join(', ')}.`;
   }
 }
 
@@ -1082,7 +1107,9 @@ const outcomeCells: Readonly<Record<CheckOutcome, string>> = { passed: 'passed',
  * The paragraph under the table of the checks (R4 of the report for the
  * person): the base, the fixed sentence on a failure the base shares and
  * who compares, what the run did not examine or that it examined all, and
- * the findings left as is.
+ * the findings left as is. A search at its limit did run, and a verifier
+ * examined each candidate that it returned, so that entry alone does not
+ * take the place of the sentence on them (PD3 of a search at its limit).
  */
 function mergeParagraph(brief: Brief): string {
   const shared = brief.checks.some((check) => check.fault === 'base-has');
@@ -1095,7 +1122,8 @@ function mergeParagraph(brief: Brief): string {
     ...(brief.baseChecks && brief.status.kind === 'fix' && brief.checks.length > 0 ? [`The base is ${brief.base}.`] : []),
     ...(shared ? ['A check that fails the same way on the base has no failure that the change adds.'] : []),
     ...(byModel ? ['A model\'s comparison is the reading of the worker that compared the failures of the change with those of the base.'] : []),
-    ...(brief.notExamined.length === 0 ? [covered] : brief.notExamined.map((gap) => gap.text)),
+    ...(brief.notExamined.every((gap) => gap.kind === 'candidate-limit') ? [covered] : []),
+    ...brief.notExamined.map((gap) => gap.text),
     ...(brief.leftAs === null ? [] : [brief.leftAs]),
   ].join(' ');
 }

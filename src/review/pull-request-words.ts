@@ -23,7 +23,7 @@ import { capitalized, codeSpan } from './markdown.ts';
 import type { WholePiece } from './pull-request-fit.ts';
 import type { FixPass, Need, NeedKey } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
-import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis, type Visibility } from './vocabulary.ts';
+import { leaveReasonWords, searchTargets, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type Search, type SettleStep, type VerdictBasis, type Visibility } from './vocabulary.ts';
 
 /** The kinds of a gap of what the review did not examine, as the form labels each. */
 export type GapKind = GapFacts['kind'];
@@ -182,6 +182,9 @@ export interface PullRequestWords {
   readonly relatedUnconfirmedNote: string;
   /** The notes of a related tree that only a listed owner permitted (R10, Table 2 of the design of the related repositories of a listed owner): GitHub gave `public`; GitHub gave `internal`, by the visibility of the repository of the pull request; the 2 repositories have different owners; and the tree is of the repository of the pull request. */
   readonly relatedOwnerNotes: Readonly<Record<'public' | `internal-${Exclude<Visibility, 'public'>}` | 'other-owner' | 'under-review', string>>;
+  /** What each search looks for, for the entry of the searches that reached their limit of candidates, and the label of that limit (Table 2 of a search at its limit). */
+  readonly searches: Readonly<Record<Search, string>>;
+  readonly searchLimitLabel: string;
   readonly mergedUnverifiedLabel: string;
   readonly otherCandidatesLabel: string;
   readonly pathsLabel: string;
@@ -629,6 +632,7 @@ const english: PullRequestWords = {
     workers: 'Workers a stop ended',
     assessment: 'The risk of the change was not assessed, and the two conditions were not judged',
     related: 'A related repository the review did not read',
+    'candidate-limit': 'Searches that reached their limit of candidates, so there can be more',
   },
   contextRepair: 'Start a new review after repair. Resuming keeps this failure.',
   contextLabel: 'Guidelines unavailable to the namer',
@@ -672,6 +676,8 @@ const english: PullRequestWords = {
     'other-owner': 'deep-review did not confirm that the 2 owners are in one enterprise',
     'under-review': 'it is the repository of this pull request',
   },
+  searches: searchTargets,
+  searchLimitLabel: 'Limit for each search',
   mergedUnverifiedLabel: 'Findings with a merged candidate no verifier examined',
   otherCandidatesLabel: 'Other candidates no verifier examined',
   pathsLabel: 'Patterns',
@@ -1123,6 +1129,7 @@ const korean: PullRequestWords = {
     workers: '중단으로 끝난 작업자',
     assessment: '이 변경의 위험을 평가하지 않았고 두 조건도 판단하지 않음',
     related: '리뷰가 읽지 않은 관련 저장소',
+    'candidate-limit': '후보 한도에 도달해서 문제가 더 있을 수 있는 탐색',
   },
   contextRepair: '문제를 해결한 뒤 새 리뷰를 시작하세요. 재개하면 이 실패 기록이 유지됩니다.',
   contextLabel: '저장소를 선택할 때 사용하지 못한 지침',
@@ -1166,6 +1173,20 @@ const korean: PullRequestWords = {
     'other-owner': '두 소유자가 같은 엔터프라이즈에 있는지 deep-review가 확인하지 못함',
     'under-review': '이 풀 리퀘스트의 저장소',
   },
+  searches: {
+    SCAN: '바뀐 줄의 오류',
+    REMOVALS: '변경으로 사라진 동작',
+    RIPPLE: '변경에 영향받는 코드',
+    FOOTGUNS: '프로그래밍 언어에서 흔한 실수',
+    WRAPPERS: '다른 코드를 감싸는 코드의 오류',
+    EFFICIENCY: '시간이나 메모리의 낭비',
+    DESIGN: '설계 문제',
+    DUPLICATION: '중복되거나 필요 없는 코드',
+    ALTITUDE: '증상만 고친 변경',
+    CONVENTIONS: '저장소의 규칙을 어긴 코드',
+    SWEEP: '다른 탐색이 놓친 문제',
+  },
+  searchLimitLabel: '탐색마다의 한도',
   mergedUnverifiedLabel: '합쳐진 후보를 검증 작업자가 검토하지 않은 지적 사항',
   otherCandidatesLabel: '검증 작업자가 검토하지 않은 다른 후보',
   pathsLabel: '패턴',

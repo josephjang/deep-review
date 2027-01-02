@@ -148,7 +148,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(text, /^\d\. \*\*Finding 2 asks you a question, and deep-review's choice is not its default\.\*\* fake question for \[1\]\?$/m);
     // The angles and the statistics are in `report --stats` (R9 of the report for the person).
     const stats = statsText(state, state.review!.report!.statistics);
-    assert.match(stats, /^\| RIPPLE \| run \| callers of parse\(\) \|$/m);
+    assert.match(stats, /^\| RIPPLE \| run \| 2 \| callers of parse\(\) \|$/m);
     // Each finding has one block, with what the decision step decided for it (R6 of the report for the person; R8 of the decision step).
     assert.match(text, /^- Where: src\/a\.ts:2 \(RIPPLE-1; merged into it: RIPPLE-2 at [^\n]+\)$/m);
     assert.match(text, /^- Where: src\/b\.ts:1 \(SWEEP-1\)$/m);
@@ -312,7 +312,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(state.review!.anglesNotRun.FOOTGUNS!, /^2 attempts did not complete: failed: The worker exited with code 3; failed: The worker exited with code 3$/);
     assert.match(state.review!.anglesNotRun.DESIGN!, /failed: The answer does not match the output schema.*; timeout: The worker ran past its timeout/);
     assert.equal(state.review!.phases.finders.status, 'degraded');
-    assert.match(statsText(state, state.review!.report!.statistics), /^\| FOOTGUNS \| not run \(2 attempts did not complete: .*\) \| none \|$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^\| FOOTGUNS \| not run \(2 attempts did not complete: .*\) \| - \| none \|$/m);
     assert.match(text, /^- The design review pass \(DESIGN\) did not run: /m, 'the evidence says why');
     assert.match(text, /The design review pass did not run, and a later pass looked for what it would have found\./);
     assert.match(box.promptOf(state, 'sweep sweep:sweep'), /These angles did not run, so their territory is yours to cover: FOOTGUNS \(.*\); DESIGN \(.*\)\./);
